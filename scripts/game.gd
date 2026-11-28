@@ -6,6 +6,9 @@ const WorldView = preload("res://scripts/view/world_view.gd")
 const Residents = preload("res://scripts/sim/residents.gd")
 const Sfx = preload("res://scripts/audio/sfx.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
+const Progress = preload("res://scripts/sim/progress.gd")
+const Content = preload("res://scripts/data/content.gd")
+const Minigame = preload("res://scripts/ui/minigame.gd")
 const TOP_GOODS := ["muenzen","nahrung","holz","stein","bretter","getreide","mehl","brot"]
 const CATEGORY_ICONS := {"Wohnen":"wohnen","Bewohner":"bewohner","Ernte":"ernte","Tiere":"tiere","Handwerk":"handwerk","Wege":"wege","Natur":"natur"}
 const TOOL_ICONS := {"Bauen":"bauen","Info":"info","Bewegen":"bewegen","Abriss":"abriss"}
@@ -82,6 +85,14 @@ var drawer_open := false
 var toast: Control
 var toast_time := 0.0
 var last_notice := ""
+var ui_layer: CanvasLayer
+var book: AcceptDialog
+var book_list: VBoxContainer
+var book_wissen: Label
+var chronicle_label: Label
+var offer_button: Button
+var mini_button: Button
+var minigame: Control
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("4f6e3c"))
@@ -99,7 +110,7 @@ func _ready() -> void:
 	# Every specialist has an own painted house (AiFlix-generated, see docs/ART.md).
 	var houses: Texture2D = load("res://assets/painted/special-houses.png")
 	var house_cell := Vector2(houses.get_size()) / Vector2(4, 2)
-	for index in range(Model.SPECIAL_HOUSES.size()):
+	for index in range(8):
 		var house_tex := AtlasTexture.new()
 		house_tex.atlas = houses
 		house_tex.region = Rect2(Vector2(index % 4, index / 4) * house_cell, house_cell)
@@ -296,6 +307,7 @@ func open_drawer(cat: String) -> void:
 func _setup_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	ui_layer = layer
 	# --- top bar: logo, goods as icons with numbers, level, time, controls
 	var top := _panel(Vector2(10,8),Vector2(1346,56),layer,"top")
 	_tight(top, 8)
@@ -330,6 +342,7 @@ func _setup_ui() -> void:
 	clock_label = _label("", season_box, 15)
 	for value in [0,1,2,4]:
 		speed_buttons[value] = _icon_button("pause" if value == 0 else "x%d" % value, "Pause (Leertaste)" if value == 0 else "%d-fache Geschwindigkeit" % value, row, func(): village.speed = value; _update_ui(), 36)
+	_icon_button("buch", "Dorfbuch: Forschung und Chronik", row, _open_book, 36)
 	_icon_button("optionen", "Optionen", row, func(): options.popup_centered(Vector2i(540,560)), 36)
 	_icon_button("hilfe", "Hilfe", row, func(): tips.popup_centered(Vector2i(700,520)), 36)
 	_icon_button("beenden", "Speichern und beenden (Strg+Q)", row, func(): quit_dialog.popup_centered(), 36)
@@ -411,6 +424,8 @@ func _setup_ui() -> void:
 			happiness_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			wish_button = _button("Anderer Dorfwunsch",content,func(): village.skip_wish(); _update_ui())
 			wish_button.add_theme_font_size_override("font_size",12)
+			offer_button = _button("Kiste vom Wanderhändler kaufen",content,func(): Progress.accept_offer(village); _update_ui())
+			offer_button.add_theme_font_size_override("font_size",12)
 			_button("Neues Land erschließen",content,func(): village.expand(); _update_ui())
 		elif page == "Gebäude":
 			detail = _label("",content,14)
@@ -419,6 +434,8 @@ func _setup_ui() -> void:
 			upgrade_button = _button("Gebäude ausbauen",content,func(): village.upgrade(inspected); _update_ui())
 			production_button = _button("Betrieb pausieren / fortsetzen",content,func(): village.toggle_production(inspected); _update_ui())
 			production_button.add_theme_font_size_override("font_size",12)
+			mini_button = _button("Minispiel",content,_start_minigame)
+			mini_button.add_theme_font_size_override("font_size",12)
 			crop_selector = OptionButton.new()
 			crop_selector.add_theme_font_size_override("font_size",13)
 			crop_selector.item_selected.connect(func(index):
@@ -499,6 +516,7 @@ func _setup_ui() -> void:
 	tips.dialog_text = "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Freie Waldlinge säen, gießen und ernten die Beete und bringen\ndie Körbe nach Hause. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. Rechtsklick erntet reife Beete sofort.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
 	layer.add_child(tips)
 	_setup_options(layer)
+	_setup_book(layer)
 	_catalog()
 
 func _setup_options(layer: CanvasLayer) -> void:
@@ -566,7 +584,7 @@ func _catalog() -> void:
 	for kind in Model.DEFS:
 		var d: Dictionary = Model.DEFS[kind]
 		if d.category != category: continue
-		var unlocked: bool = village.level() >= d.level
+		var unlocked: bool = village.level() >= d.level and Progress.unlocked(village, d)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(246,104)
 		b.pressed.connect(func(): selected = kind; mode = "Bauen"; moving = Vector2i(-1,-1); _catalog(); _update_ui())
@@ -626,6 +644,8 @@ func _summary(kind: String) -> String:
 		"Huehnerhof": return "Hühner: 2 Korn → 4 Eier"
 		"Schafweide": return "Schafe: 2 Korn → 3 Wolle"
 		"Ziegenstall": return "Ziegen: 1 Korn → 3 Milch"
+		"Eselstall": return "Lasten bremsen nicht mehr"
+	if d.get("dig", false): return "Gräbt 3 %s je Gang" % Model.NAMES[d.gather]
 	if d.has("output"):
 		var ins := _cost(d.input) if not d.input.is_empty() else "Wiese"
 		return "%s → %s" % [ins, _cost(d.output)]
@@ -648,6 +668,13 @@ func _describe(kind: String) -> String:
 		"Forsthaus": text += "\nHolzfäller fällen Bäume im Umkreis von 8 Feldern und pflanzen nach. 8 Holz pro Gang."
 		"Steinbruch": text += "\nSammelt Stein an Findlingen in der Nähe, sonst am eigenen Fels."
 		"Wildbaum": text += "\nWächst zu einem Baum heran, den Holzfäller ernten können."
+		"Eselstall": text += "\nGehege 3 × 3 mit Eseln. Solange eine Eselweide steht, gehen Waldlinge mit Last so schnell wie ohne."
+		"Kristalllaterne": text += "\nEine Laterne aus Glas und einem Edelstein. Leuchtet nachts."
+		"Schule", "Bibliothek", "Universitaet", "Akademie": text += "\n%s → %s, %d Sekunden. Wissen bezahlt die Forschung im Dorfbuch (Kopfleiste); höhere Schulen schalten mehr Forschungen frei." % [_cost(d.input), _cost(d.output), int(d.duration)]
+		"Lehmgrube", "Bergwerk", "Sandgrube":
+			text += "\nEin Waldling gräbt hier %s: 3 Stück pro Gang.%s" % [Model.NAMES[d.gather], " Nur in Wassernähe baubar." if d.get("near_water", false) else ""]
+			if kind == "Bergwerk": text += " Manchmal findet er dabei Gold, seltener einen Edelstein. Die Goldschmiede macht daraus Schmuck."
+		"Schmiede": text += "\n%s → %s, %d Sekunden. Solange Werkzeug im Lager liegt, arbeiten alle Werkstätten 15 %% schneller; pro Spielminute nutzt sich 1 Werkzeug ab." % [_cost(d.input), _cost(d.output), int(d.duration)]
 		_:
 			if d.has("output"): text += "\n%s → %s, %d Sekunden. Braucht einen Waldling." % [_cost(d.input) if not d.input.is_empty() else "Wiese", _cost(d.output), int(d.duration)]
 	return text
@@ -751,16 +778,26 @@ func _update_ui() -> void:
 	for res in village.residents:
 		if res.job < 0: idle += 1
 	happiness_label.text = "%d Waldlinge · %d frei für Beete\n%d Nahrung pro Minute\n%s\n\nLichtung %d/3\nNächste Fläche: %s" % [village.population(),idle,ceili(village.population()/2.0),"Alle sind satt." if not village.hungry else "Zu wenig Nahrung: Die Waldlinge arbeiten langsamer.",village.expansion+1,_cost(village.expansion_cost()) if village.expansion < 2 else "Alles erschlossen"]
+	var event_text: String = Progress.event_text(village)
+	if event_text != "": happiness_label.text = event_text + "\n\n" + happiness_label.text
+	offer_button.visible = village.event.has("offer")
 
 func _update_catalog_info() -> void:
 	var d: Dictionary = Model.DEFS[selected]
 	var text := _describe(selected) + "\nKosten: " + _cost(d.cost)
 	var gap: String = village.missing_text(d.cost)
 	if village.level() < d.level: text += "\nNoch gesperrt (ab Dorfstufe %d)." % d.level
+	elif not Progress.unlocked(village, d): text += "\nErst erforschen: %s (Dorfbuch in der Kopfleiste)." % Content.RESEARCH[d.research].label
 	elif gap != "": text += "\n" + gap
 	catalog_info.text = text
 
 func _update_building_panel() -> void:
+	var mini := _minigame_kind()
+	mini_button.visible = mini != ""
+	if mini != "":
+		var mini_issue: String = Progress.minigame_issue(village, mini)
+		mini_button.disabled = mini_issue != "" or minigame != null
+		mini_button.text = ("Minispiel: %s" % Content.MINIGAMES[mini].label) if mini_issue == "" else mini_issue
 	upgrade_button.disabled = not village.buildings.has(inspected)
 	upgrade_button.text = "Gebäude ausbauen"
 	if village.buildings.has(inspected):
@@ -816,7 +853,7 @@ func _update_building_panel() -> void:
 			if state == "trapped": text += "\nKein Ausgang! Lege einen Weg oder räume Platz frei."
 		"Weg":
 			text += "Verbindungen: %d\nWaldlinge gehen auf Wegen schneller." % village.mask(inspected)
-		"HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel":
+		"HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausBerg":
 			var sp: Dictionary = Model.SPECIALISTS[d.special]
 			text = "%s\nHier wohnt %s, %s.\n\n%s" % [d.label,sp.name,sp.role,sp.effect]
 			if state == "trapped": text += "\n\nKein Ausgang! Lege einen Weg oder räume Platz frei."
@@ -858,6 +895,7 @@ func _update_people_panel() -> void:
 		var b: Dictionary = village.building_by_id(r.job)
 		if not b.is_empty(): job = Model.DEFS[b.type].label
 	var doing: String = Residents.STATE_LABEL.get(r.task.get("type","idle"),"Ruht") if not r.task.is_empty() else "Ruht"
+	if r.task.has("good"): doing = "Gräbt %s" % Model.NAMES[r.task.good]
 	var carry := ""
 	for k in r.carry: carry += "%d %s " % [r.carry[k],Model.NAMES.get(k,k)]
 	people_label.text = "%s\n\nArbeit: %s\nTut gerade: %s\nTrägt: %s\nKraft: %d%%%s%s" % [resident_name(r),job,doing,carry if carry != "" else "nichts",int(r.energy*100),"\nHungrig" if village.hungry else "",("\n" + str(r.status)) if r.get("status","") != "" and r.task.is_empty() else ""]
@@ -1113,3 +1151,102 @@ func _layout_ui() -> void:
 	drawer_panel.size.y = extent.y-104
 	var bottom: Control = layout_panels.bottom
 	bottom.position = Vector2((extent.x-bottom.size.x)*0.5, extent.y-bottom.size.y-14)
+
+# ------------------------------------------------------------------ village book
+
+## Dorfbuch: research list and chronicle in one window.
+func _setup_book(layer: CanvasLayer) -> void:
+	book = AcceptDialog.new()
+	book.theme = ui_theme
+	book.title = "Dorfbuch"
+	book.ok_button_text = "Schließen"
+	var tabs := TabContainer.new()
+	tabs.custom_minimum_size = Vector2(600, 470)
+	book.add_child(tabs)
+	var page := VBoxContainer.new()
+	page.name = "Forschung"
+	tabs.add_child(page)
+	book_wissen = _label("", page, 15)
+	book_wissen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	book_wissen.custom_minimum_size.x = 560
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(580, 380)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	book_list = VBoxContainer.new()
+	book_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(book_list)
+	var chronicle := ScrollContainer.new()
+	chronicle.name = "Chronik"
+	chronicle.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(chronicle)
+	chronicle_label = _label("", chronicle, 14)
+	chronicle_label.custom_minimum_size.x = 560
+	chronicle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layer.add_child(book)
+
+func _open_book() -> void:
+	_fill_book()
+	book.popup_centered(Vector2i(640, 580))
+
+func _fill_book() -> void:
+	for child in book_list.get_children():
+		book_list.remove_child(child)
+		child.queue_free()
+	var rank: int = Progress.school_rank(village)
+	book_wissen.text = "Wissen: %d · %s" % [village.resources.wissen, ("Höchste Schule: " + Model.DEFS[Progress.SCHOOLS[rank - 1]].label) if rank > 0 else "Baue eine Papiermühle (Handwerk) und eine Waldschule (Wohnen), ab Dorfstufe 8."]
+	var branch := ""
+	for id in Content.RESEARCH:
+		var d: Dictionary = Content.RESEARCH[id]
+		if d.branch != branch:
+			branch = d.branch
+			_label(branch.to_upper(), book_list, 15)
+		var done: bool = village.research.has(id)
+		var issue: String = Progress.research_issue(village, id)
+		var b := _button("%s · %s" % [d.label, "erforscht" if done else "%d Wissen" % d.cost], book_list, func(): Progress.research(village, id); _catalog(); _fill_book(); _update_ui())
+		b.disabled = issue != ""
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var note := _label(d.text if (done or issue == "") else "%s %s" % [d.text, issue], book_list, 12)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.custom_minimum_size.x = 540
+	_label("MEISTERFORSCHUNG (Akademie, ohne Ende, je +2 %)", book_list, 15)
+	for branch_name in Content.MASTER:
+		var level_now: int = int(village.master.get(branch_name, 0))
+		var master_issue: String = Progress.master_issue(village, branch_name)
+		var mb := _button("%s · Stufe %d · %d Wissen" % [branch_name, level_now + 1, Progress.master_cost(village, branch_name)], book_list, func(): Progress.master(village, branch_name); _fill_book(); _update_ui())
+		mb.disabled = master_issue != ""
+		mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		mb.tooltip_text = master_issue
+	var lines: Array[String] = ["Dorfruf: %d von 5 Sternen · %d von %d Auszeichnungen\n" % [Progress.stars(village), village.awards.size(), Content.AWARDS.size()]]
+	for a in Content.AWARDS:
+		var p: Array = Progress.award_progress(village, a)
+		lines.append("%s  %s – %s (%d/%d)" % ["[x]" if village.awards.has(a.id) else "[  ]", a.title, a.text, p[0], p[1]])
+	lines.append("\nJede Auszeichnung bringt %d Münzen und %d Erfahrung." % [Content.AWARD_COINS, Content.AWARD_XP])
+	chronicle_label.text = "\n".join(lines)
+
+# ------------------------------------------------------------------ mini-games
+
+## Mini-game that belongs to the inspected building ("" = none).
+func _minigame_kind() -> String:
+	if not village.buildings.has(inspected): return ""
+	for kind in Content.MINIGAMES:
+		if Content.MINIGAMES[kind].building == village.buildings[inspected].type: return kind
+	return ""
+
+func _start_minigame() -> void:
+	var kind := _minigame_kind()
+	if kind == "" or minigame != null: return
+	var issue: String = Progress.minigame_issue(village, kind)
+	if issue != "":
+		village.notice = issue
+		return
+	minigame = Minigame.new()
+	minigame.setup(kind)
+	ui_layer.add_child(minigame)
+	minigame.position = (get_viewport().get_visible_rect().size - Minigame.SIZE) / 2
+	minigame.finished.connect(func(score: float):
+		Progress.minigame_reward(village, kind, score)
+		minigame.queue_free()
+		minigame = null
+		_update_ui())

@@ -296,6 +296,9 @@ func _consume_events(v) -> void:
 					_burst(at + Vector2(0, -12), 4, [Color("ffe9a0"), Color("fff6d0")], 90.0, 0.25, 1.4)
 					_dust(at + Vector2(0, -2), 3)
 					game.play_sfx("pick", at)
+			"find":
+				_burst(at + Vector2(0, -18), 12, [Color("9fe8f0"), Color("ffffff")] if e.gem else [Color("f2c330"), Color("fff1b2")], 55.0, 0.9, 2.0, -10.0)
+				game.play_sfx("done", at)
 			"fell":
 				shakes[e.bid] = 0.8
 				for i in range(6): _leaf(at + Vector2(randf_range(-40, 40), randf_range(-110, -50)))
@@ -653,6 +656,33 @@ func _emblem(node: ObjectNode, p: Vector2, sign: String) -> void:
 		"cheese":
 			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-7, 4), at + Vector2(7, 4), at + Vector2(5, -4), at + Vector2(-3, -6)]), Color("f0c84a"))
 			for q in [Vector2(-2, 0), Vector2(3, 1), Vector2(0, -3)]: node.draw_circle(at + q, 1.1, Color("c99a2a"))
+		# Phase 4 signs: lumps (coal, clay, ore, sand) and blocks.
+		"coal", "clay", "ore", "sand":
+			var lump: Color = {"coal": Color("3a3632"), "clay": Color("b5683c"), "ore": Color("7d8790"), "sand": Color("e3cf8f")}[sign]
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-7, 5), at + Vector2(-4, -3), at + Vector2(1, -6), at + Vector2(7, 0), at + Vector2(6, 5)]), lump)
+			node.draw_circle(at + Vector2(-1, -1), 1.6, lump.lightened(0.35))
+			if sign == "ore": node.draw_circle(at + Vector2(3, 2), 1.3, Color("d98a4a"))
+		"brick", "ingot":
+			var block: Color = Color("b5553a") if sign == "brick" else Color("c9ccd0")
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-7, 4), at + Vector2(7, 4), at + Vector2(5, -3), at + Vector2(-5, -3)]), block)
+			node.draw_line(at + Vector2(-5, -3), at + Vector2(5, -3), block.lightened(0.4), 1.4)
+		"glass":
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-4, 6), at + Vector2(4, 6), at + Vector2(5, -2), at + Vector2(2, -7), at + Vector2(-2, -7), at + Vector2(-5, -2)]), Color("9fd0d8"))
+			node.draw_line(at + Vector2(-2, -3), at + Vector2(-2, 3), Color(1, 1, 1, 0.8), 1.2)
+		"cloth":
+			node.draw_rect(Rect2(at - Vector2(6, 5), Vector2(12, 10)), Color("7f9fd8"))
+			for i in range(3): node.draw_line(at + Vector2(-6, -3 + i * 3), at + Vector2(6, -3 + i * 3), Color("d8e2f4"), 1.0)
+		"gem":
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(0, 7), at + Vector2(-7, -1), at + Vector2(-3, -6), at + Vector2(3, -6), at + Vector2(7, -1)]), Color("d94f7a"))
+			node.draw_line(at + Vector2(-7, -1), at + Vector2(7, -1), Color("f6b8cc"), 1.2)
+		"paper", "book":
+			node.draw_rect(Rect2(at - Vector2(6, 5), Vector2(12, 10)), Color("f6efdf") if sign == "paper" else Color("8a4a3a"))
+			if sign == "book": node.draw_rect(Rect2(at - Vector2(4, 3.5), Vector2(8, 7)), Color("f6efdf"))
+			for i in range(2): node.draw_line(at + Vector2(-3, -1.5 + i * 3), at + Vector2(3, -1.5 + i * 3), ink, 0.9)
+		"star":
+			var star := PackedVector2Array()
+			for i in range(10): star.append(at + Vector2(sin(i * PI / 5.0), -cos(i * PI / 5.0)) * (7.5 if i % 2 == 0 else 3.2))
+			node.draw_colored_polygon(star, Color("e8b830"))
 		"coin":
 			node.draw_circle(at, 7.0, Color("d9aa2f"))
 			node.draw_circle(at, 5.0, Color("efc94f"))
@@ -782,7 +812,7 @@ func _sprite_size(kind: String) -> Vector2:
 	var big: bool = Model.DEFS[kind].size.x > 1
 	var size := Vector2(176, 176) if big else Vector2(95, 95)
 	if kind == "Baum": size = Vector2(145, 155)
-	if kind == "Laterne": size = Vector2(76, 100)
+	if art_key(kind) == "Laterne": size = Vector2(76, 100)
 	return size
 
 func _sprite_at(node: ObjectNode, c: Vector2i, kind: String, shift: Vector2, tint := Color.WHITE, scale := 1.0) -> void:
@@ -917,6 +947,11 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 					if crop == "karotten" and stage == 3: node.draw_circle(base + Vector2(0, 1), 1.8, Color("e98a2e"))
 					if crop == "zwiebeln" and stage >= 2: node.draw_circle(base + Vector2(0, 0.5), 1.4 + stage * 0.4, Color("d9a35a"))
 					if crop == "kartoffeln" and stage >= 2: node.draw_circle(base + Vector2(1, -5 - stage), 1.0, Color("f2eee0"))
+				"tomaten", "erdbeeren", "kraeuter":
+					var bush := (1.4 + 2.6 * g) * (0.75 if crop == "erdbeeren" else 1.0)
+					node.draw_circle(base + Vector2(sway * 0.3, -bush * 0.7), bush, leaf if crop != "kraeuter" else Color("6fae6a"))
+					if crop != "kraeuter" and stage == 3 and not old: node.draw_circle(base + Vector2(1, -bush * 0.8), 1.3, Color("d8473a"))
+					if crop == "kraeuter" and stage >= 2: node.draw_circle(base + Vector2(0, -bush * 1.5), 0.9, Color("c9a8e0"))
 				"kohl":
 					var r := 1.5 + 3.0 * g
 					node.draw_circle(base + Vector2(0, -r * 0.6), r, Color("6f9a7a") if not old else Color("9a9a6a"))

@@ -15,7 +15,7 @@ const ISO := 0.5
 const FRAMES := {"walk": 8, "idle": 8, "graze": 8, "sleep": 4, "swim": 8}
 const DURATION := {"idle": 2.4, "graze": 1.8, "sleep": 3.2, "swim": 2.4}
 ## Gait cycle length in rig units of ground distance (walk is distance driven).
-const CYCLE := {"huhn": 7.0, "ente": 7.0, "schaf": 12.0, "ziege": 13.0, "reh": 22.0, "hase": 14.0, "eichhoernchen": 11.0, "igel": 6.0}
+const CYCLE := {"huhn": 7.0, "ente": 7.0, "schaf": 12.0, "ziege": 13.0, "esel": 16.0, "reh": 22.0, "hase": 14.0, "eichhoernchen": 11.0, "igel": 6.0}
 
 ## Species: body half-axes (side, length, height), body height, leg layout,
 ## colours and extras.
@@ -24,6 +24,7 @@ const SPECIES := {
 	"ente": {"body": Vector3(3.4, 5.0, 3.0), "bz": 4.6, "legs": 2, "leg": 2.6, "head": 3.0, "neck": Vector3(0, 4.0, 4.0), "col": Color("f4f1ea"), "col2": Color("d8d2c2"), "leg_col": Color("e8932e"), "extra": "duck"},
 	"schaf": {"body": Vector3(5.2, 7.6, 5.0), "bz": 9.0, "legs": 4, "leg": 5.4, "head": 3.8, "neck": Vector3(0, 7.6, 3.2), "col": Color("f2eee4"), "col2": Color("d8d0bf"), "leg_col": Color("3d3430"), "head_col": Color("3d3430"), "extra": "wool"},
 	"ziege": {"body": Vector3(4.2, 7.4, 4.4), "bz": 10.4, "legs": 4, "leg": 7.0, "head": 3.8, "neck": Vector3(0, 7.2, 5.0), "col": Color("e2cfa8"), "col2": Color("bf9f72"), "leg_col": Color("8f7454"), "extra": "goat"},
+	"esel": {"body": Vector3(4.8, 9.0, 5.0), "bz": 13.0, "legs": 4, "leg": 9.0, "head": 4.2, "neck": Vector3(0, 8.8, 6.4), "col": Color("9a938a"), "col2": Color("d9d2c4"), "leg_col": Color("6f6a62"), "extra": "donkey"},
 	"reh": {"body": Vector3(4.6, 9.6, 5.0), "bz": 16.0, "legs": 4, "leg": 12.0, "head": 4.1, "neck": Vector3(0, 9.4, 8.0), "col": Color("c98a54"), "col2": Color("9a6438"), "leg_col": Color("9a6438"), "extra": "deer"},
 	"hase": {"body": Vector3(2.8, 4.6, 3.0), "bz": 4.0, "legs": 4, "leg": 2.8, "head": 3.0, "neck": Vector3(0, 4.2, 2.4), "col": Color("b9946c"), "col2": Color("8f6e4c"), "leg_col": Color("8f6e4c"), "extra": "hare", "hop": true},
 	"eichhoernchen": {"body": Vector3(2.2, 3.6, 2.6), "bz": 3.4, "legs": 4, "leg": 2.2, "head": 2.6, "neck": Vector3(0, 3.2, 2.6), "col": Color("cf7434"), "col2": Color("a05428"), "leg_col": Color("a05428"), "extra": "squirrel", "hop": true},

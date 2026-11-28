@@ -1,6 +1,6 @@
-# Testbericht – 0.8.0
+# Testbericht – 0.11.0
 
-Datum: 13. November 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility, AMD Radeon RX 6700 XT. Alle Tests laufen im Buildskript mit isoliertem Profil (`.runtime`).
+Datum: 28. November 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility, AMD Radeon RX 6700 XT. Alle Tests laufen im Buildskript mit isoliertem Profil (`.runtime`).
 
 ## Automatisiert – alle bestanden
 
@@ -11,6 +11,8 @@ Datum: 13. November 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility, AMD 
 | `tests/residents_test.gd` | 96 Prüfungen, 0 Fehler | siehe unten |
 | `tests/endless_test.gd` | 23 Prüfungen, 0 Fehler | Endlose Stufenkurve (bis Stufe 150 geprüft), Stufenerhalt bei alten Spielständen, Jahreszeitenfolge und Übergang, Winter bremst Wachstum, Speichern der Jahreszeit, Dorfwünsche (Erscheinen, einmalige Belohnung, Abwechslung, Wachstum mit Stufe, Tauschen mit Abklingzeit, Speichern), wartende Waldlinge stehen nicht übereinander |
 | `tests/phase2_test.gd` | 36 Prüfungen, 0 Fehler | Lagergrenze und Erhalt alter Übermengen, Scheune und Ausbau, Holzfäller ruht bei vollem Lager, Händler verkauft die vollste Ware, Aussaat der gewählten Sorte mit Saatkosten, Ausgraben statt Sichel bei Karotten, einmaliger Ertrag, überreif = halber Ertrag, Wachstumszeiten je Sorte, Saat von Hand, Anglerhütte nur in Wassernähe, Auswerfen/Warten/Einholen, je Fang genau eine Auszahlung, Winter fängt weniger, Speichern während des Wartens, Räucherkate, Migration Schema 4 |
+| `tests/progress_test.gd` | 472 Prüfungen, 0 Fehler | Tabellenprüfung aller Forschungen, Gebäude, Waren, Auszeichnungen und Minispiele; Forschung (Schule nötig, Kosten, Voraussetzungen, Meisterstufen); Wirkung auf Wachstum, Ertrag, Lager, Verkauf, Bergwerk; Schulen erzeugen Wissen; alle vier Ereignisse samt Wanderhändler-Angebot; Auszeichnungen einmalig; Minispiel-Belohnung, Abklingzeit und automatisch gespielte Minispiele (fehlerfrei = volle Punkte, achtlos = keine, Brot verbrennt); neue Sorten und Fische; Speichern/Laden des Fortschritts, kaputte Fortschrittsdaten, Migration Schema 8 → 9 |
+| `tests/phase4_test.gd` | 177 Prüfungen, 0 Fehler | Gold- und Edelsteinfunde (selten, nur im Bergwerk, gleich nach dem Laden), Schmuck aus Gold und Edelsteinen, Migration Schema 7 → 8, Gruben nur am Wasser, Bergwerk überall, Erz/Lehm in ganzen Ladungen, Speichern während des Grabens, volles Lager stoppt, Kette Holz → Holzkohle und Erz → Barren → Werkzeug aus leerem Lager, Töpferei, Glashütte, Weberei, Goldschmiede, Verkaufspreis, Werkzeug-Bonus und Abnutzung, alle neuen Waren in Lageransicht und Tabellen, Migration Schema 6 → 7 |
 | `tests/campaign.gd` | 14/14 Aufträge + 8 Lieferwünsche, 0 Fehler | Spieler-Bot mit echter Bewohnersimulation, nur erwirtschaftete Waren, beide Erweiterungen, kein eingeschlossener Bewohner |
 | `tests/runtime.gd` | 0 Fehler | Echte Hauptszene: Katalog, Hausbau per Maus, **Hausauswahl über Klick aufs Dach**, Rechtsklick-Info, Wegeziehen, Geräusche, Beenden-Dialog, 60 s Bewohnerarbeit auf erlaubtem Boden, Speichern/Laden/Sicherung/Wiederherstellung |
 

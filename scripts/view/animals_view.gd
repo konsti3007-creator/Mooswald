@@ -27,8 +27,8 @@ class AnimalNode extends Node2D:
 		var dir := roundf(a.facing / (TAU / 8.0)) * (TAU / 8.0)
 		rig.draw(self, a.species, a.anim, frame, dir, scale_value, int(a.id))
 
-const SPEED := {"huhn": 0.35, "ente": 0.3, "schaf": 0.3, "ziege": 0.4, "reh": 0.7, "hase": 0.9, "eichhoernchen": 0.9, "igel": 0.22}
-const LABELS := {"huhn": "Ein Huhn", "ente": "Eine Ente", "schaf": "Ein Schaf", "ziege": "Eine Ziege", "reh": "Ein Reh", "hase": "Ein Hase", "eichhoernchen": "Ein Eichhörnchen", "igel": "Ein Igel"}
+const SPEED := {"huhn": 0.35, "ente": 0.3, "schaf": 0.3, "ziege": 0.4, "esel": 0.35, "reh": 0.7, "hase": 0.9, "eichhoernchen": 0.9, "igel": 0.22}
+const LABELS := {"huhn": "Ein Huhn", "ente": "Eine Ente", "schaf": "Ein Schaf", "ziege": "Eine Ziege", "esel": "Ein Esel", "reh": "Ein Reh", "hase": "Ein Hase", "eichhoernchen": "Ein Eichhörnchen", "igel": "Ein Igel"}
 
 var world
 var animals: Array = []

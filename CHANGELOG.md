@@ -1,5 +1,35 @@
 # Änderungen
 
+## 0.11.0 – Forschung, Ereignisse, Chronik und Minispiele
+
+- **Forschung (Phase 5)**: Papiermühle (Holz → Papier), Waldschule, Bibliothek, Universität und Akademie erzeugen die neue Ware Wissen (ohne Lagergrenze). 14 Forschungen in den Zweigen Landwirtschaft, Forst und Bergbau, Handwerk, Logistik und Handel, mit Voraussetzungen und benötigter Schule. Die Akademie erlaubt je Zweig Meisterstufen ohne Ende (+2 % je Stufe, steigende Kosten).
+- **Dorfbuch**: neues Fenster über das Buch-Symbol in der Kopfleiste mit den Reitern Forschung und Chronik.
+- **Ereignisse (aus Phase 8)**: ab Dorfstufe 3 alle sieben Minuten in fester Reihenfolge Markttag (Verkäufe +50 %), Erntefest (Wachstum +50 %), Wanderhändler (verkauft eine Kiste Waren zum normalen Preis) und Sturm (alle langsamer, danach 12 Holz Bruchholz).
+- **Chronik und Auszeichnungen (aus Phase 8)**: 13 Auszeichnungen mit je 100 Münzen und 80 Erfahrung; Dorfruf in 0–5 Sternen.
+- **Minispiele**: Angeln, Schürfen und Backen als kurze Geschicklichkeitsspiele mit der Maus, gestartet am jeweiligen Gebäude, alle 90 Sekunden. Ein fehlerfreies Spiel bringt einen Bonus (Hecht, Gold, Nahrung).
+- **Neue Inhalte**: Sorten Tomaten, Erdbeeren, Kräuter; Forellen und Hechte als gelegentlicher Fang; Eselweide mit Eseln (Lasten bremsen nicht mehr); Kristalllaterne; Stollo, der Bergmann (+2 Erz je Gang, häufigere Funde).
+- Im Infofeld heißt die Arbeit in Grube und Bergwerk jetzt „Gräbt Erz“ statt „Steinsammler“.
+- **Behoben**: Der Fundzähler im Bergwerk hing an der Erzmenge und wäre bei größeren Ladungen stehen geblieben; Funde und besondere Fische folgen jetzt einem eigenen gespeicherten Zähler.
+- Speicherschema 9; ältere Stände laden weiter und beginnen ohne Forschung.
+- Nicht umgesetzt: Nägel und Ziegel als Ausbaukosten, mehr als zwei zusätzliche Fischarten, eigene Bilder und Arbeitsanimationen für die neuen Gebäude, Wetterbild für den Sturm.
+
+## 0.10.0 – Gold und Edelsteine
+
+- **Seltene Funde im Bergwerk**: Zusätzlich zum Erz bringt etwa jeder dritte Gang 1 Gold und etwa jeder vierte Gang 1 Edelstein. Die Funde folgen einem festen Zähler (kein Zufall), damit Speichern und Laden nichts verändern. Am Stollen glitzert es beim Fund.
+- **Goldschmiede**: neues Rezept 2 Gold + 1 Edelstein → 1 Schmuck (vorher Barren + Glas). Schmuck bringt 60 Münzen, Gold 10, Edelsteine 18.
+- Zwei neue Waren mit Symbol im Lager (Gruppe „Bergbau“). Speicherschema 8; Stände aus 0.9 und älter laden weiter.
+
+## 0.9.0 – Rohstoffe und Metall (Phase 4)
+
+- **Zehn neue Betriebe** im Reiter „Handwerk“: Köhlerei (8), Lehmgrube (8, am Wasser), Töpferei (9), Bergwerk (10), Schmelze (10), Schmiede (11), Sandgrube (11, am Wasser), Glashütte (12), Weberei (12), Goldschmiede (16). In Klammern die Dorfstufe.
+- **Zehn neue Waren**: Holzkohle, Lehm, Sand, Erz, Ziegel, Barren, Glas, Werkzeug, Stoff, Schmuck. Alle haben Symbol, Lagerplatz und Verkaufspreis; die Erzeugnisse erscheinen auch als Dorfwünsche.
+- **Ketten**: Holz → Holzkohle; Erz + Holzkohle → Barren → Werkzeug; Lehm + Holzkohle → Ziegel; Sand + Holzkohle → Glas; Wolle + Flachs → Stoff; Barren + Glas → Schmuck. Spätere Betriebe kosten Ziegel, Barren, Glas und Werkzeug.
+- **Werkzeug als Bedarf**: Solange Werkzeug im Lager liegt, arbeiten alle Werkstätten 15 % schneller; pro Spielminute mit laufender Werkstatt nutzt sich eines ab.
+- **Gruben und Bergwerk**: Ein Waldling arbeitet mit der Spitzhacke am eigenen Gebäude und trägt 3 Stück pro Gang hinein (gleicher Ablauf wie die Felswand des Kieselsammlers).
+- Träger holen Waren jetzt dort ab, wo sie hergestellt werden (vorher bei neuen Waren immer am nächsten Haus).
+- Speicherschema 7; ältere Spielstände laden weiter, neue Waren beginnen bei 0. Der Beispiel-Spielstand unter `saves/` lädt.
+- Noch nicht umgesetzt: eigenes Hügelland-Gebiet, Silber/Gold und Nägel, eigene Bilder und eigene Arbeitsanimationen (Schmieden, Weben) für die neuen Betriebe.
+
 ## 0.8.0 – Neues Gesicht, Nachtlicht und eigene Häuser
 
 - **Logo** (KI-generiert über AiFlix) im Spiel, als App-Symbol und Startbild.

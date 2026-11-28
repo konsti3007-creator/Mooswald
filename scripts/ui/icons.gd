@@ -129,6 +129,57 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 		"kaese":
 			_p(ci, PackedVector2Array([P.call(3, 18), P.call(21, 18), P.call(21, 12), P.call(6, 7)]), Color("f0c84a"))
 			for q in [Vector2(9, 13), Vector2(15, 15), Vector2(17, 12)]: ci.draw_circle(P.call(q.x, q.y), 1.4 * s, Color("c99a2a"))
+		"holzkohle", "lehm", "erz", "sand":
+			var lump: Color = {"holzkohle": Color("3a3632"), "lehm": Color("b5683c"), "erz": Color("7d8790"), "sand": Color("e3cf8f")}[k]
+			_p(ci, PackedVector2Array([P.call(3, 19), P.call(6, 9), P.call(13, 5), P.call(20, 11), P.call(21, 19)]), lump)
+			_e(ci, P.call(10, 11), R.call(2.4, 1.5), lump.lightened(0.35), false)
+			if k == "erz": ci.draw_circle(P.call(16, 15), 1.6 * s, Color("d98a4a"))
+		"ziegel", "barren":
+			var block: Color = Color("b5553a") if k == "ziegel" else Color("c9ccd0")
+			_p(ci, PackedVector2Array([P.call(3, 18), P.call(21, 18), P.call(18, 8), P.call(6, 8)]), block)
+			ci.draw_line(P.call(7, 10), P.call(17, 10), block.lightened(0.4), 1.4 * s, true)
+		"glas":
+			_p(ci, PackedVector2Array([P.call(7, 21), P.call(17, 21), P.call(18, 10), P.call(14, 3), P.call(10, 3), P.call(6, 10)]), Color("9fd0d8"))
+			ci.draw_line(P.call(9, 9), P.call(9, 17), Color(1, 1, 1, 0.8), 1.4 * s, true)
+		"werkzeug":
+			ci.draw_line(P.call(6, 21), P.call(14, 9), Color("a8733f"), 3.0 * s, true)
+			_p(ci, PackedVector2Array([P.call(9, 4), P.call(20, 7), P.call(18, 12), P.call(8, 9)]), Color("8d969b"))
+		"stoff":
+			_p(ci, PackedVector2Array([P.call(4, 6), P.call(20, 6), P.call(20, 19), P.call(4, 19)]), Color("7f9fd8"))
+			for i in range(3): ci.draw_line(P.call(4, 9.5 + i * 3.2), P.call(20, 9.5 + i * 3.2), Color("d8e2f4"), 1.0 * s, true)
+		"schmuck":
+			_p(ci, PackedVector2Array([P.call(12, 21), P.call(3, 10), P.call(8, 4), P.call(16, 4), P.call(21, 10)]), Color("d94f7a"))
+			ci.draw_line(P.call(3, 10), P.call(21, 10), Color("f6b8cc"), 1.2 * s, true)
+		"gold":
+			_p(ci, PackedVector2Array([P.call(4, 18), P.call(7, 10), P.call(13, 7), P.call(19, 10), P.call(20, 17), P.call(12, 20)]), Color("e8b830"))
+			_e(ci, P.call(10, 11), R.call(2.4, 1.5), Color("fff1b2"), false)
+		"edelstein":
+			_p(ci, PackedVector2Array([P.call(12, 21), P.call(3, 10), P.call(8, 4), P.call(16, 4), P.call(21, 10)]), Color("7fd6e6"))
+			ci.draw_line(P.call(3, 10), P.call(21, 10), Color("e6fbff"), 1.2 * s, true)
+			ci.draw_line(P.call(8, 4), P.call(12, 21), Color("e6fbff"), 1.0 * s, true)
+			ci.draw_line(P.call(16, 4), P.call(12, 21), Color("e6fbff"), 1.0 * s, true)
+		"tomaten", "erdbeeren":
+			_e(ci, P.call(12, 14), R.call(8, 7.5) if k == "tomaten" else R.call(6.5, 8), Color("d8473a") if k == "tomaten" else Color("e0405a"))
+			_p(ci, PackedVector2Array([P.call(8, 6), P.call(12, 8), P.call(16, 6), P.call(12, 4)]), Color("6f9a3f"))
+		"kraeuter":
+			for i in range(3):
+				ci.draw_line(P.call(12, 21), P.call(6 + i * 6, 6), Color("5f8a3a"), 1.6 * s, true)
+				_e(ci, P.call(6 + i * 6, 7), R.call(3, 4), Color("6fae6a"))
+		"forelle", "hecht":
+			var fc2 := Color("c8a890") if k == "forelle" else Color("7f9a6a")
+			_p(ci, PackedVector2Array([P.call(2, 12), P.call(10, 7), P.call(18, 12), P.call(10, 17)]), fc2)
+			_p(ci, PackedVector2Array([P.call(17, 12), P.call(22, 8), P.call(22, 16)]), fc2.darkened(0.15))
+			ci.draw_circle(P.call(6, 11), 1.0 * s, INK)
+			for q in [9.0, 12.0, 15.0]: ci.draw_circle(P.call(q, 12), 0.8 * s, Color("d8473a") if k == "forelle" else Color("e6e0a0"))
+		"papier":
+			_p(ci, PackedVector2Array([P.call(6, 3), P.call(18, 3), P.call(18, 21), P.call(6, 21)]), Color("f6efdf"))
+			for i in range(4): ci.draw_line(P.call(8.5, 7.5 + i * 3.4), P.call(15.5, 7.5 + i * 3.4), Color("b8a888"), 1.0 * s, true)
+		"wissen", "buch":
+			_p(ci, PackedVector2Array([P.call(3, 6), P.call(12, 8), P.call(12, 21), P.call(3, 19)]), Color("f6efdf"))
+			_p(ci, PackedVector2Array([P.call(21, 6), P.call(12, 8), P.call(12, 21), P.call(21, 19)]), Color("ece2c8"))
+			for i in range(3):
+				ci.draw_line(P.call(5, 10 + i * 3), P.call(10, 11 + i * 3), Color("8a6a4a"), 0.9 * s, true)
+				ci.draw_line(P.call(14, 11 + i * 3), P.call(19, 10 + i * 3), Color("8a6a4a"), 0.9 * s, true)
 		# --- tools and categories
 		"bauen", "handwerk":
 			ci.draw_line(P.call(5, 20), P.call(15, 9), INK, 4.0 * s, true)

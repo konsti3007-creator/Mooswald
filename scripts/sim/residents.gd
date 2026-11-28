@@ -18,6 +18,7 @@ extends RefCounted
 
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 const Nav = preload("res://scripts/sim/navigation.gd")
+const Progress = preload("res://scripts/sim/progress.gd")
 
 const SPEED_ROAD := 0.80
 const SPEED_MEADOW := 0.56
@@ -33,6 +34,8 @@ const LOAD_WOOD := 8
 const LOAD_STONE := 5
 const LOAD_FACE := 3
 const LOAD_FISH := 4
+const FIND_GOLD := 3
+const FIND_GEM := 4
 const TREE_LOADS := 3
 const ROCK_LOADS := 6
 const REST_TIME := 9.0
@@ -67,7 +70,7 @@ const STATE_LABEL := {
 	"reap": "Erntet ein Beet", "berries": "Pflückt Beeren", "sow": "Sät aus",
 	"tend": "Gießt ein Beet", "fetch": "Holt Waren", "work": "Arbeitet", "fish": "Angelt",
 }
-const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish"}
+const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg"}
 const SOURCES := {
 	"holz": ["Forsthaus", "Haus"], "stein": ["Steinbruch", "Haus"], "getreide": ["Haus", "Muehle"],
 	"mehl": ["Muehle", "Haus"], "brot": ["Baeckerei", "Haus"], "honig": ["Imkerei", "Haus"],
@@ -188,6 +191,7 @@ static func step(v, dt: float) -> void:
 	if v.residents_rev != v.revision:
 		v.residents_rev = v.revision
 		sync_population(v)
+		Progress.refresh(v)
 	for r in v.residents:
 		if r.trapped:
 			r.think -= dt
@@ -248,6 +252,8 @@ static func choose_task(v, r: Dictionary) -> void:
 					if _job_stone(v, r, a): return
 				"Angler":
 					if _job_fish(v, r, a): return
+				"Lehmgrube", "Bergwerk", "Sandgrube":
+					if _job_dig(v, r, a): return
 				_:
 					if _job_workshop(v, r, a, b): return
 	if _job_fields(v, r): return
@@ -385,6 +391,19 @@ static func _job_stone(v, r: Dictionary, quarry: Vector2i) -> bool:
 	_reserve_spot(v, r, task, best[2])
 	return _start(v, r, task)
 
+## Pits and mines: the digger works the building's own face and carries
+## the load inside (same steps as the quarry's rock face).
+static func _job_dig(v, r: Dictionary, pit: Vector2i) -> bool:
+	var good: String = v.DEFS[v.buildings[pit].type].gather
+	if not v.has_space(good, LOAD_FACE):
+		v.buildings[pit].status = "full"
+		return false
+	var spot := work_spot(v, r, pit)
+	if spot.is_empty(): return false
+	var task := {"type": "stone", "drop": r.job, "hits": 0, "tool": "pick", "target": r.job, "face": true, "good": good}
+	_reserve_spot(v, r, task, spot)
+	return _start(v, r, task)
+
 ## Angler: walks to a free shore spot near the hut, casts, waits for a
 ## bite (longer in winter), reels in and carries the catch to the hut.
 static func _job_fish(v, r: Dictionary, hut: Vector2i) -> bool:
@@ -436,7 +455,7 @@ static func _job_workshop(v, r: Dictionary, a: Vector2i, b: Dictionary) -> bool:
 		return false
 	if v.reserved.has("f%d" % b.id): return false
 	var main_kind: String = inputs.keys()[0]
-	var source := _nearest_building(v, r, SOURCES.get(main_kind, ["Haus"]), a)
+	var source := _nearest_building(v, r, SOURCES.get(main_kind, _producers(v, main_kind)), a)
 	var task := {"type": "fetch", "target": b.id, "cycles": cycles, "kind": main_kind}
 	if source.x >= 0:
 		var src_spot := work_spot(v, r, source, true)
@@ -513,6 +532,15 @@ static func _job_idle(v, r: Dictionary) -> void:
 				_start(v, r, task)
 				return
 	_start(v, r, {"type": "idle", "time": 2.0 + _rand(r, v, 7.0) * 3.0, "look": roll > 0.62})
+
+## Buildings that make or dig a good (where a carrier picks it up).
+static func _producers(v, good: String) -> Array:
+	var types: Array = []
+	for kind in v.DEFS:
+		var d: Dictionary = v.DEFS[kind]
+		if d.get("gather", "") == good or d.get("output", {}).has(good): types.append(kind)
+	types.append("Haus")
+	return types
 
 static func _nearest_building(v, r: Dictionary, types: Array, near: Vector2i) -> Vector2i:
 	var best := Vector2i(-1, -1)
@@ -616,7 +644,8 @@ static func _move(v, r: Dictionary, target: Vector2, dt: float) -> bool:
 		var next: Vector2 = r.path[0]
 		var cell := _cell(r)
 		var speed := SPEED_ROAD if v.has_road(cell) else SPEED_MEADOW
-		if carrying: speed *= CARRY_FACTOR
+		speed *= (1.0 + Progress.bonus(v, "speed")) * Progress.factor(v, "speed")
+		if carrying: speed *= minf(1.0, CARRY_FACTOR + Progress.bonus(v, "carry"))
 		var seg := next - pos
 		var length := seg.length()
 		var reach := speed * budget
@@ -780,6 +809,10 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 		"catch":
 			var fx := _focus(v, r)
 			r.carry = {"fisch": LOAD_FISH}
+			# Now and then a better fish bites (fixed counter, no chance).
+			var bite: int = Progress.next_trip(v, "fish") + int(r.id)
+			if bite % 3 == 1: r.carry["forelle"] = 2
+			if bite % 5 == 2: r.carry["hecht"] = 1
 			r.item = "fish"
 			_emit(v, "catch", r, {"tx": fx.x, "ty": fx.y})
 		"hit":
@@ -792,14 +825,25 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 					abort_task(v, r, "Ziel verschwunden")
 					return
 				var b: Dictionary = v.buildings[target_a]
+				var berg: bool = v.has_special("berg")
 				if t.type == "wood":
 					b.stock = maxi(0, int(b.stock) - 1)
-					r.carry = {"holz": LOAD_WOOD + (2 if v.has_special("holz") else 0)}
+					r.carry = {"holz": LOAD_WOOD + (2 if v.has_special("holz") else 0) + int(Progress.bonus(v, "wood"))}
 					if b.stock == 0:
 						b.progress = 0.0
 						_emit(v, "fell", r, {"tx": fx.x, "ty": fx.y, "bid": b.id})
 				elif t.get("face", false):
-					r.carry = {"stein": LOAD_FACE}
+					# Pits and mine gain from research and the miner; the quarry's
+					# own rock face (no "good") stays at the small load.
+					r.carry = {str(t.get("good", "stein")): LOAD_FACE + ((int(Progress.bonus(v, "ore")) + (2 if berg and t.good == "erz" else 0)) if t.has("good") else 0)}
+					# Rare finds in the mine. Deterministic (trip counter from the
+					# saved trip counter), so loading never changes the outcome.
+					if t.get("good", "") == "erz":
+						var trip: int = Progress.next_trip(v, "mine") + int(r.id)
+						var found: int = 1 + int(Progress.bonus(v, "finds"))
+						if trip % (FIND_GOLD - int(berg)) == 0: r.carry["gold"] = found
+						if trip % (FIND_GEM - int(berg)) == 1: r.carry["edelstein"] = found
+						if r.carry.size() > 1: _emit(v, "find", r, {"tx": fx.x, "ty": fx.y, "gem": r.carry.has("edelstein")})
 				else:
 					b.stock = maxi(0, int(b.stock) - 1)
 					r.carry = {"stein": LOAD_STONE + (2 if v.has_special("stein") else 0)}
