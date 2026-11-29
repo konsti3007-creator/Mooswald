@@ -123,14 +123,16 @@ Jede Phase ist für sich spielbar, wird getestet (Regeltests, Komplettdurchlauf,
 | **1 Fundament** (✓ 0.5, Lagergrenzen offen) | Waren, Rezepte, Gebäude und Pflanzen als Datentabellen statt im Code; Lageransicht mit Kategorien; endlose Stufenkurve; generierte Dorfwünsche; Balance-Korrektur der 0.4; Warteplätze für Bewohner | Bot spielt 3 Stunden ohne Ende und ohne Sackgasse; Stufenzeiten im Zielkorridor |
 | **2 Felder und Angeln** (✓ 0.6, Minispiel offen) | Beete mit Sortenwahl (8 Pflanzen), überreif, Anglerhütte mit Auswerfen/Drill-Animation, Fischarten, Räucherkate, Angel-Minispiel optional | Jede Sorte einmal gepflanzt/geerntet; Angler fängt sichtbar |
 | **3 Tiere** (✓ 0.7, Esel/Hund offen) | Wildtiere; Vierbeiner-Rig; Hühnerhof, Schafweide, Ziegen/Käserei; Hirtenberuf | Tiere laufen, grasen, liefern Produkte; Sortierung mit Gebäuden korrekt |
-| **4 Rohstoffe und Metall** | Hügelland-Gebiet; Erz, Lehm, Sand; Köhlerei, Bergwerk, Schmelze, Schmiede, Töpferei, Glashütte, Goldschmied; Werkzeug als Bedarf | Vollständige Kette Erz → Werkzeug im Spiel sichtbar |
-| **5 Forschung** | Schule, Bibliothek, Universität, Akademie; Forschungsbaum; Meisterforschung | Forschung schaltet Inhalte frei; Bewohner forschen sichtbar |
-| **6 Gemeindekasse** | Haushalt, Unterhalt, Abgaben, Kredite, Bonität, Überschuldung ohne Spielende | Bot nimmt Kredit, tilgt, gerät testweise in Verzug und erholt sich |
-| **7 Nachbardörfer** | Landkarte, Kontor, Karawanen/Boote, Preise, Beziehungen, Handelsrouten | Handel über mehrere Spieltage stabil, keine Geldmaschine |
-| **8 Endloser Inhalt** | Jahreszeiten (✓ 0.5 inkl. Grafik), Ereignisse, erzeugte Gebietsabschnitte, Chronik, weitere Spezialisten | Bot spielt 10 Stunden; Dorf wächst ohne Leerlauf |
-| **9 Veröffentlichung** | Grafiken aller neuen Objekte, Leistung großer Dörfer, Tutorial je System, Installer; danach Android | Abnahme durch menschliche Spieltests |
+| **4 Rohstoffe und Metall** (✓ 1.0) | Hügelland-Gebiet; Erz, Lehm, Sand; Köhlerei, Bergwerk, Schmelze, Schmiede, Töpferei, Glashütte, Goldschmied; Werkzeug als Bedarf | Vollständige Kette Erz → Werkzeug im Spiel sichtbar |
+| **5 Forschung** (✓ 1.0) | Schule, Bibliothek, Universität, Akademie; Forschungsbaum; Meisterforschung | Forschung schaltet Inhalte frei; Bewohner forschen sichtbar |
+| **6 Gemeindekasse** (✓ 1.0) | Haushalt, Unterhalt, Abgaben, Kredite, Bonität, Überschuldung ohne Spielende | Bot nimmt Kredit, tilgt, gerät testweise in Verzug und erholt sich |
+| **7 Nachbardörfer** (✓ 1.0) | Landkarte, Kontor, Karawanen/Boote, Preise, Beziehungen, Handelsrouten | Handel über mehrere Spieltage stabil, keine Geldmaschine |
+| **8 Endloser Inhalt** (✓ 1.0) | Jahreszeiten (✓ 0.5 inkl. Grafik), Ereignisse, erzeugte Gebietsabschnitte, Chronik, weitere Spezialisten | Bot spielt 10 Stunden; Dorf wächst ohne Leerlauf |
+| **9 Veröffentlichung** (teilweise 1.0: Hilfe, Skalierung, Leistung; Bilder, Installer, Android offen) | Grafiken aller neuen Objekte, Leistung großer Dörfer, Tutorial je System, Installer; danach Android | Abnahme durch menschliche Spieltests |
 
 ## 11. Offene Entscheidungen
+
+Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.md](STATUS.md).
 
 1. **Grafiken**: Für rund 30 neue Gebäude, 13 Pflanzen und 10 Tiere braucht es Bilder. Optionen: (a) KI-generierte Atlanten im bestehenden Stil (Prompt-Vorlage in ART.md), Erzeugung durch dich oder ein Bildwerkzeug; (b) im Code gezeichnet wie die Waldlinge (einheitlich, aber schlichter); (c) gemischt: Tiere und Pflanzen im Code, Gebäude als Atlas.
 2. **Verderben**: Ertrag halbieren (Vorschlag) oder ganz verlieren wie im Vorbild?

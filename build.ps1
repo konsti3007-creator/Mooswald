@@ -28,12 +28,50 @@ try {
     $windowsDir = Join-Path $distDir 'Mooswinkel-Windows'
     New-Item -ItemType Directory -Path $buildDir,$distDir,$windowsDir,$env:APPDATA -Force | Out-Null
     Invoke-Godot -EngineArguments @('--headless','--path',$projectRoot,'--editor','--import','--quit') -LogFile (Join-Path $buildDir 'import.log')
-    foreach ($test in @('suite','expansion','residents_test','endless_test','phase2_test','campaign','runtime','licenses')) {
+    foreach ($test in @('suite','expansion','residents_test','endless_test','phase2_test','phase4_test','society_test','campaign','runtime','perf','licenses')) {
         Invoke-Godot -EngineArguments @('--headless','--path',$projectRoot,'--script',"res://tests/$test.gd") -LogFile (Join-Path $buildDir "$test.log")
     }
-    Invoke-Godot -EngineArguments @('--headless','--path',$projectRoot,'--export-pack','Windows Desktop',(Join-Path $buildDir 'Mooswinkel.pck')) -LogFile (Join-Path $buildDir 'export.log')
-    Copy-Item -LiteralPath $GodotBinary -Destination (Join-Path $windowsDir 'Mooswinkel.exe') -Force
-    Copy-Item -LiteralPath (Join-Path $buildDir 'Mooswinkel.pck') -Destination $windowsDir -Force
+    # Regular release export when the export templates are installed (small
+    # player binary); otherwise the editor binary plus the exported pack.
+    $templates = Join-Path $oldAppData 'Godot\export_templates\4.7.2.stable\windows_release_x86_64.exe'
+    if (Test-Path -LiteralPath $templates) {
+        $env:APPDATA = $oldAppData  # the engine looks for templates in the real profile
+        try { Invoke-Godot -EngineArguments @('--headless','--path',$projectRoot,'--export-release','Windows Desktop',(Join-Path $windowsDir 'Mooswinkel.exe')) -LogFile (Join-Path $buildDir 'export.log') }
+        finally { $env:APPDATA = Join-Path $projectRoot '.runtime' }
+        if (-not (Test-Path -LiteralPath (Join-Path $windowsDir 'Mooswinkel.pck'))) { throw 'Export hat kein PCK erzeugt.' }
+    } else {
+        Invoke-Godot -EngineArguments @('--headless','--path',$projectRoot,'--export-pack','Windows Desktop',(Join-Path $buildDir 'Mooswinkel.pck')) -LogFile (Join-Path $buildDir 'export.log')
+        Copy-Item -LiteralPath $GodotBinary -Destination (Join-Path $windowsDir 'Mooswinkel.exe') -Force
+        Copy-Item -LiteralPath (Join-Path $buildDir 'Mooswinkel.pck') -Destination $windowsDir -Force
+    }
+    # Per-user installer without admin rights: copies the game and adds a start menu entry.
+    @'
+@echo off
+set "ZIEL=%LOCALAPPDATA%\Programs\Mooswinkel"
+echo Mooswinkel wird nach "%ZIEL%" kopiert ...
+if not exist "%ZIEL%" mkdir "%ZIEL%"
+copy /Y "%~dp0Mooswinkel.exe" "%ZIEL%\" >nul || goto fehler
+copy /Y "%~dp0Mooswinkel.pck" "%ZIEL%\" >nul || goto fehler
+copy /Y "%~dp0README.md" "%ZIEL%\" >nul
+copy /Y "%~dp0GODOT-LICENSE.txt" "%ZIEL%\" >nul
+copy /Y "%~dp0GODOT-THIRD-PARTY.json" "%ZIEL%\" >nul
+copy /Y "%~dp0Deinstallieren.cmd" "%ZIEL%\" >nul
+powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'Mooswinkel.lnk')); $s.TargetPath=[IO.Path]::Combine($env:LOCALAPPDATA,'Programs\Mooswinkel\Mooswinkel.exe'); $s.WorkingDirectory=[IO.Path]::Combine($env:LOCALAPPDATA,'Programs\Mooswinkel'); $s.Save()" || goto fehler
+echo Fertig. Mooswinkel steht jetzt im Startmenue. Spielstaende bleiben bei Updates erhalten.
+pause
+exit /b 0
+:fehler
+echo Die Installation ist fehlgeschlagen. Das Spiel laesst sich auch direkt aus diesem Ordner starten.
+pause
+exit /b 1
+'@ | Set-Content -LiteralPath (Join-Path $windowsDir 'Installieren.cmd') -Encoding Ascii
+    @'
+@echo off
+echo Mooswinkel wird entfernt. Spielstaende unter %%APPDATA%%\Godot\app_userdata bleiben erhalten.
+del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Mooswinkel.lnk" 2>nul
+cd /d "%TEMP%"
+start "" /b cmd /c "timeout /t 1 >nul & rmdir /s /q "%LOCALAPPDATA%\Programs\Mooswinkel""
+'@ | Set-Content -LiteralPath (Join-Path $windowsDir 'Deinstallieren.cmd') -Encoding Ascii
     Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination $windowsDir -Force
     Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/GODOT-LICENSE.txt'),(Join-Path $projectRoot 'docs/GODOT-THIRD-PARTY.json') -Destination $windowsDir -Force
     @'

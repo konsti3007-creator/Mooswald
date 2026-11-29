@@ -5,15 +5,19 @@
 const Residents = preload("res://scripts/sim/residents.gd")
 const Nav = preload("res://scripts/sim/navigation.gd")
 const Content = preload("res://scripts/data/content.gd")
+const Society = preload("res://scripts/sim/society.gd")
 
 const NAMES := Content.NAMES
-const SIZE := Vector2i(40, 30)
+const SIZE := Vector2i(52, 40)
+## Land areas bought one after another: first clearing, east, south, hills, moor.
+const AREAS := Content.AREAS
 const DIRS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const INITIAL := Content.INITIAL
-const SCHEMA := 6
+const SCHEMA := 7
 const CROPS := Content.CROPS
 const PRICES := Content.PRICES
 const BASE_STORAGE := 120
+const TOOL_BONUS := 1.2
 const SEASONS := Content.SEASONS
 const SEASON_LENGTH := 720.0
 const RESOURCE_GROUPS := Content.RESOURCE_GROUPS
@@ -62,6 +66,22 @@ var market_time := 0.0
 var autosave_time := 0.0
 var speed := 1.0
 var moving := Vector2i(-1,-1)
+# Society state (research, treasury, trade, events, chronicle): sim/society.gd.
+var research: Dictionary = {}
+var loans: Array = []
+var bonitaet := 60
+var arrears := false
+var ledger: Dictionary = {}
+var last_day := 0
+var caravans: Array = []
+var relations: Dictionary = {}
+var saturation: Dictionary = {}
+var routes: Array = []
+var route_next := 0
+var trade_runs := 0
+var event: Dictionary = {}
+var achievements: Dictionary = {}
+var society_time := 0.0
 var notice := "Willkommen in Mooswinkel. Dein Dorf beginnt mit einem kleinen Weg."
 
 ## Endless levels: total experience needed to reach `l`. Fast at first,
@@ -108,21 +128,22 @@ func inside(c: Vector2i) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < SIZE.x and c.y < SIZE.y
 
 func unlocked(c: Vector2i) -> bool:
-	return inside(c) and (c.x < 30 or expansion >= 1) and (c.y < 24 or expansion >= 2)
+	return inside(c) and (c.x < 30 or expansion >= 1) and (c.y < 24 or expansion >= 2) and (c.x < 40 or expansion >= 3) and (c.y < 30 or expansion >= 4)
 
 func expansion_cost() -> Dictionary:
-	return {"bretter":30,"stein":30,"muenzen":120} if expansion == 0 else {"bretter":60,"stein":60,"muenzen":250}
+	return AREAS[mini(expansion, AREAS.size() - 1)].cost
 
 func expand() -> bool:
-	if expansion >= 2: notice = "Alle Lichtungen sind erschlossen."; return false
-	var required := 4 if expansion == 0 else 6
+	if expansion >= AREAS.size(): notice = "Alle Gebiete sind erschlossen."; return false
+	var required: int = AREAS[expansion].level
 	if level() < required: notice = "Neue Lichtung ab Stufe %d." % required; return false
 	if not afford(expansion_cost()): notice = "Für die Lichtung fehlen Vorräte."; return false
 	exchange(expansion_cost(),-1)
 	expansion += 1
 	xp += 50
 	revision += 1
-	notice = "Eine neue Waldlichtung gehört jetzt zu Mooswinkel!"
+	notice = "%s gehört jetzt zu Mooswinkel!" % AREAS[expansion - 1].name
+	if expansion >= 3: add_area_nature(expansion)
 	check_quests()
 	return true
 
@@ -130,11 +151,24 @@ func expand() -> bool:
 ## room per upgrade level. Stock above the limit (old saves) is kept, it
 ## just cannot grow further.
 func capacity(k: String) -> int:
-	if k == "muenzen": return 1 << 30
-	var total := BASE_STORAGE
+	if k == "muenzen" or k == "wissen": return 1 << 30
+	_refresh_cache()
+	return _cache_storage + (60 if Society.researched(self, "regale") else 0)
+
+## Storage room and specialists are asked many times per simulation step;
+## they only change when the world changes (revision).
+var _cache_rev := -1
+var _cache_storage := BASE_STORAGE
+var _cache_special: Dictionary = {}
+func _refresh_cache() -> void:
+	if _cache_rev == revision: return
+	_cache_rev = revision
+	_cache_storage = BASE_STORAGE
+	_cache_special = {}
 	for b in buildings.values():
-		if DEFS[b.type].has("storage"): total += int(DEFS[b.type].storage) * int(b.tier)
-	return total
+		var d: Dictionary = DEFS[b.type]
+		if d.has("storage"): _cache_storage += int(d.storage) * int(b.tier)
+		if d.has("special"): _cache_special[d.special] = true
 
 func has_space(k: String, amount := 1) -> bool:
 	return int(resources.get(k, 0)) + amount <= capacity(k) or k == "muenzen"
@@ -165,7 +199,7 @@ func missing_text(cost: Dictionary) -> String:
 func placement_issue(c: Vector2i, kind: String) -> String:
 	if not DEFS.has(kind): return "Unbekannt."
 	if level() < DEFS[kind].level: return "Ab Dorfstufe %d." % DEFS[kind].level
-	if DEFS[kind].has("special") and count(kind) > 0: return "Gibt es nur einmal im Dorf."
+	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0: return "Gibt es nur einmal im Dorf."
 	if not can_place(c, kind): return "Kein freier Bauplatz."
 	if DEFS[kind].get("near_water", false) and not near_water(c, DEFS[kind].size): return "Braucht Wasser in der Nähe."
 	if not afford(DEFS[kind].cost): return missing_text(DEFS[kind].cost)
@@ -190,6 +224,7 @@ func sell_good(k: String, amount: int) -> int:
 		return 0
 	var price: int = amount * int(PRICES[k])
 	if has_special("handel"): price = int(price * 1.3)
+	if Society.event_active(self, "markttag"): price = int(price * 1.2)
 	resources[k] -= amount
 	resources.muenzen += price
 	notice = "%d %s für %d Münzen verkauft." % [amount, NAMES[k], price]
@@ -211,9 +246,8 @@ func overripe(b: Dictionary) -> bool:
 	return b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > grow_time(b)
 
 func has_special(key: String) -> bool:
-	for b in buildings.values():
-		if DEFS[b.type].get("special","") == key: return true
-	return false
+	_refresh_cache()
+	return _cache_special.has(key)
 
 func is_house(kind: String) -> bool:
 	return kind == "Haus" or DEFS[kind].has("special")
@@ -278,7 +312,8 @@ func deliver() -> bool:
 	xp += q.xp
 	contract_index += 1
 	if CONTRACTS[contract_index % CONTRACTS.size()].level > level(): contract_index = 0
-	contract_time = 30.0
+	# Later contracts take longer to come back: no endless coin tap in a big village.
+	contract_time = 30.0 + 6.0 * maxi(0, level() - 8)
 	notice = "Lieferung abgeschlossen: +%d Münzen, +%d Erfahrung." % [coins,q.xp]
 	return true
 
@@ -341,7 +376,7 @@ func place(c: Vector2i, kind: String) -> bool:
 	if DEFS[kind].get("near_water", false) and not near_water(c, DEFS[kind].size):
 		notice = "%s braucht Wasser in der Nähe (höchstens 4 Felder entfernt)." % DEFS[kind].label
 		return false
-	if DEFS[kind].has("special") and count(kind) > 0:
+	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0:
 		notice = "%s gibt es nur einmal im Dorf." % DEFS[kind].label
 		return false
 	if not can_place(c,kind):
@@ -517,6 +552,7 @@ func harvest_yield(b: Dictionary) -> Dictionary:
 	var table: Dictionary = crop_of(b).harvest if b.type == "Feld" else DEFS[b.type].harvest
 	for k in table:
 		var amount: int = table[k] * b.tier
+		if goods.is_empty() and b.type == "Feld" and Society.researched(self, "fruchtwechsel"): amount += int(b.tier)
 		if overripe(b): amount = int(ceil(amount / 2.0))
 		goods[k] = amount
 	return goods
@@ -629,10 +665,12 @@ func _step(delta: float) -> void:
 	var previous_minute := int(elapsed/60)
 	elapsed += delta
 	if int(elapsed/60) > previous_minute:
-		var needed := ceili(population()/2.0 * (0.75 if has_special("kraeuter") else 1.0))
+		var needed := ceili(population()/2.0 * (0.75 if has_special("kraeuter") else 1.0) * (0.9 if Society.researched(self, "feste") else 1.0))
 		hungry = resources.nahrung < needed and needed > 0
 		resources.nahrung = maxi(0,resources.nahrung-needed)
 		meals += needed
+		# Tools wear out: one per twenty woodlings and minute, while there are any.
+		resources.werkzeug = maxi(0, int(resources.werkzeug) - ceili(population() / 20.0))
 	gather_time = maxf(0,gather_time-delta)
 	market_time = maxf(0,market_time-delta)
 	contract_time = maxf(0,contract_time-delta)
@@ -640,6 +678,7 @@ func _step(delta: float) -> void:
 	animal_time = maxf(0,animal_time-delta)
 	for c in buildings: buildings[c].crew = 0
 	Residents.step(self, delta)
+	Society.step(self, delta)
 	for c in buildings:
 		var b: Dictionary = buildings[c]
 		var d: Dictionary = DEFS[b.type]
@@ -659,7 +698,7 @@ func _step(delta: float) -> void:
 			if b.progress >= 1.0:
 				b.ripe_time = float(b.get("ripe_time", 0.0)) + delta
 				continue
-			var growth: float = (1 + 0.15*(b.tier-1)) * (1.2 if has_special("garten") else 1.0) * season_factor("growth")
+			var growth: float = (1 + 0.15*(b.tier-1)) * (1.2 if has_special("garten") else 1.0) * season_factor("growth") * Society.growth(self)
 			if b.get("tended", false): growth *= 1.35
 			b.progress = minf(1,b.progress + delta*growth/grow_time(b))
 			if b.progress > 0.999999: b.progress = 1.0
@@ -680,13 +719,17 @@ func _step(delta: float) -> void:
 					b.supply -= 1
 					b.working = true
 			if b.working:
-				var pace: float = (1+0.2*(b.tier-1)) * (0.75 if hungry else 1.0) * (1.0 + 0.25 * (mini(b.crew, b.tier) - 1))
+				var pace: float = (1+0.2*(b.tier-1)) * (0.75 if hungry else 1.0) * (1.0 + 0.25 * (mini(b.crew, b.tier) - 1)) * (TOOL_BONUS if int(resources.werkzeug) > 0 else 1.0) * Society.pace(self)
 				b.progress += delta*pace/d.duration
 				if b.progress >= 0.999999:
 					for k in d.output:
 						var amount: int = d.output[k]
 						if k == "brot" and has_special("brot"): amount += 1
 						if k == "honig" and has_special("honig"): amount += 1
+						if k == "werkzeug" and has_special("schmied"): amount += 1
+						if k == "wissen" and has_special("wissen"): amount += 1
+						if d.get("pen", false) and has_special("hirte"): amount += 1
+						if d.get("pen", false) and Society.researched(self, "zucht"): amount += 1
 						amount = _add(k, amount)
 						produced[k] = produced.get(k,0) + amount
 					b.progress = maxf(0,b.progress-1)
@@ -766,6 +809,22 @@ func add_wilderness(everywhere := false) -> void:
 			occupied[c] = c
 	revision += 1
 
+## Nature of the late areas, generated from fixed building blocks: the
+## hills are rocky, the moor meadows wooded. Only free cells are used, so
+## it is safe for villages of any age.
+func add_area_nature(area: int) -> void:
+	var from := Vector2i(40, 11) if area == 3 else Vector2i(0, 30)
+	var to := Vector2i(SIZE.x, 30) if area == 3 else SIZE
+	for y in range(from.y, to.y):
+		for x in range(from.x, to.x):
+			var c := Vector2i(x, y)
+			var roll := (x * 73 + y * 151 + x * y * 7) % 23
+			var kind := ""
+			if area == 3: kind = "Felsen" if roll < 3 else ("Wildbaum" if roll == 5 else "")
+			else: kind = "Wildbaum" if roll < 3 else ("Felsen" if roll == 5 else "")
+			if kind == "" or water(c) or occupied.has(c): continue
+			insert(c, kind)
+
 func serialize() -> Dictionary:
 	var rows := []
 	for c in buildings:
@@ -774,19 +833,19 @@ func serialize() -> Dictionary:
 		if b.has("sown"): row.sown = b.sown; row.tended = b.get("tended", false); row.crop = b.get("crop", "korn"); row.next_crop = b.get("next_crop", "korn"); row.ripe_time = b.get("ripe_time", 0.0)
 		if b.has("stock"): row.stock = b.stock
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self)}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
 
 func restore(data: Variant) -> bool:
 	# Validate into a temporary model. A bad file must not partially destroy a village.
-	if not data is Dictionary or not data.get("version") in [1, 2, 3, 4, 5, 6, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]: return false
+	if not data is Dictionary or not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]: return false
 	if not data.get("resources") is Dictionary or not data.get("buildings") is Array: return false
 	var version := int(data.version)
 	var candidate = get_script().new()
 	var area: Variant = data.get("expansion",0)
-	if not _number(area, 0, 2) or float(area) != floorf(float(area)): return false
+	if not _number(area, 0, AREAS.size()) or float(area) != floorf(float(area)): return false
 	candidate.expansion = int(area)
 	for extra in ["contract_index","contract_time","meals"]:
 		if not _number(data.get(extra,0), 0, 100000000): return false
@@ -899,4 +958,5 @@ func restore(data: Variant) -> bool:
 	market_time = float(data.market_time)
 	speed = float(data.speed)
 	produced = products.duplicate()
+	Society.restore(self, data.get("society", {}))
 	return true

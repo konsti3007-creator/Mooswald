@@ -89,7 +89,22 @@ func land() -> void:
  verify(not m.can_place(Vector2i(15,26),"Haus"),"South stays locked until second purchase")
  verify(m.expand(),"Southern clearing unlocked")
  verify(m.can_place(Vector2i(15,26),"Haus"),"South can be built")
- verify(not m.expand(),"Cannot buy a third expansion")
+ verify(not m.expand(),"Hill country needs level 10")
+ m.xp = Model.xp_for_level(14)
+ for k in ["bretter","ziegel","glas"]: m.resources[k] = 400
+ m.resources.muenzen = 5000
+ verify(not m.can_place(Vector2i(44,20),"Haus"),"Hills initially locked")
+ var rocks: int = m.count("Felsen")
+ verify(m.expand() and m.can_place(Vector2i(44,20),"Weg") or m.occupied.has(Vector2i(44,20)),"Hill country unlocked")
+ verify(m.count("Felsen") > rocks + 10,"Hill country brings its own boulders")
+ var trees: int = m.count("Wildbaum")
+ verify(m.expand() and m.unlocked(Vector2i(10,35)),"Moor meadows unlocked")
+ verify(m.count("Wildbaum") > trees + 10,"Moor meadows bring their own trees")
+ verify(not m.expand() and m.expansion == 4,"No sixth area")
+ for c in m.buildings: verify(not m.water(c),"Generated nature never stands in water")
+ m.expansion = 2
+ for c in m.buildings.keys():
+  if c.x >= 40 or c.y >= 30: m.remove(c, false)
  verify(m.place(Vector2i(32,16),"Haus"),"Build in unlocked area")
  var n = Model.new()
  verify(n.restore(JSON.parse_string(JSON.stringify(m.serialize()))),"Expanded land save")

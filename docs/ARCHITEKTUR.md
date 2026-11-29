@@ -1,4 +1,4 @@
-﻿# Architektur – 0.4.0
+﻿# Architektur – 1.0.0
 
 ## Überblick und Trennung
 
@@ -6,6 +6,8 @@
 | --- | --- | --- |
 | Wirtschaft / Welt | `scripts/village.gd` | Bauobjekte, Ressourcen, Belegung, Wege, Produktion, Aufträge, Handel, Spezialisten-Effekte, Speicherschema 3 und Migration |
 | Bewohner-Aufgaben | `scripts/sim/residents.gd` | Zustände, Aufgabenwahl, Reservierungen, Aktionsereignisse, Warenübergabe, Abbruch, Speichern der Bewohner |
+| Dorfgesellschaft | `scripts/sim/society.gd` | Forschung, Gemeindekasse und Kredite, Nachbarhandel mit Karawanen und Routen, Ereignisse, Chronik; Zustand im Dorfmodell, Tabellen in `data/content.gd` |
+| Inhaltsdaten | `scripts/data/content.gd` | Waren, Gebäude, Rezepte, Sorten, Aufträge, Spezialisten, Forschungen, Kredite, Nachbardörfer, Ereignisse, Chronik, Gebiete, Farbtöne |
 | Navigation | `scripts/sim/navigation.gd` | 8-Nachbarn-A* mit Binärheap, Wegevorliebe, Erreichbarkeitsregionen, Pfadglättung, Cache |
 | Animations-Timing | `scripts/anim/anim_defs.gd` | Einzige Quelle für Bildanzahl, Bilddauer, Schrittzyklus und Ereignisbilder |
 | Figur | `scripts/anim/woodling_rig.gd` | 2D-Skelett, Posen aller Aktionen, Projektion und Zeichnung |
@@ -68,3 +70,13 @@ Schema 3 im bisherigen Dateinamen `village_v1.json`. Neu: Gebäude-IDs, Aussaat/
 ## Skalierung
 
 Boden wird gecacht, Bewohner zeichnen nur bei Bildwechsel, Pfade werden gecacht, Erreichbarkeit vorab bestimmt. Eine gemessene Leistungsabnahme für sehr große Dörfer steht noch aus (siehe STATUS).
+
+## Dorfgesellschaft (ab 1.0)
+
+`society.gd` ist wie `residents.gd` zustandslos (statische Funktionen); der Zustand liegt im Dorfmodell: `research`, `loans`, `bonitaet`, `arrears`, `ledger`, `caravans`, `relations`, `saturation`, `routes`, `event`, `achievements`. `village._step()` ruft `Society.step()` auf: Karawanen laufen sekundengenau, Routen und Chronik alle 5 Sekunden, der Tagesabschluss (Abgaben, Unterhalt, Zinsen, Tilgung, Pfändung, Erholung der Nachfrage, Ereignis) einmal je Dorftag (240 s).
+
+- Wirkungen greifen an wenigen Stellen in die Simulation: `Society.pace()` (Werkstatt-Tempo), `Society.growth()` (Wachstum), `Society.researched()` (Traglasten, Gehtempo, Lager, Ernte).
+- Preise der Nachbarn: Grundpreis × Nachfragefaktor des Dorfes × Freundschaft, geteilt durch die Sättigung; jedes verkaufte Stück senkt den Preis des nächsten, die Sättigung fällt je Dorftag auf 60 %.
+- Speichern: eigener Abschnitt `society` im Spielstand. Beim Laden werden ungültige Teile durch sichere Vorgaben ersetzt, das Dorf wird deshalb nie abgelehnt; versäumte Dorftage werden nicht nachgeholt.
+- Neue Gebäude brauchen in der Regel nur eine Zeile in `content.gd` (Rezept, Schild, Bild, Farbton). Gräber (`gather` am eigenen Gebäude) nutzen die Schrittfolge des Steinsammlers mit eigener Ware.
+- Lagergröße und vorhandene Spezialisten werden je `revision` einmal berechnet (`_refresh_cache`).

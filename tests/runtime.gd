@@ -70,6 +70,62 @@ func run() -> void:
 	check(game.ambient.stream.data.size() > 0, "Generated ambient sound contains samples")
 	check(game.sfx.streams.has("chop") and game.sfx.streams.has("pick"), "Action sounds synthesised")
 	check(game.quit_dialog != null and game.quit_dialog.ok_button_text.begins_with("Speichern"), "Quit dialog saves before closing")
+	# Touch: one finger pans, two fingers zoom.
+	game.mode = "Info"
+	var cam_before: Vector2 = game.camera.position
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.pressed = true
+	touch.position = Vector2(400, 400)
+	game._unhandled_input(touch)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = Vector2(440, 400)
+	drag.relative = Vector2(40, 0)
+	game._unhandled_input(drag)
+	check(is_equal_approx(game.camera.position.x, cam_before.x - 40.0 / game.camera.zoom.x), "One finger drags the camera")
+	var second := InputEventScreenTouch.new()
+	second.index = 1
+	second.pressed = true
+	second.position = Vector2(540, 400)
+	game._unhandled_input(second)
+	var zoom_before: float = game.camera.zoom.x
+	var pinch := InputEventScreenDrag.new()
+	pinch.index = 1
+	pinch.position = Vector2(640, 400)
+	pinch.relative = Vector2(100, 0)
+	game._unhandled_input(pinch)
+	check(is_equal_approx(game.camera.zoom.x, zoom_before * 2.0) or is_equal_approx(game.camera.zoom.x, 2.2), "Two fingers zoom")
+	for finger in [touch, second]:
+		finger.pressed = false
+		game._unhandled_input(finger)
+	check(game.touches.is_empty(), "Lifted fingers are forgotten")
+	game.camera.zoom = Vector2.ONE * zoom_before
+	game.camera.position = cam_before
+	# Guidance: "show me how" selects the building of the current quest.
+	game.selected = "Weg"
+	game._guide()
+	var wanted: String = game.Model.QUESTS[game.village.quest].kind
+	check(game.selected == wanted and game.category == game.Model.DEFS[wanted].category and game.mode == "Bauen", "Guide selects the quest building")
+	game.village.hungry = true
+	check(game.advice().contains("Nahrung"), "Advice names the most urgent problem")
+	game.village.hungry = false
+	# Village book: every page fills without errors and its buttons act.
+	game.book.popup_centered(Vector2i(760, 620))
+	game._update_ui()
+	check(game.research_buttons.size() == game.Content.RESEARCH.size() and game.research_buttons["saegen"].disabled, "Research page lists every research, locked without a school")
+	check(game.book_labels.chronicle.text.contains("Dorfruf"), "Chronicle page filled")
+	check(game.trade_send.disabled, "No caravan without a trade office")
+	game.village.insert(Vector2i(30, 14), "Kontor")
+	game.village.resources.brot = 30
+	game.trade_good.select(game.Model.PRICES.keys().find("brot"))
+	game._update_ui()
+	check(not game.trade_send.disabled, "Caravan can be sent with office and goods")
+	game.trade_send.pressed.emit()
+	check(game.village.caravans.size() == 1 and game.village.resources.brot == 20, "Send button dispatches the caravan")
+	game.village.caravans.clear()
+	game.village.remove(Vector2i(30, 14), false)
+	game.book.hide()
 	# Residents walk and work for 60 game seconds on legal ground.
 	var saw_work := false
 	for i in range(600):

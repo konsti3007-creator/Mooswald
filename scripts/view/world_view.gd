@@ -10,6 +10,7 @@ const Model = preload("res://scripts/village.gd")
 const WoodlingView = preload("res://scripts/view/woodling_view.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 const AnimalsView = preload("res://scripts/view/animals_view.gd")
+const Content = preload("res://scripts/data/content.gd")
 const TILE := Vector2(72, 36)
 
 class Layer extends Node2D:
@@ -50,6 +51,7 @@ var season_w := [1.0, 0.0, 0.0, 0.0]
 var weather_timer := 0.0
 var animals_view
 var pen_fronts: Dictionary = {}
+var caravan_nodes: Array = []
 const FOLIAGE_TYPES := ["Wildbaum", "Baum", "Scenery", "Strauch", "Blumenbeet", "Beeren", "Feld"]
 
 func setup(owner_game) -> void:
@@ -120,6 +122,8 @@ func rebuild() -> void:
 	resident_nodes.clear()
 	for n in pen_fronts.values(): n.queue_free()
 	pen_fronts.clear()
+	for n in caravan_nodes: n.queue_free()
+	caravan_nodes.clear()
 	if animals_view: animals_view.reset()
 	scenery_nodes.clear()
 	particles.clear()
@@ -180,6 +184,7 @@ func sync() -> void:
 			resident_nodes[id].queue_free()
 			resident_nodes.erase(id)
 	_sync_scenery()
+	_sync_caravans(v)
 	if ground_revision != v.revision:
 		ground_revision = v.revision
 		ground.queue_redraw()
@@ -233,7 +238,7 @@ func update(delta: float, game_delta: float) -> void:
 	_update_focus(v)
 	for node in building_nodes.values():
 		var target := 1.0
-		if focus_rect.size.x > 0 and node.rect.size.x > 0 and node.rect.intersects(focus_rect) and node.position.y > focus_rect.end.y - 6 and node.data.type in ["Wildbaum", "Baum", "Haus", "Forsthaus", "Saegewerk", "Muehle", "Baeckerei", "Steinbruch", "Imkerei", "Kochhaus", "Gasthaus", "Laterne"]:
+		if focus_rect.size.x > 0 and node.rect.size.x > 0 and node.rect.intersects(focus_rect) and node.position.y > focus_rect.end.y - 6 and (node.data.type in ["Wildbaum", "Baum", "Laterne"] or (Model.DEFS.has(node.data.type) and Model.DEFS[node.data.type].size.x > 1 and not Model.DEFS[node.data.type].get("pen", false))):
 			target = 0.38
 		node.fade = move_toward(node.fade, target, delta * 4.0)
 		node.modulate.a = node.fade
@@ -494,6 +499,9 @@ func _paint_water(ci: CanvasItem) -> void:
 func draw_object(node: ObjectNode) -> void:
 	var b: Dictionary = node.data
 	var kind: String = b.type
+	if kind == "Caravan":
+		_caravan(node)
+		return
 	var origin := node.position if kind in ["Scenery", "PenFront"] else sort_point(node.cell, kind)
 	# Node-local drawing: shift so that cell coordinates line up.
 	var shift := -origin
@@ -521,9 +529,10 @@ func draw_object(node: ObjectNode) -> void:
 	else:
 		var wobble := Vector2.ZERO
 		if shakes.has(b.id) and kind == "Beeren": wobble = Vector2(sin(visual_time * 60.0) * 1.5, 0)
-		_sprite_at(node, c, kind, shift + wobble)
+		_sprite_at(node, c, kind, shift + wobble, Content.TINTS.get(kind, Color.WHITE))
 	if Model.DEFS[kind].has("special"): _emblem(node, p, Model.SPECIALISTS[Model.DEFS[kind].special].sign)
 	elif Model.DEFS[kind].has("sign"): _emblem(node, p, Model.DEFS[kind].sign)
+	_prop(node, kind, p)
 	if b.tier > 1:
 		for i in range(b.tier):
 			node.draw_circle(p + Vector2(i * 7 - 4, -112 if big else -60), 2.3, Color("ffe49b"))
@@ -553,7 +562,7 @@ func draw_object(node: ObjectNode) -> void:
 			node.draw_rect(Rect2(cr - Vector2(6, 10), Vector2(12, 10)), Color("a07040"))
 			node.draw_rect(Rect2(cr - Vector2(6, 10), Vector2(12, 10)), Color("5a3a22"), false, 1.0)
 			node.draw_line(cr - Vector2(6, 5), cr + Vector2(6, -5), Color("5a3a22"), 1.0)
-	if kind in ["Baeckerei", "Kochhaus", "Gasthaus", "Raeucherei"] and b.working and b.crew > 0:
+	if kind in ["Baeckerei", "Kochhaus", "Gasthaus", "Raeucherei", "Koehlerei", "Schmelze", "Schmiede", "Glashuette", "Toepferei"] and b.working and b.crew > 0:
 		for i in range(3):
 			var phase := fmod(visual_time * 0.5 + i * 0.3, 1)
 			node.draw_circle(p + Vector2(34 + sin(phase * 4) * 5, -100 - phase * 35), 4 + phase * 5, Color(0.95, 0.94, 0.85, (1 - phase) * 0.35))
@@ -643,6 +652,43 @@ func _emblem(node: ObjectNode, p: Vector2, sign: String) -> void:
 			node.draw_circle(at, 7.0, Color("d9aa2f"))
 			node.draw_circle(at, 5.0, Color("efc94f"))
 			node.draw_line(at + Vector2(0, -3), at + Vector2(0, 3), Color("a87a1a"), 1.6)
+		"coal", "ore", "clay", "sand":
+			# A small heap of lumps in the colour of the material.
+			var heap: Color = {"coal": Color("3a3a3e"), "ore": Color("a8664a"), "clay": Color("b8774e"), "sand": Color("e2cf8f")}[sign]
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-8, 5), at + Vector2(-2, -5), at + Vector2(3, -2), at + Vector2(8, 5)]), heap)
+			for q in [Vector2(-3, 2), Vector2(2, 1), Vector2(0, -2)]: node.draw_circle(at + q, 1.6, heap.lightened(0.3))
+		"ingot":
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-7, 4), at + Vector2(7, 4), at + Vector2(4, -3), at + Vector2(-4, -3)]), Color("c9884a"))
+			node.draw_line(at + Vector2(-3, -1), at + Vector2(3, -1), Color("f0c890"), 1.4, true)
+		"anvil":
+			node.draw_rect(Rect2(at + Vector2(-7, -5), Vector2(14, 4)), Color("5f666b"))
+			node.draw_rect(Rect2(at + Vector2(-3, -1), Vector2(6, 4)), Color("5f666b"))
+			node.draw_rect(Rect2(at + Vector2(-6, 3), Vector2(12, 3)), Color("4a5055"))
+		"pot":
+			node.draw_colored_polygon(_blob(at + Vector2(0, 1), 6.0, 5.5), Color("b8673a"))
+			node.draw_rect(Rect2(at + Vector2(-4, -7), Vector2(8, 3)), Color("8f4e2a"))
+		"glass":
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-4, -6), at + Vector2(4, -6), at + Vector2(3, 6), at + Vector2(-3, 6)]), Color(0.62, 0.85, 0.9, 0.9))
+			node.draw_line(at + Vector2(-2, -4), at + Vector2(-1, 4), Color(1, 1, 1, 0.8), 1.2, true)
+		"cloth":
+			node.draw_rect(Rect2(at - Vector2(7, 5), Vector2(14, 10)), Color("7f9fd8"))
+			for i in range(3): node.draw_line(at + Vector2(-7, -3 + i * 3), at + Vector2(7, -3 + i * 3), Color("d9e3f5"), 1.0)
+		"gem":
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -2), at + Vector2(-3, -6), at + Vector2(3, -6), at + Vector2(6, -2), at + Vector2(0, 7)]), Color("5fc0c8"))
+			node.draw_line(at + Vector2(-6, -2), at + Vector2(6, -2), Color("d6f4f6"), 1.0, true)
+		"book":
+			node.draw_rect(Rect2(at - Vector2(7, 5), Vector2(14, 10)), Color("8a4a3a"))
+			node.draw_rect(Rect2(at - Vector2(5, 4), Vector2(10, 8)), Color("f6eed8"))
+			node.draw_line(at + Vector2(0, -4), at + Vector2(0, 4), ink, 1.0)
+		"scale":
+			node.draw_line(at + Vector2(0, -6), at + Vector2(0, 6), ink, 1.4)
+			node.draw_line(at + Vector2(-7, -4), at + Vector2(7, -4), ink, 1.4)
+			node.draw_arc(at + Vector2(-6, -1), 3.0, 0, PI, 6, Color("d9aa2f"), 1.6)
+			node.draw_arc(at + Vector2(6, -1), 3.0, 0, PI, 6, Color("d9aa2f"), 1.6)
+		"cart":
+			node.draw_rect(Rect2(at + Vector2(-7, -4), Vector2(13, 6)), Color("a07040"))
+			node.draw_circle(at + Vector2(-4, 4), 2.6, ink)
+			node.draw_circle(at + Vector2(4, 4), 2.6, ink)
 
 ## Enclosure: pasture ground, back fence, little shelter and a hay rack.
 func _pen_back(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
@@ -706,6 +752,114 @@ func _pen_fence(node: ObjectNode, kind: String, shift: Vector2, front: bool) -> 
 func hearts(at: Vector2) -> void:
 	for i in range(4):
 		particles.append({"pos": at + Vector2(randf_range(-8, 8), -24), "vel": Vector2(randf_range(-8, 8), -22), "t": 0.0, "life": 1.3, "col": Color("e8606a"), "size": 2.6, "grav": 0.0, "game": false, "heart": true})
+
+## Small things beside a building that show its trade (the buildings
+## themselves share painted pictures).
+func _prop(node: ObjectNode, kind: String, p: Vector2) -> void:
+	var at := p + Vector2(54, -2)
+	var line := Color("4b2f1e")
+	match kind:
+		"Bergwerk", "Lehmgrube", "Sandgrube", "Koehlerei":
+			# Heap of the material; the kiln's heap smokes while it works.
+			var col: Color = {"Bergwerk": Color("a8664a"), "Lehmgrube": Color("b8774e"), "Sandgrube": Color("e2cf8f"), "Koehlerei": Color("3a3a3e")}[kind]
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(-16, 4), at + Vector2(-6, -12), at + Vector2(4, -8), at + Vector2(16, 4)]), col)
+			node.draw_polyline(PackedVector2Array([at + Vector2(-16, 4), at + Vector2(-6, -12), at + Vector2(4, -8), at + Vector2(16, 4)]), line, 1.2, true)
+			for q in [Vector2(-6, -2), Vector2(3, -3), Vector2(-1, -8), Vector2(8, 1)]: node.draw_circle(at + q, 2.4, col.lightened(0.28))
+			if kind == "Bergwerk":
+				# Ore cart on short rails.
+				var cart := at + Vector2(26, 2)
+				node.draw_line(cart + Vector2(-12, 5), cart + Vector2(14, 5), Color("6f7468"), 1.6)
+				node.draw_colored_polygon(PackedVector2Array([cart + Vector2(-9, -8), cart + Vector2(9, -8), cart + Vector2(6, 2), cart + Vector2(-6, 2)]), Color("7a5a3a"))
+				node.draw_circle(cart + Vector2(-4, 3), 2.6, line)
+				node.draw_circle(cart + Vector2(4, 3), 2.6, line)
+				node.draw_circle(cart + Vector2(0, -9), 3.0, col)
+		"Schmelze":
+			for i in range(5):
+				var q := at + Vector2(-8 + (i % 3) * 8 + (4 if i >= 3 else 0), 0 - (5 if i >= 3 else 0))
+				node.draw_rect(Rect2(q - Vector2(4, 5), Vector2(8, 5)), Color("c9884a"))
+				node.draw_rect(Rect2(q - Vector2(4, 5), Vector2(8, 5)), line, false, 1.0)
+		"Schmiede":
+			node.draw_rect(Rect2(at + Vector2(-5, -6), Vector2(10, 9)), Color("7a5a3a"))
+			node.draw_rect(Rect2(at + Vector2(-10, -12), Vector2(20, 6)), Color("5f666b"))
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(10, -12), at + Vector2(17, -10), at + Vector2(10, -8)]), Color("5f666b"))
+			node.draw_rect(Rect2(at + Vector2(-10, -12), Vector2(20, 6)), line, false, 1.0)
+		"Toepferei", "Glashuette":
+			var col2 := Color("b8673a") if kind == "Toepferei" else Color(0.62, 0.85, 0.9, 0.9)
+			for i in range(3):
+				var q := at + Vector2(-10 + i * 10, 0)
+				node.draw_colored_polygon(_blob(q + Vector2(0, -5), 4.2, 5.0), col2)
+				node.draw_rect(Rect2(q + Vector2(-2, -13), Vector2(4, 4)), col2.darkened(0.2))
+		"Weberei":
+			node.draw_line(at + Vector2(-14, 2), at + Vector2(-14, -24), line, 2.0)
+			node.draw_line(at + Vector2(14, 6), at + Vector2(14, -20), line, 2.0)
+			node.draw_line(at + Vector2(-14, -22), at + Vector2(14, -18), line, 1.0)
+			for i in range(3):
+				var q := at + Vector2(-10 + i * 8, -21 + i * 1.2)
+				node.draw_rect(Rect2(q, Vector2(6, 12 + sin(visual_time * 2.0 + i) * 1.0)), [Color("7f9fd8"), Color("d98a8a"), Color("e6d48a")][i])
+		"Kontor":
+			for i in range(3):
+				var cr := at + Vector2(-10 + i * 10, -i * 3)
+				node.draw_rect(Rect2(cr - Vector2(6, 10), Vector2(12, 10)), Color("a07040"))
+				node.draw_rect(Rect2(cr - Vector2(6, 10), Vector2(12, 10)), line, false, 1.0)
+			node.draw_colored_polygon(_blob(at + Vector2(24, -6), 6, 8), Color("8a5a32"))
+			node.draw_line(at + Vector2(18, -8), at + Vector2(30, -8), line, 1.0)
+		"Schule", "Rathaus", "Bibliothek", "Universitaet", "Akademie":
+			# Flag pole; every house of the community flies its own colour.
+			var flag: Color = {"Schule": Color("d9aa2f"), "Rathaus": Color("c0563f"), "Bibliothek": Color("5f8ac0"), "Universitaet": Color("8a5fc0"), "Akademie": Color("f2e6b0")}[kind]
+			node.draw_line(at, at + Vector2(0, -58), line, 2.2)
+			var wave := sin(visual_time * 2.4 + node.cell.x) * 2.5
+			node.draw_colored_polygon(PackedVector2Array([at + Vector2(1, -57), at + Vector2(22, -53 + wave), at + Vector2(1, -44)]), flag)
+			node.draw_circle(at + Vector2(0, -59), 2.2, Color("e8c64a"))
+
+## Caravan cart on its way to or from the neighbours.
+func _caravan(node: ObjectNode) -> void:
+	var dir: float = -1.0 if node.data.get("home", false) else 1.0
+	var bob := sin(visual_time * 9.0) * 0.8
+	var line := Color("4b2f1e")
+	node.draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.5))
+	node.draw_circle(Vector2.ZERO, 16.0, Color(0.2, 0.25, 0.15, 0.25))
+	node.draw_set_transform(Vector2.ZERO, 0, Vector2(1.5, 1.5))
+	var body := Vector2(dir * 6.0, -10.0 + bob)
+	node.draw_rect(Rect2(body - Vector2(12, 6), Vector2(24, 9)), Color("9a6a3c"))
+	node.draw_rect(Rect2(body - Vector2(12, 6), Vector2(24, 9)), line, false, 1.2)
+	node.draw_colored_polygon(PackedVector2Array([body + Vector2(-12, -6), body + Vector2(-9, -19), body + Vector2(9, -19), body + Vector2(12, -6)]), Color("f1e6c8"))
+	node.draw_polyline(PackedVector2Array([body + Vector2(-12, -6), body + Vector2(-9, -19), body + Vector2(9, -19), body + Vector2(12, -6)]), line, 1.2, true)
+	for wx in [-7.0, 7.0]:
+		node.draw_circle(body + Vector2(wx, 5 - bob), 4.6, line)
+		node.draw_circle(body + Vector2(wx, 5 - bob), 2.8, Color("c9a26a"))
+	# The woodling who pulls the cart.
+	var puller := Vector2(-dir * 16.0, -2.0)
+	node.draw_line(body + Vector2(-dir * 12.0, 0), puller + Vector2(0, -9), line, 1.4)
+	node.draw_line(puller, puller + Vector2(0, -12), Color("7a9a4a"), 5.0)
+	node.draw_circle(puller + Vector2(0, -16), 4.2, Color("e9c9a0"))
+	node.draw_colored_polygon(PackedVector2Array([puller + Vector2(-5, -17), puller + Vector2(0, -25), puller + Vector2(5, -17)]), Color("8a5a32"))
+	node.draw_set_transform(Vector2.ZERO)
+
+## Carts are seen leaving to the western forest edge and coming home.
+func _sync_caravans(v) -> void:
+	while caravan_nodes.size() < v.caravans.size():
+		var node := ObjectNode.new()
+		node.world = self
+		objects.add_child(node)
+		caravan_nodes.append(node)
+	while caravan_nodes.size() > v.caravans.size():
+		caravan_nodes.pop_back().queue_free()
+	var office := Vector2(-1, -1)
+	for c in v.buildings:
+		if v.buildings[c].type == "Kontor": office = Vector2(c) + Vector2(0.5, 2.3)
+	for i in range(caravan_nodes.size()):
+		var car: Dictionary = v.caravans[i]
+		var f: float = 1.0 - float(car.t) / maxf(1.0, float(car.total))
+		var leg := 0.16
+		var k := -1.0
+		if f < leg: k = f / leg
+		elif f > 1.0 - leg: k = (1.0 - f) / leg
+		var node: ObjectNode = caravan_nodes[i]
+		node.visible = k >= 0.0 and office.x >= 0
+		var edge := Vector2(-3.0, office.y + float(str(car.to).hash() % 5 - 2) * 2.0)
+		node.position = grid_to_screen(office.lerp(edge, k))
+		node.data = {"type": "Caravan", "id": -1000 - i, "home": f > 0.5}
+		node.queue_redraw()
 
 func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -906,7 +1060,7 @@ func _paint_overlay(ci: CanvasItem) -> void:
 		ci.draw_polyline(poly + PackedVector2Array([poly[0]]), Color("fff1b2"), 2, true)
 		# Work radius of foresters and stone collectors.
 		var b: Dictionary = v.buildings[game.inspected]
-		if b.type in ["Forsthaus", "Steinbruch"]:
+		if b.type in ["Forsthaus", "Steinbruch", "Angler"]:
 			var center := grid_to_screen(Vector2(game.inspected) + Vector2(0.5, 0.5))
 			ci.draw_set_transform(center, 0, Vector2(1, 0.5))
 			ci.draw_arc(Vector2.ZERO, 8.0 * 50.9, 0, TAU, 64, Color(1, 0.95, 0.7, 0.45), 2.0, true)
