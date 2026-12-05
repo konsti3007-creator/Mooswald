@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export APPDATA="$(pwd -W)/.runtime"
 G="${GODOT:-$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe}"
 mkdir -p build .runtime
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(suite expansion residents_test endless_test phase2_test phase4_test society_test campaign runtime perf licenses)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(suite expansion residents_test endless_test phase2_test phase4_test society_test umgebung_test campaign runtime perf licenses)
 fail=0
 for t in "${tests[@]}"; do
   "$G" --headless --path . --script res://tests/$t.gd > build/$t.log 2>&1; rc=$?

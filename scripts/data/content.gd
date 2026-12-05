@@ -9,9 +9,13 @@ const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, 
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied"]
 
-const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen"]
+const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall"]
 
 const DEFS := {
+	# Enchanted decorations with their own pictures ("file" in assets/painted/natur); "glow" lights up at night.
+	"Leuchtpilze":{"label":"Leuchtpilze", "category":"Natur", "size":Vector2i.ONE, "cost":{"muenzen":10}, "level":2, "file":"leuchtpilze", "glow":Color(0.45, 0.95, 0.9)},
+	"Laternenpilz":{"label":"Laternenpilz", "category":"Natur", "size":Vector2i.ONE, "cost":{"muenzen":14}, "level":3, "file":"laternenpilz", "glow":Color(1.0, 0.75, 0.35)},
+	"Kristall":{"label":"Mondkristall", "category":"Natur", "size":Vector2i.ONE, "cost":{"stein":6,"muenzen":25}, "level":5, "file":"kristall", "glow":Color(0.75, 0.55, 1.0)},
 	# Phases 5-7: learning, town hall and trade office.
 	"Schule":{"label":"Waldschule", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{"bretter":20,"ziegel":10,"muenzen":150}, "level":8, "duration":20.0, "input":{"beeren":2,"holz":1}, "output":{"wissen":2}, "sign":"book", "art":"Gasthaus"},
 	"Rathaus":{"label":"Rathaus mit Waldsparkasse", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{"bretter":24,"stein":30,"ziegel":10,"muenzen":200}, "level":8, "unique":true, "sign":"scale", "art":"Gasthaus"},
@@ -129,6 +133,12 @@ const TINTS := {
 	"HausBaecker": Color(1.0, 0.92, 0.76), "HausImker": Color(1.0, 0.96, 0.7), "HausKraeuter": Color(0.84, 0.96, 0.9), "HausHandel": Color(1.0, 0.9, 0.9),
 	"HausAngler": Color(0.8, 0.92, 1.0), "HausHirte": Color(0.96, 0.96, 0.9), "HausGelehrt": Color(0.9, 0.84, 1.0), "HausKasse": Color(1.0, 0.94, 0.72), "HausSchmied": Color(0.78, 0.78, 0.86),
 }
+
+## Small pictures that dress a building up according to what lies around
+## it (see village.surroundings): two per kind of neighbourhood.
+const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "leuchtpilze"], "road": ["trittsteine"], "neighbour": ["blumenkuebel", "zaun"], "rock": ["findling"]}
+const NATURE_FILES := ["leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun", "findling"]  # "wurzeln" is drawn but not used: it reads as a dead tree
+const TREE_SEASONS := ["fruehling", "sommer", "herbst", "winter"]
 
 ## Land the village can buy, in this order.
 const AREAS := [

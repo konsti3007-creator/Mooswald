@@ -68,6 +68,10 @@ var main_panels: Array[Control] = []
 var atlas: Texture2D
 var happiness_label: Label
 var first_start := false
+var trees: Array = []  # tree picture per season (spring, summer, autumn, winter)
+var nature: Dictionary = {}  # small nature pictures by file name
+var night_art: Dictionary = {}  # night picture (same shapes, lit windows) for buildings with their own picture
+var own_art: Dictionary = {}  # buildings with their own picture in assets/painted/haus
 var book: AcceptDialog
 var advice_label: Label
 var festival_button: Button
@@ -98,11 +102,24 @@ func _ready() -> void:
 		texture.filter_clip = true
 		art[ordering[index]] = texture
 	art.Feld = load("res://assets/art/Feld.svg")
+	for season in Content.TREE_SEASONS: trees.append(load("res://assets/painted/baum/baum_%s.png" % season))
+	for file in Content.NATURE_FILES: nature[file] = load("res://assets/painted/natur/%s.png" % file)
+	art.Baum = trees[1]
 	art.Wildbaum = art.Baum
-	for kind in Model.SPECIAL_HOUSES: art[kind] = art.Haus
+	for kind in Model.DEFS:
+		if Model.DEFS[kind].has("file"): art[kind] = nature[Model.DEFS[kind].file]
+		# A building's own picture replaces the borrowed one (and its colour cast and sign).
+		var own := "res://assets/painted/haus/%s.png" % kind
+		if ResourceLoader.exists(own):
+			art[kind] = load(own)
+			own_art[kind] = true
+			var night := "res://assets/painted/haus/nacht/%s.png" % kind
+			if ResourceLoader.exists(night): night_art[kind] = load(night)
+	for kind in Model.SPECIAL_HOUSES:
+		if not own_art.has(kind): art[kind] = art.Haus
 	# Placeholder pictures until own paintings exist (marked by their sign).
 	for kind in Model.DEFS:
-		if Model.DEFS[kind].has("art"): art[kind] = art[Model.DEFS[kind].art]
+		if Model.DEFS[kind].has("art") and not own_art.has(kind): art[kind] = art[Model.DEFS[kind].art]
 	camera = Camera2D.new()
 	camera.position = cell_pos(Vector2i(14,11))
 	camera.zoom = Vector2(1.0,1.0)
@@ -509,7 +526,7 @@ func _catalog() -> void:
 		if art.has(kind):
 			var icon := TextureRect.new()
 			icon.texture = art[kind]
-			icon.modulate = Content.TINTS.get(kind, Color.WHITE)
+			icon.modulate = Color.WHITE if own_art.has(kind) else Content.TINTS.get(kind, Color.WHITE)
 			icon.custom_minimum_size = Vector2(48,56)
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -582,6 +599,7 @@ func _describe(kind: String) -> String:
 		"Forsthaus": text += "\nHolzfäller fällen Bäume im Umkreis von 8 Feldern und pflanzen nach. 8 Holz pro Gang."
 		"Steinbruch": text += "\nSammelt Stein an Findlingen in der Nähe, sonst am eigenen Fels."
 		"Wildbaum": text += "\nWächst zu einem Baum heran, den Holzfäller ernten können."
+		"Leuchtpilze", "Laternenpilz", "Kristall": text += "\nLeuchtet in der Nacht."
 		"Bergwerk": text += "\nEin Waldling schürft hier Erz: %d je Gang, im Hügelland 2 mehr." % Residents.LOAD_DIG
 		"Lehmgrube", "Sandgrube": text += "\nEin Waldling gräbt hier %s: %d je Gang." % [Model.NAMES[d.gather], Residents.LOAD_DIG]
 		_:

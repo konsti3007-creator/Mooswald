@@ -236,6 +236,30 @@ func near_water(c: Vector2i, size: Vector2i, radius := 4) -> bool:
 			if water(Vector2i(x, y)): return true
 	return false
 
+## What lies around a building, so the view can dress it up: reeds and a
+## jetty at the water, ferns at the forest, stepping stones to a road,
+## flower tubs between neighbours, boulders in rocky land.
+func surroundings(a: Vector2i) -> Dictionary:
+	var s := {"water": false, "forest": false, "road": false, "neighbour": false, "rock": false}
+	if not buildings.has(a): return s
+	var size: Vector2i = DEFS[buildings[a].type].size
+	var trees := 0
+	for y in range(a.y - 2, a.y + size.y + 2):
+		for x in range(a.x - 2, a.x + size.x + 2):
+			var c := Vector2i(x, y)
+			if x >= a.x and x < a.x + size.x and y >= a.y and y < a.y + size.y: continue
+			if inside(c) and water(c): s.water = true
+			if not occupied.has(c): continue
+			var other: Vector2i = occupied[c]
+			var kind: String = buildings[other].type
+			var touching: bool = x >= a.x - 1 and x <= a.x + size.x and y >= a.y - 1 and y <= a.y + size.y
+			if kind in ["Wildbaum", "Baum"]: trees += 1
+			elif kind == "Felsen": s.rock = true
+			elif kind == "Weg": s.road = s.road or touching
+			elif touching and DEFS[kind].size.x > 1: s.neighbour = true
+	s.forest = trees >= 2
+	return s
+
 func crop_of(b: Dictionary) -> Dictionary:
 	return CROPS.get(b.get("crop", "korn"), CROPS.korn)
 

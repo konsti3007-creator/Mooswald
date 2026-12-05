@@ -1,0 +1,16 @@
+{
+ "file": "g_rathaus_75.png",
+ "prompt": "A charming little woodland town hall, timber and stone, tall pointed mossy roof with a small bell tower and a golden bell, wide stone steps, carved double door, a fluttering crimson banner with a leaf emblem, glowing windows, notice board beside the door. Enchanted forest diorama, cinematic fantasy realism, highly detailed stylized 3D rendering, realistic organic materials, handcrafted miniature world, premium AAA fantasy city-building game art, physically based rendering, intricate textures. Elevated three-quarter isometric view about 40 degrees from above, front and right side visible. Dense emerald moss, hanging purple wisteria, glowing flowers, colorful mushrooms, ferns, ivy, fireflies. Warm golden lanterns contrasting with cool violet and turquoise magical light, soft bloom, rich ambient occlusion. Palette: emerald green, warm amber, violet, turquoise, sapphire blue, wood brown, weathered stone gray. One single building on a small round mossy cobblestone base, centered, fully visible, isolated on a plain flat dark background, no characters, no text, no logos.",
+ "seed": 75,
+ "size": [
+  1024,
+  1024
+ ],
+ "steps": 4,
+ "model": "OpenVINO/FLUX.1-schnell-int8-ov",
+ "denoise_device": "GPU",
+ "vae_device": "GPU",
+ "text_encoder_device": "GPU",
+ "gpu": "Intel(R) Arc(TM) Graphics (iGPU)",
+ "generate_seconds": 24
+}

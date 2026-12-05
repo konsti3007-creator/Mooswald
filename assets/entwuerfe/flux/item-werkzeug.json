@@ -1,0 +1,16 @@
+{
+ "file": "werkzeug_32.png",
+ "prompt": "Game inventory item icon: a small bundle of handmade woodland tools, a forging hammer with a wooden handle, iron tongs and a chisel, tied together with a green leaf ribbon, lying on a little oak leaf, slight three-quarter view from above, chunky readable shapes, clear silhouette. Premium hand-painted storybook mobile village game art, textured gouache and watercolor surfaces, fine warm brown outlines, sculpted rounded shapes, saturated leafy greens, warm ochre and amber, soft sunlight from upper left, soft contact shadow, centered on a plain flat cream white background, isolated game sprite, no text, no labels, single item, no people, no hands",
+ "seed": 32,
+ "size": [
+  1024,
+  1024
+ ],
+ "steps": 4,
+ "model": "OpenVINO/FLUX.1-schnell-int8-ov",
+ "denoise_device": "GPU",
+ "vae_device": "GPU",
+ "text_encoder_device": "GPU",
+ "gpu": "Intel(R) Arc(TM) Graphics (iGPU)",
+ "generate_seconds": 24
+}

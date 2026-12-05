@@ -28,7 +28,7 @@ try {
     $windowsDir = Join-Path $distDir 'Mooswinkel-Windows'
     New-Item -ItemType Directory -Path $buildDir,$distDir,$windowsDir,$env:APPDATA -Force | Out-Null
     Invoke-Godot -EngineArguments @('--headless','--path',$projectRoot,'--editor','--import','--quit') -LogFile (Join-Path $buildDir 'import.log')
-    foreach ($test in @('suite','expansion','residents_test','endless_test','phase2_test','phase4_test','society_test','campaign','runtime','perf','licenses')) {
+    foreach ($test in @('suite','expansion','residents_test','endless_test','phase2_test','phase4_test','society_test','umgebung_test','campaign','runtime','perf','licenses')) {
         Invoke-Godot -EngineArguments @('--headless','--path',$projectRoot,'--script',"res://tests/$test.gd") -LogFile (Join-Path $buildDir "$test.log")
     }
     # Regular release export when the export templates are installed (small

@@ -1,0 +1,16 @@
+{
+ "file": "schmiedin_21.png",
+ "prompt": "Full body character design of a tiny friendly wood sprite blacksmith for a cozy forest village game, standing, three-quarter view. Warm tan skin, large pointed leaf-shaped ears, round friendly face with small dark eyes, chestnut brown acorn shell cap with a tiny green leaf, sturdy brown leather apron over a moss green tunic, soft brown boots, holding a small forging hammer in one hand and iron tongs in the other, soot smudge on the cheek, proud smile. Not human, no beard, no blue skin. Premium hand-painted storybook mobile village game art, textured gouache and watercolor surfaces, fine warm brown outlines, sculpted rounded shapes, saturated leafy greens, warm ochre and amber, soft sunlight from upper left, soft contact shadow, centered on a plain flat cream white background, isolated game sprite, no text, no labels",
+ "seed": 21,
+ "size": [
+  1024,
+  1024
+ ],
+ "steps": 4,
+ "model": "OpenVINO/FLUX.1-schnell-int8-ov",
+ "denoise_device": "GPU",
+ "vae_device": "GPU",
+ "text_encoder_device": "GPU",
+ "gpu": "Intel(R) Arc(TM) Graphics (iGPU)",
+ "generate_seconds": 25
+}

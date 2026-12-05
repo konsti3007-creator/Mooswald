@@ -1,0 +1,17 @@
+{
+ "file": "schmiede_11.png",
+ "prompt": "A cozy woodland blacksmith forge building for a forest village game, elevated three-quarter view from above showing front and right side. Small round timber and stone smithy with a mossy teal shingle roof, a wide stone chimney with a wisp of smoke, an open front with a glowing orange forge fire, an iron anvil on a tree stump beside the door, hanging hammers and tongs, a water barrel, acorn ornaments and flower boxes. Premium hand-painted storybook mobile village game art, textured gouache and watercolor surfaces, fine warm brown outlines, sculpted rounded shapes, saturated leafy greens, ochre cream plaster, teal and amber accents, soft sunlight from upper left, soft contact shadow, single object centered on a plain flat cream white background, isolated game sprite, no text, no labels, no people",
+ "seed": 11,
+ "size": [
+  1024,
+  1024
+ ],
+ "steps": 4,
+ "model": "OpenVINO/FLUX.1-schnell-int8-ov",
+ "denoise_device": "GPU",
+ "vae_device": "GPU",
+ "text_encoder_device": "GPU",
+ "gpu": "Intel(R) Arc(TM) Graphics (iGPU)",
+ "compile_seconds": 106,
+ "generate_seconds": 24
+}

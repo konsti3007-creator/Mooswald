@@ -52,6 +52,9 @@ var weather_timer := 0.0
 var animals_view
 var pen_fronts: Dictionary = {}
 var caravan_nodes: Array = []
+var night := 0.0  # 0 by day, 1 at night; buildings fade into their night picture
+var surround_cache: Dictionary = {}  # building id -> picture names around it
+const SURROUND_SLOTS := [Vector2(-62, 40), Vector2(64, 38), Vector2(-34, 54), Vector2(38, 56)]
 const FOLIAGE_TYPES := ["Wildbaum", "Baum", "Scenery", "Strauch", "Blumenbeet", "Beeren", "Feld"]
 
 func setup(owner_game) -> void:
@@ -141,7 +144,7 @@ func sync() -> void:
 		if node == null:
 			node = ObjectNode.new()
 			node.world = self
-			node.material = mat_foliage if b.type in FOLIAGE_TYPES else mat_building
+			node.material = null if b.type in ["Wildbaum", "Baum"] else (mat_foliage if b.type in FOLIAGE_TYPES else mat_building)
 			building_nodes[b.id] = node
 			objects.add_child(node)
 		node.cell = c
@@ -187,6 +190,7 @@ func sync() -> void:
 	_sync_caravans(v)
 	if ground_revision != v.revision:
 		ground_revision = v.revision
+		surround_cache.clear()
 		ground.queue_redraw()
 
 ## Dense forest edge beyond the purchasable land (purely decorative).
@@ -205,7 +209,6 @@ func _sync_scenery() -> void:
 	for c in wanted:
 		var node := ObjectNode.new()
 		node.world = self
-		node.material = mat_foliage
 		node.cell = c
 		node.data = {"type": "Scenery", "id": -1}
 		node.position = grid_to_screen(Vector2(c)) + Vector2(0, 4)
@@ -217,6 +220,7 @@ func update(delta: float, game_delta: float) -> void:
 	var v = village()
 	sync()
 	season_w = v.season_weights()
+	night = night_weight(fmod(v.elapsed / 240 * 24 + 7, 24))
 	animals_view.update(game_delta, fmod(v.elapsed / 240 * 24 + 7, 24), season_w[3])
 	for m in [mat_foliage, mat_building, mat_ground]:
 		m.set_shader_parameter("spring", season_w[0])
@@ -243,6 +247,7 @@ func update(delta: float, game_delta: float) -> void:
 		node.fade = move_toward(node.fade, target, delta * 4.0)
 		node.modulate.a = node.fade
 		node.queue_redraw()
+	for node in scenery_nodes: node.queue_redraw()  # forest edge follows the seasons
 	for view in resident_nodes.values():
 		view.selected = view.resident.id == selected_resident
 		view.refresh(visual_time)
@@ -529,10 +534,13 @@ func draw_object(node: ObjectNode) -> void:
 	else:
 		var wobble := Vector2.ZERO
 		if shakes.has(b.id) and kind == "Beeren": wobble = Vector2(sin(visual_time * 60.0) * 1.5, 0)
-		_sprite_at(node, c, kind, shift + wobble, Content.TINTS.get(kind, Color.WHITE))
-	if Model.DEFS[kind].has("special"): _emblem(node, p, Model.SPECIALISTS[Model.DEFS[kind].special].sign)
-	elif Model.DEFS[kind].has("sign"): _emblem(node, p, Model.DEFS[kind].sign)
-	_prop(node, kind, p)
+		_sprite_at(node, c, kind, shift + wobble, Color.WHITE if game.own_art.has(kind) else Content.TINTS.get(kind, Color.WHITE))
+	if not game.own_art.has(kind):
+		# Buildings that borrow a picture are told apart by a sign and a small prop.
+		if Model.DEFS[kind].has("special"): _emblem(node, p, Model.SPECIALISTS[Model.DEFS[kind].special].sign)
+		elif Model.DEFS[kind].has("sign"): _emblem(node, p, Model.DEFS[kind].sign)
+		_prop(node, kind, p)
+	if big and not Model.DEFS[kind].get("pen", false): _surround(node, b, p)
 	if b.tier > 1:
 		for i in range(b.tier):
 			node.draw_circle(p + Vector2(i * 7 - 4, -112 if big else -60), 2.3, Color("ffe49b"))
@@ -548,7 +556,7 @@ func draw_object(node: ObjectNode) -> void:
 		var at := p + Vector2(-18, 25 if big else 14)
 		node.draw_line(at, at + Vector2(36, 0), Color("506749"), 4)
 		node.draw_line(at, at + Vector2(36 * b.progress, 0), Color("e9d58a"), 3)
-	if kind == "Angler":
+	if kind == "Angler" and not game.own_art.has(kind):
 		# Drying nets and a fish rack beside the hut.
 		var n0 := p + Vector2(52, -6)
 		node.draw_line(n0, n0 + Vector2(0, -30), Color("6b4a2a"), 2.0, true)
@@ -556,7 +564,7 @@ func draw_object(node: ObjectNode) -> void:
 		for i in range(5):
 			node.draw_line(n0 + Vector2(0, -28 + i * 6), n0 + Vector2(22, -18 + i * 6), Color(0.85, 0.82, 0.7, 0.7), 0.8, true)
 			node.draw_line(n0 + Vector2(i * 5, -28 + i * 2.5), n0 + Vector2(i * 5, -4 + i * 2.5), Color(0.85, 0.82, 0.7, 0.6), 0.8, true)
-	if kind == "Lager":
+	if kind == "Lager" and not game.own_art.has(kind):
 		for i in range(3):
 			var cr := p + Vector2(48 + i * 10, -2 - i * 4)
 			node.draw_rect(Rect2(cr - Vector2(6, 10), Vector2(12, 10)), Color("a07040"))
@@ -566,7 +574,7 @@ func draw_object(node: ObjectNode) -> void:
 		for i in range(3):
 			var phase := fmod(visual_time * 0.5 + i * 0.3, 1)
 			node.draw_circle(p + Vector2(34 + sin(phase * 4) * 5, -100 - phase * 35), 4 + phase * 5, Color(0.95, 0.94, 0.85, (1 - phase) * 0.35))
-	if kind == "Muehle":
+	if kind == "Muehle" and not game.own_art.has(kind):
 		var hub := p + Vector2(-5, -78)
 		var turning: bool = b.working and b.crew > 0 and not b.paused
 		for i in range(4):
@@ -861,6 +869,39 @@ func _sync_caravans(v) -> void:
 		node.data = {"type": "Caravan", "id": -1000 - i, "home": f > 0.5}
 		node.queue_redraw()
 
+## Dresses a building up with small pictures that fit its neighbourhood
+## (water, forest, road, other houses, rocks). Recomputed when the world changes.
+func _surround(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
+	if not surround_cache.has(b.id):
+		var s: Dictionary = village().surroundings(node.cell)
+		var first: Array = []
+		var second: Array = []
+		for tag in Content.SURROUND_PROPS:
+			if not s[tag]: continue
+			var files: Array = Content.SURROUND_PROPS[tag]
+			first.append(files[0])
+			if files.size() > 1: second.append(files[1])
+		surround_cache[b.id] = (first + second).slice(0, SURROUND_SLOTS.size())
+	var files: Array = surround_cache[b.id]
+	for i in range(files.size()):
+		var tex: Texture2D = game.nature[files[i]]
+		# Slots alternate left/right of the door; the building's id varies the order.
+		var slot: Vector2 = SURROUND_SLOTS[(i + int(b.id)) % SURROUND_SLOTS.size()]
+		var height := 24.0 if files[i] in ["trittsteine", "steg"] else 32.0
+		var size := Vector2(height * tex.get_width() / tex.get_height(), height)
+		node.draw_texture_rect(tex, Rect2(p + slot - Vector2(size.x / 2, size.y), size), false)
+
+## Tree picture of the current season; the next season fades in over it.
+func _tree(node: CanvasItem, rect: Rect2, tint: Color) -> void:
+	# The green cast that varies the trees must not colour the snow.
+	tint = tint.lerp(Color(1, 1, 1, tint.a), season_w[3])
+	var main := 0
+	for i in range(4):
+		if season_w[i] > season_w[main]: main = i
+	node.draw_texture_rect(game.trees[main], rect, false, tint)
+	for i in range(4):
+		if i != main and season_w[i] > 0.01: node.draw_texture_rect(game.trees[i], rect, false, Color(tint.r, tint.g, tint.b, season_w[i]))
+
 func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in range(14):
@@ -871,7 +912,10 @@ func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 func _sprite_size(kind: String) -> Vector2:
 	var big: bool = Model.DEFS[kind].size.x > 1
 	var size := Vector2(176, 176) if big else Vector2(95, 95)
-	if kind == "Baum": size = Vector2(145, 155)
+	if kind == "Baum": size = Vector2(140, 163)
+	if Model.DEFS.has(kind) and Model.DEFS[kind].has("file"):
+		var tex: Texture2D = game.art[kind]
+		size = Vector2(54.0 * tex.get_width() / tex.get_height(), 54.0)
 	if kind == "Laterne": size = Vector2(76, 100)
 	return size
 
@@ -880,13 +924,22 @@ func _sprite_at(node: ObjectNode, c: Vector2i, kind: String, shift: Vector2, tin
 	var size := _sprite_size(kind) * scale
 	var p := cell_pos(c) + Vector2(0, 24 if big else 3) + shift
 	var rect := Rect2(p - Vector2(size.x / 2, size.y - 17 * scale), size)
-	node.draw_texture_rect(game.art[kind], rect, false, tint)
+	if kind == "Baum": _tree(node, rect, tint)
+	else:
+		node.draw_texture_rect(game.art[kind], rect, false, tint)
+		if night > 0.0 and game.night_art.has(kind): node.draw_texture_rect(game.night_art[kind], rect, false, Color(1, 1, 1, night))
 	node.rect = Rect2(rect.position + node.position, rect.size)
+
+## Darkness at the given hour: dusk from 18:30 to 20:00, dawn from 5:00 to 6:30.
+static func night_weight(hour: float) -> float:
+	if hour >= 12.0: return smoothstep(18.5, 20.0, hour)
+	return 1.0 - smoothstep(5.0, 6.5, hour)
 
 func _sprite(node: ObjectNode, at: Vector2, kind: String, tint: Color, scale: float) -> void:
 	var size := _sprite_size(kind) * scale
 	var rect := Rect2(at - Vector2(size.x / 2, size.y - 17 * scale), size)
-	node.draw_texture_rect(game.art[kind], rect, false, tint)
+	if kind == "Baum": _tree(node, rect, tint)
+	else: node.draw_texture_rect(game.art[kind], rect, false, tint)
 	node.rect = Rect2(rect.position + node.position, rect.size)
 
 func _wild_tree(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
@@ -918,12 +971,12 @@ func _wild_tree(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 		node.rect = Rect2(node.position + s - Vector2(8, 20), Vector2(16, 20))
 		return
 	var scale := 1.0 if grown else lerpf(0.32, 0.85, (growth - 0.15) / 0.85)
-	var size := Vector2(145, 155) * scale * (0.92 + variant * 0.04)
+	var size := Vector2(140, 163) * scale * (0.92 + variant * 0.04)
 	var rect := Rect2(p - Vector2(size.x / 2, size.y - 17 * scale), size)
 	if shake != 0.0:
 		node.draw_set_transform(p, shake * 0.01, Vector2.ONE)
 		rect.position -= p
-	node.draw_texture_rect(game.art["Baum"], rect, false, tint)
+	_tree(node, rect, tint)
 	node.draw_set_transform(Vector2.ZERO)
 	node.rect = Rect2(p - Vector2(size.x / 2, size.y - 17 * scale) + node.position, size)
 	if grown and b.stock < 3:
@@ -1101,12 +1154,31 @@ func _paint_overlay(ci: CanvasItem) -> void:
 		else:
 			ci.draw_rect(Rect2(p.pos - Vector2(p.size, p.size) * 0.5, Vector2(p.size, p.size * 0.7)), Color(col.r, col.g, col.b, col.a * minf(1.0, a * 1.5)))
 	var hour: float = fmod(v.elapsed / 240 * 24 + 7, 24)
-	if not game.dark and (hour > 19 or hour < 6):
-		ci.draw_rect(Rect2(Vector2(-2400, -1200), Vector2(5400, 4600)), Color(0.04, 0.1, 0.24, 0.34))
+	# Morning mist drifts over the pond between five and nine o'clock.
+	var mist := clampf(minf(hour - 5.0, 9.0 - hour) / 1.5, 0.0, 1.0)
+	if mist > 0.0:
+		for y in range(0, 11, 2):
+			for x in range(24, Model.SIZE.x, 2):
+				if not v.water(Vector2i(x, y)): continue
+				var drift := Vector2(sin(visual_time * 0.11 + x * 0.9 + y) * 26.0, cos(visual_time * 0.07 + x + y * 1.3) * 7.0)
+				ci.draw_set_transform(cell_pos(Vector2i(x, y)) + drift + Vector2(0, -10), 0, Vector2(1, 0.34))
+				ci.draw_circle(Vector2.ZERO, 58.0, Color(1, 1, 1, 0.055 * mist))
+		ci.draw_set_transform(Vector2.ZERO)
+	# Pale morning light and a warm golden evening before dark.
+	var dawn := clampf(minf(hour - 5.0, 8.5 - hour) / 1.5, 0.0, 1.0)
+	var dusk := clampf(minf(hour - 16.5, 20.0 - hour) / 1.5, 0.0, 1.0)
+	if dawn > 0.0: ci.draw_rect(Rect2(Vector2(-2400, -1200), Vector2(5400, 4600)), Color(1.0, 0.93, 0.86, 0.09 * dawn))
+	if dusk > 0.0: ci.draw_rect(Rect2(Vector2(-2400, -1200), Vector2(5400, 4600)), Color(1.0, 0.62, 0.28, 0.13 * dusk))
+	if not game.dark and night > 0.0:
+		ci.draw_rect(Rect2(Vector2(-2400, -1200), Vector2(5400, 4600)), Color(0.04, 0.1, 0.24, 0.3 * night))
 		for c in v.buildings:
 			if v.buildings[c].type == "Laterne":
 				var glow := cell_pos(c) + Vector2(4, -47)
 				for radius in range(6, 40, 5): ci.draw_circle(glow, radius, Color(1, 0.82, 0.4, 0.035))
+			elif Model.DEFS[v.buildings[c].type].has("glow"):
+				var col: Color = Model.DEFS[v.buildings[c].type].glow
+				var pulse := 0.8 + 0.2 * sin(visual_time * 1.3 + c.x * 1.7 + c.y)
+				for radius in range(5, 34, 5): ci.draw_circle(cell_pos(c) + Vector2(0, -24), radius, Color(col.r, col.g, col.b, 0.05 * pulse))
 		for i in range(sparks.size()):
 			var point: Vector2 = sparks[i] + Vector2(sin(visual_time * 0.3 + i) * 22, cos(visual_time * 0.5 + i) * 12)
 			ci.draw_circle(point, 1.8, Color(0.95, 0.96, 0.5, (sin(visual_time * 1.7 + i) + 1) * 0.35))

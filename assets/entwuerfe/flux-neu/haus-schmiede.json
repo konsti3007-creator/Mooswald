@@ -1,0 +1,16 @@
+{
+ "file": "neu_schmiede_42.png",
+ "prompt": "A magical woodland blacksmith forge cottage for a forest village game, elevated three-quarter view from above showing front and right side. Round stone and gnarled timber smithy with a mossy shingle roof overgrown with flowers, wide stone chimney with glowing sparks, open front with a blazing orange forge fire, iron anvil on a tree stump, hanging hammers and tongs, glowing lanterns on the porch, small purple crystals and mushrooms at the base, cobblestone ground patch. Ultra detailed enchanted fantasy forest art, rich painterly 3D render look, intricate tiny details, glowing warm amber lantern light, luminous violet and blue magic crystals, hanging purple wisteria blossoms, lush deep green moss, sparkling fireflies and golden light particles, vivid saturated jewel colors, strong warm rim light, deep contrast, magical twilight mood, premium mobile game key art quality, single subject centered and fully visible, isolated on a plain flat dark teal background, no text, no labels, no people",
+ "seed": 42,
+ "size": [
+  1024,
+  1024
+ ],
+ "steps": 4,
+ "model": "OpenVINO/FLUX.1-schnell-int8-ov",
+ "denoise_device": "GPU",
+ "vae_device": "GPU",
+ "text_encoder_device": "GPU",
+ "gpu": "Intel(R) Arc(TM) Graphics (iGPU)",
+ "generate_seconds": 20
+}
