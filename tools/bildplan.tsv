@@ -1,0 +1,45 @@
+# Bildplan Mooswinkel: Name<TAB>Vorbild (- | haus | Datei in refs)<TAB>Seeds<TAB>Prompt. {STIL} = gemeinsamer Stilblock aus bild_serie.ps1.
+# 1. Gebaeude und Deko ohne eigenes Bild
+Eselstall	haus	1,2	The same enchanted fantasy cottage art style, same lighting, same level of detail, same rocky mossy round island base and dark background, but the building is now a donkey pasture: a small open wooden donkey shelter with a moss-covered shingle roof, a hay rack full of hay, a wooden water trough, a low rustic fence around a grassy paddock, two friendly grey donkeys grazing. No water wheel, no waterfall.
+HausBerg	haus	1,2	The same enchanted fantasy cottage art style, same lighting, same level of detail, same rocky mossy round island base and dark background, but the building is now a miner's cottage built half into a mossy rock outcrop: stone walls, a timber-framed mine entrance with a hanging lantern beside the door, a small wooden ore cart on short rails with copper ore, pickaxes leaning on the wall, a few glowing blue crystals in the rock. No water wheel, no waterfall.
+Brunnen	haus	1,2	The same enchanted fantasy cottage art style, same lighting, same level of detail, same rocky mossy round island base and dark background, but the building is now a small enchanted spring well: a round mossy stone well with a little wooden roof, a wooden bucket on a rope, clear water bubbling out into a tiny stone basin, ferns and flowers around. No house, no water wheel.
+Bank	-	1,2	A small rustic wooden bench made from a split mossy log on two stumps, with a few ferns, little flowers and a mushroom beside it, on a tiny patch of moss. {STIL}
+Laterne	-	1,2	A firefly lantern for a fairy-tale woodland village: a slim crooked wooden post with a small iron and glass lantern hanging from a hook, warm glowing light and tiny fireflies inside, moss and little flowers at its foot on a tiny patch of moss. {STIL}
+Kristalllaterne	-	1,2	A crystal lantern for a fairy-tale woodland village: a carved mossy stone pillar holding a large glowing turquoise-blue magic crystal inside a delicate iron cage, soft cool magical light, tiny sparkles, small flowers at its foot on a tiny patch of moss. {STIL}
+Blumenbeet	-	1,2	A small natural wildflower patch: daisies, poppies, cornflowers, little purple bellflowers and grasses growing in a soft round clump on moss, a bumblebee. {STIL}
+Strauch	-	1,2	A small fern island: a lush clump of fresh green ferns, a few tiny mushrooms and moss-covered pebbles, a soft round shape. {STIL}
+Felsen	-	1,2,3	One single large mossy grey boulder, rounded and weathered, thick emerald moss on top, little ferns and flowers at its base, a few small pebbles around. {STIL}
+# 2. Felder: leeres Beet und reife Pflanzen je Sorte
+Feld_beet	-	1,2	An empty square vegetable garden bed seen from 30 degrees above: dark rich tilled soil in neat furrows, framed by a low border of mossy wooden planks, a few tiny weeds. {STIL}
+Pflanze_korn	-	1,2	A small cluster of ripe golden wheat stalks with heavy ears of grain, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_karotten	-	1,2	A small cluster of carrot plants with feathery green leaves and orange carrot tops peeking out of the soil, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_kohl	-	1,2	A small cluster of two round ripe green cabbage heads with big outer leaves, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_kartoffeln	-	1,2	A small cluster of bushy potato plants with small white flowers and a few potatoes showing, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_zwiebeln	-	1,2	A small cluster of onion plants with tall green tubular leaves and round golden onion bulbs, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_kuerbis	-	1,2	A small cluster of a big ripe orange pumpkin with a curly vine and large leaves, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_flachs	-	1,2	A small cluster of slender flax plants with delicate sky-blue flowers, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_sonnenblumen	-	1,2	A small cluster of three tall bright yellow sunflowers, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_tomaten	-	1,2	A small cluster of tomato plants tied to small wooden stakes with ripe red tomatoes, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_erdbeeren	-	1,2	A small cluster of low strawberry plants with white flowers and ripe red strawberries, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+Pflanze_kraeuter	-	1,2	A small cluster of a bushy clump of garden herbs: lavender, sage and thyme with little purple flowers, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}
+# 3. Steine
+Steine_klein	-	1,2	A small group of four mossy grey stones of different sizes with a little grass and moss between them. {STIL}
+Felsnase	-	1,2	A rugged grey rock outcrop for hill country, layered weathered stone with patches of moss, small ferns and a little pine sapling growing from a crack. {STIL}
+# 4. Teile fuer Holzhacken und Ernte
+Hackklotz	-	1,2	A tree stump used as a chopping block with an axe stuck in it, split wood pieces and wood chips around it on moss. {STIL}
+Holzstapel	-	1,2	A neat stack of split firewood logs under a tiny mossy wooden roof. {STIL}
+Baumstamm	-	1,2	A freshly felled tree trunk lying on the ground, cut end showing the rings, a few branches and leaves, wood chips around. {STIL}
+Baumstumpf	-	1,2	A freshly cut tree stump with visible rings, roots spreading into moss, a few wood chips and a small mushroom. {STIL}
+Erntekorb	-	1,2	A wicker harvest basket full of fresh vegetables: carrots, cabbage, potatoes and onions. {STIL}
+Garbe	-	1,2	A tied sheaf of golden wheat standing upright, bound with straw. {STIL}
+Sack	-	1,2	A plump linen sack of grain tied with a cord, a little grain spilling out. {STIL}
+# 5. Tiere: je eine Vorlage im Profil
+Tier_huhn	-	1,2	One single cute brown hen standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
+Tier_ente	-	1,2	One single cute mallard duck standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
+Tier_schaf	-	1,2	One single cute fluffy white sheep standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
+Tier_ziege	-	1,2	One single cute small brown and white goat standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
+Tier_esel	-	1,2	One single cute small grey donkey standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
+Tier_reh	-	1,2	One single cute young roe deer standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
+Tier_hase	-	1,2	One single cute brown wild hare standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
+Tier_eichhoernchen	-	1,2	One single cute red squirrel with a bushy tail standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
+Tier_igel	-	1,2	One single cute hedgehog standing in side view, full body, friendly storybook proportions, natural soft fur or feathers. {STIL}
