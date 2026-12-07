@@ -19,6 +19,8 @@ foreach ($line in $lines) {
   $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'bild_sdcpp.ps1'), '-Name', $name, '-Seeds', ($todo -join ','), '-PromptFile', $file)
   if ($refPath) { $a += @('-Ref', $refPath) }
   # Eigener Prozess: ein Fehler bei einem Bild beendet nicht die ganze Serie.
+  # Statusmeldungen auf dem Fehlerkanal sind keine Fehler: nur den Exit-Code werten.
+  $ErrorActionPreference = 'Continue'
   & powershell @a *> (Join-Path $sd "out\log_$name.txt")
   if ($LASTEXITCODE -ne 0) { Write-Host "  Fehler, siehe out\log_$name.txt" }
 }
