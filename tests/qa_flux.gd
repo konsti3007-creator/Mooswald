@@ -41,6 +41,10 @@ func _ready() -> void:
 	village.elapsed = Model.SEASON_LENGTH + day * 0.2 + 60.0
 	for k in range(60): await get_tree().process_frame
 	_shot("f_gehege")
+	camera.zoom = Vector2.ONE * 3.0
+	camera.position = cell_pos(Vector2i(13, 16))
+	for k in range(30): await get_tree().process_frame
+	_shot("f_tiere")
 	get_tree().quit()
 
 func _shot(name: String) -> void:
