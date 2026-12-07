@@ -141,8 +141,9 @@ const TINTS := {
 
 ## Small pictures that dress a building up according to what lies around
 ## it (see village.surroundings): two per kind of neighbourhood.
-const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "leuchtpilze"], "road": ["trittsteine"], "neighbour": ["blumenkuebel", "zaun"], "rock": ["findling"]}
-const NATURE_FILES := ["leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun", "findling"]  # "wurzeln" is drawn but not used: it reads as a dead tree
+const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "road": ["trittsteine"], "neighbour": ["blumenkuebel", "zaun"], "rock": ["steine_klein"]}
+const NATURE_FILES := ["leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
+	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
 const TREE_SEASONS := ["fruehling", "sommer", "herbst", "winter"]
 
 ## Land the village can buy, in this order.
@@ -218,7 +219,8 @@ const WINDOW_LIGHTS := {
 	"Steinbruch": [Vector2(0.517, 0.548)],
 	"Kochhaus": [Vector2(0.351, 0.511), Vector2(0.655, 0.623)],
 	"Gasthaus": [Vector2(0.407, 0.591), Vector2(0.644, 0.314), Vector2(0.612, 0.58), Vector2(0.415, 0.319), Vector2(0.527, 0.591)],
-	"Laterne": [Vector2(0.602, 0.35)],
+	"Laterne": [Vector2(0.477, 0.46)],
+	"Kristalllaterne": [Vector2(0.503, 0.445)],
 	# Own painted houses of the specialists (special-houses.png).
 	"HausHolz": [Vector2(0.457, 0.639), Vector2(0.684, 0.630)],
 	"HausGarten": [Vector2(0.347, 0.479), Vector2(0.543, 0.696), Vector2(0.627, 0.479), Vector2(0.342, 0.664)],

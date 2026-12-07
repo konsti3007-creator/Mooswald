@@ -820,22 +820,19 @@ func _bag(at: Vector3) -> void:
 	_poly(_ellipse(c, 2.3 * s, 2.0 * s, 10), Color("8c5a33"))
 	ci.draw_line(c + Vector2(-1.8, -0.6) * s, c + Vector2(1.8, -0.6) * s, Color("6a3f22"), 0.7 * s, true)
 
+## Painted carried load (assets/painted/teile), `width` in rig units, centred on c.
+static var part_art := {}
+func _part(file: String, c: Vector2, width: float) -> void:
+	if not part_art.has(file): part_art[file] = load("res://assets/painted/teile/%s.png" % file)
+	var tex: Texture2D = part_art[file]
+	var dims := Vector2(width, width * tex.get_height() / tex.get_width()) * s
+	ci.draw_texture_rect(tex, Rect2(c - dims * Vector2(0.5, 0.6), dims), false)
+
 func _item(at: Vector3) -> void:
 	var c := P(at)
 	match pd.item:
 		"logs":
-			var across := TD(Vector3(1, 0, 0)).normalized()
-			for i in range(3):
-				var off := Vector3(0, 0, [0.0, 0.0, 2.3][i]) + TD(Vector3(0, 0, 0)) + Vector3(0, 0, 0)
-				var lateral: float = [-1.2, 1.2, 0.0][i]
-				var center: Vector3 = at + off + TD(Vector3(0, 1, 0)) * lateral * 0.4 + Vector3(0, 0, [0.0, 0.0, 0.0][i])
-				var a := P(center - across * 4.2 + Vector3(0, 0, lateral))
-				var b := P(center + across * 4.2 + Vector3(0, 0, lateral))
-				ci.draw_line(a, b, OUTLINE, 3.6 * s, true)
-				ci.draw_line(a, b, Color("9a6a3c"), 2.6 * s, true)
-				var cap := b if depth(center + across) > depth(center - across) else a
-				ci.draw_circle(cap, 1.5 * s, Color("e2c08a"))
-				ci.draw_circle(cap, 0.6 * s, Color("b58a55"))
+			_part("baumstamm", c, 11.0)
 		"fish":
 			for i in range(3):
 				var fc := c + Vector2(-2.4 + i * 2.4, 0.6 * (i % 2)) * s
@@ -844,17 +841,9 @@ func _item(at: Vector3) -> void:
 				ci.draw_circle(fc + Vector2(0.3, -1.8) * s, 0.35 * s, Color("2b2b2b"))
 			ci.draw_line(c + Vector2(-2.6, -3.4) * s, c + Vector2(2.6, -3.4) * s, Color("8a6b40"), 0.8 * s, true)
 		"basket_veg":
-			var vb := PackedVector2Array()
-			for i in range(9):
-				var a := float(i) / 8.0 * PI
-				vb.append(c + Vector2(cos(a) * 3.6, sin(a) * 2.6) * s)
-			vb.append(c + Vector2(-3.8, -1.0) * s)
-			vb.append(c + Vector2(3.8, -1.0) * s)
-			_poly(vb, Color("b8874a"))
-			for i in range(4):
-				var q := c + Vector2(-2.6 + i * 1.7, -1.6 - (i % 2) * 0.8) * s
-				ci.draw_line(q, q + Vector2(0.3, -1.8) * s, Color("6f9a3f"), 0.8 * s, true)
-				ci.draw_circle(q, 1.1 * s, [Color("e98a2e"), Color("c9a46a"), Color("d9a35a"), Color("8fb38a")][i])
+			_part("erntekorb", c, 9.0)
+		"basket_grain":
+			_part("garbe", c, 6.0)
 		"stone":
 			var pts := PackedVector2Array()
 			for i in range(9):
@@ -862,7 +851,7 @@ func _item(at: Vector3) -> void:
 				pts.append(c + Vector2(cos(a) * (3.6 + 0.5 * sin(a * 3.0)), sin(a) * 2.8 - 0.5) * s)
 			_poly(pts, Color("9ea3a0"))
 			ci.draw_circle(c + Vector2(-1.2, -1.4) * s, 1.1 * s, Color("c3c7c2"))
-		"basket", "basket_grain", "basket_berries":
+		"basket", "basket_berries":
 			var body := PackedVector2Array()
 			for i in range(9):
 				var a := float(i) / 8.0 * PI
@@ -884,8 +873,10 @@ func _item(at: Vector3) -> void:
 				var a := PI + float(i) / 6.0 * PI
 				handle.append(c + Vector2(cos(a) * 3.0, -1.0 + sin(a) * 3.6) * s)
 			ci.draw_polyline(handle, Color("8a5f31"), 0.9 * s, true)
-		"sack", "sack_empty":
-			var h := 3.4 if pd.item == "sack" else 1.8
+		"sack":
+			_part("sack", c + Vector2(0, 1.5) * s, 8.0)
+		"sack_empty":
+			var h := 1.8
 			var pts := PackedVector2Array([c + Vector2(-3.4, 2.0) * s, c + Vector2(-3.0, -h) * s, c + Vector2(-1.0, -h - 1.2) * s, c + Vector2(1.0, -h - 1.2) * s, c + Vector2(3.0, -h) * s, c + Vector2(3.4, 2.0) * s])
 			_poly(pts, Color("e2d3a8"))
 			ci.draw_line(c + Vector2(-1.4, -h - 0.6) * s, c + Vector2(1.4, -h - 0.6) * s, Color("8a6b40"), 0.8 * s, true)

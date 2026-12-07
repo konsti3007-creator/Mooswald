@@ -123,7 +123,7 @@ func _ready() -> void:
 		texture.region = Rect2(Vector2(index%4,index/4)*cell_size,cell_size)
 		texture.filter_clip = true
 		art[ordering[index]] = texture
-	art.Feld = load("res://assets/art/Feld.svg")
+	art.Feld = load("res://assets/painted/feld/beet.png")
 	for season in Content.TREE_SEASONS: trees.append(load("res://assets/painted/baum/baum_%s.png" % season))
 	for file in Content.NATURE_FILES: nature[file] = load("res://assets/painted/natur/%s.png" % file)
 	art.Baum = trees[1]

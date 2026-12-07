@@ -10,22 +10,48 @@ extends RefCounted
 const Rig = preload("res://scripts/anim/animal_rig.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 
+## Painted animal (assets/painted/tiere, all facing left), mirrored to the
+## walking direction; walking hops, grazing nods, sleeping lies low.
 class AnimalNode extends Node2D:
-	static var rig = Rig.new()
+	static var art := {}
+	## On-screen height of each animal picture at zoom 1.
+	const HEIGHT := {"huhn": 20.0, "ente": 20.0, "schaf": 28.0, "ziege": 32.0, "esel": 40.0, "reh": 44.0, "hase": 18.0, "eichhoernchen": 17.0, "igel": 14.0}
 	var a: Dictionary = {}
 	var key := ""
 	var scale_value := 1.3
 	func refresh() -> void:
 		var frame := Rig.frame_for(a.anim, a.t, a.dist, a.species)
-		var dir := roundf(a.facing / (TAU / 8.0)) * (TAU / 8.0)
-		var k := "%s|%d|%.2f" % [a.anim, frame, dir]
+		var k := "%s|%d|%d" % [a.anim, frame, 1 if sin(a.facing) > 0.0 else 0]
 		if k != key:
 			key = k
 			queue_redraw()
 	func _draw() -> void:
+		if not art.has(a.species): art[a.species] = load("res://assets/painted/tiere/%s.png" % a.species)
+		var tex: Texture2D = art[a.species]
 		var frame := Rig.frame_for(a.anim, a.t, a.dist, a.species)
-		var dir := roundf(a.facing / (TAU / 8.0)) * (TAU / 8.0)
-		rig.draw(self, a.species, a.anim, frame, dir, scale_value, int(a.id))
+		var h: float = HEIGHT.get(a.species, 24.0) * scale_value / 1.3
+		var dims := Vector2(h * tex.get_width() / tex.get_height(), h)
+		var lift := 0.0
+		var tilt := 0.0
+		var squash := 1.0
+		var tint := Color.WHITE
+		match a.anim:
+			"walk": lift = absf(sin(frame / 8.0 * TAU)) * h * 0.08
+			"graze": tilt = -0.1 if frame % 4 < 2 else -0.04
+			"sleep":
+				squash = 0.8
+				tint = Color(0.8, 0.8, 0.9)
+		draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.4))
+		draw_circle(Vector2.ZERO, dims.x * 0.35, Color(0.1, 0.15, 0.05, 0.25))
+		var flip := -1.0 if sin(a.facing) > 0.0 else 1.0
+		draw_set_transform(Vector2(0, -lift), tilt * flip, Vector2(flip, squash))
+		if a.anim == "swim":
+			# Only the part above the water line shows.
+			var src := Rect2(0, 0, tex.get_width(), tex.get_height() * 0.62)
+			draw_texture_rect_region(tex, Rect2(-dims.x / 2, -dims.y * 0.62 + dims.y * 0.1, dims.x, dims.y * 0.62), src, tint)
+		else:
+			draw_texture_rect(tex, Rect2(-dims.x / 2, -dims.y, dims.x, dims.y), false, tint)
+		draw_set_transform(Vector2.ZERO)
 
 const SPEED := {"huhn": 0.35, "ente": 0.3, "schaf": 0.3, "ziege": 0.4, "esel": 0.35, "reh": 0.7, "hase": 0.9, "eichhoernchen": 0.9, "igel": 0.22}
 const LABELS := {"huhn": "Ein Huhn", "ente": "Eine Ente", "schaf": "Ein Schaf", "ziege": "Eine Ziege", "esel": "Ein Esel", "reh": "Ein Reh", "hase": "Ein Hase", "eichhoernchen": "Ein Eichhörnchen", "igel": "Ein Igel"}

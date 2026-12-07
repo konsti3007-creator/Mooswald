@@ -56,6 +56,7 @@ var fireflies: Array = []
 var pen_fronts: Dictionary = {}
 var caravan_nodes: Array = []
 var night := 0.0  # 0 by day, 1 at night; buildings fade into their night picture
+var crop_art: Dictionary = {}
 var surround_cache: Dictionary = {}  # building id -> picture names around it
 const SURROUND_SLOTS := [Vector2(-62, 40), Vector2(64, 38), Vector2(-34, 54), Vector2(38, 56)]
 const FOLIAGE_TYPES := ["Wildbaum", "Baum", "Scenery", "Strauch", "Blumenbeet", "Beeren", "Feld"]
@@ -510,17 +511,15 @@ func _road(ci: CanvasItem, c: Vector2i, border: bool) -> void:
 				ci.draw_set_transform(Vector2.ZERO)
 
 func _field_bed(ci: CanvasItem, c: Vector2i) -> void:
-	var d := diamond(c)
-	var inner := PackedVector2Array()
-	var center := cell_pos(c)
-	for p in d: inner.append(center + (p - center) * 0.86)
-	ci.draw_colored_polygon(inner, Color("7a5a3a"))
-	for i in range(4):
-		var t := (i + 0.5) / 4.0
-		var a: Vector2 = inner[0].lerp(inner[3], t)
-		var b: Vector2 = inner[1].lerp(inner[2], t)
-		ci.draw_line(a, b, Color("5f4329"), 2.0, true)
-		ci.draw_line(a + Vector2(0, -1.5), b + Vector2(0, -1.5), Color("94704a"), 1.0, true)
+	var tex: Texture2D = game.art.Feld
+	var w := TILE.x * 1.02
+	var dims := Vector2(w, w * tex.get_height() / tex.get_width())
+	ci.draw_texture_rect(tex, Rect2(cell_pos(c) - dims * Vector2(0.5, 0.56), dims), false)
+
+## Painted crop pictures (assets/painted/feld), loaded on first use.
+func _crop_tex(crop: String) -> Texture2D:
+	if not crop_art.has(crop): crop_art[crop] = load("res://assets/painted/feld/%s.png" % crop)
+	return crop_art[crop]
 
 func _paint_water(ci: CanvasItem) -> void:
 	var v = village()
@@ -852,17 +851,19 @@ func _paint_lights(ci: CanvasItem) -> void:
 	var warm := Color(1.0, 0.72, 0.32)
 	for node in building_nodes.values():
 		if node.rect.size.x <= 0 or node.modulate.a < 0.5: continue
-		var key := art_key(node.data.type)
-		# Own pictures have a night picture with lit windows of their own.
-		if not Model.WINDOW_LIGHTS.has(key) or game.own_art.has(node.data.type): continue
-		var lantern := key == "Laterne"
+		var type: String = node.data.type
+		var key := type if Model.WINDOW_LIGHTS.has(type) else art_key(type)
+		var lantern := key in ["Laterne", "Kristalllaterne"]
+		# Own pictures have a night picture with lit windows; lanterns still cast light around.
+		if not Model.WINDOW_LIGHTS.has(key) or (game.own_art.has(type) and not lantern): continue
+		var light := Color(0.45, 0.95, 0.9) if key == "Kristalllaterne" else warm
 		for uv in Model.WINDOW_LIGHTS[key]:
 			var at: Vector2 = node.rect.position + uv * node.rect.size
 			var phase: float = sin(visual_time * 2.1 + at.x * 0.05) * 0.06
 			if lantern:
-				_glow(ci, at, 46.0, warm, night * flicker)
+				_glow(ci, at, 46.0, light, night * flicker)
 				ci.draw_set_transform(at + Vector2(0, 46), 0, Vector2(1, 0.45))
-				_glow(ci, Vector2.ZERO, 60.0, warm, night * 0.7)
+				_glow(ci, Vector2.ZERO, 60.0, light, night * 0.7)
 				ci.draw_set_transform(Vector2.ZERO)
 			else:
 				_glow(ci, at, 20.0, warm, night * (0.9 + phase))
@@ -1076,17 +1077,7 @@ func _wild_tree(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	var grown: bool = b.stock > 0
 	var growth: float = 1.0 if grown else float(b.progress)
 	# Stump stays visible under young trees: sustainable forestry made visible.
-	if not grown:
-		node.draw_set_transform(p, 0, Vector2(1, 0.5))
-		node.draw_circle(Vector2.ZERO, 10.0, Color(0.2, 0.25, 0.15, 0.25))
-		node.draw_set_transform(Vector2.ZERO)
-		var stump := p + Vector2(-9, -2)
-		node.draw_rect(Rect2(stump + Vector2(-5, -8), Vector2(10, 8)), Color("6e4a2c"))
-		node.draw_set_transform(stump + Vector2(0, -8), 0, Vector2(1, 0.5))
-		node.draw_circle(Vector2.ZERO, 5.0, Color("4b2f1e"))
-		node.draw_circle(Vector2.ZERO, 4.2, Color("d9b47a"))
-		node.draw_arc(Vector2.ZERO, 2.4, 0, TAU, 12, Color("b88d58"), 0.8, true)
-		node.draw_set_transform(Vector2.ZERO)
+	if not grown: _prop_pic(node, "baumstumpf", p + Vector2(-10, 2), 30.0)
 	var shake := 0.0
 	if shakes.has(b.id): shake = sin(visual_time * 55.0) * shakes[b.id] * 6.0
 	if growth < 0.15:
@@ -1106,10 +1097,14 @@ func _wild_tree(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	_tree(node, rect, tint)
 	node.draw_set_transform(Vector2.ZERO)
 	node.rect = Rect2(p - Vector2(size.x / 2, size.y - 17 * scale) + node.position, size)
-	if grown and b.stock < 3:
-		# Lighter canopy after each load: the tree is being worked.
-		for i in range(3 - int(b.stock)):
-			node.draw_line(p + Vector2(-4 + i * 4, -6), p + Vector2(-2 + i * 4, -14), Color("e4c48e"), 2.0, true)
+	# A chopping block beside a tree that is being worked.
+	if grown and b.stock < 3: _prop_pic(node, "hackklotz", p + Vector2(22, 8), 30.0)
+
+## Painted nature picture standing on `foot`, `width` wide.
+func _prop_pic(node: CanvasItem, file: String, foot: Vector2, width: float) -> void:
+	var tex: Texture2D = game.nature[file]
+	var dims := Vector2(width, width * tex.get_height() / tex.get_width())
+	node.draw_texture_rect(tex, Rect2(foot - Vector2(dims.x / 2, dims.y), dims), false)
 
 func _boulder(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	var p := cell_pos(node.cell) + shift + Vector2(0, 4)
@@ -1118,33 +1113,15 @@ func _boulder(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	var off := Vector2.ZERO
 	if shakes.has(b.id): off = Vector2(sin(visual_time * 70.0) * 1.2, 0)
 	p += off
-	node.draw_set_transform(p, 0, Vector2(1, 0.5))
-	node.draw_circle(Vector2.ZERO, 26.0 * size, Color(0.2, 0.25, 0.15, 0.28))
-	node.draw_set_transform(Vector2.ZERO)
-	var seed: int = b.id * 13
-	var pts := PackedVector2Array()
-	for i in range(11):
-		var a := PI + float(i) / 10.0 * PI
-		var rr := 1.0 + 0.12 * sin(a * 3.0 + seed)
-		pts.append(p + Vector2(cos(a) * 25.0 * rr, sin(a) * 30.0 * rr) * size)
-	pts.append(p + Vector2(22, 6) * size)
-	pts.append(p + Vector2(-22, 6) * size)
-	var cols := PackedColorArray()
-	for i in range(pts.size()):
-		cols.append(Color("97968a") if pts[i].x < p.x else Color("6c6c62"))
-	node.draw_polygon(pts, cols)
-	var outline := pts.duplicate()
-	outline.append(pts[0])
-	node.draw_polyline(outline, Color("37362d"), 1.4, true)
-	node.draw_line(p + Vector2(-6, -18) * size, p + Vector2(4, -8) * size, Color("6f7468"), 1.4, true)
-	node.draw_line(p + Vector2(8, -22) * size, p + Vector2(14, -12) * size, Color("6f7468"), 1.2, true)
-	node.draw_colored_polygon(_blob(p + Vector2(-6, -24) * size, 14 * size, 5 * size), Color("4f7a2e"))
-	node.draw_colored_polygon(_blob(p + Vector2(-9, -26) * size, 8 * size, 3 * size), Color("7da444"))
-	node.draw_circle(p + Vector2(-12, -14) * size, 4 * size, Color(1, 1, 1, 0.12))
-	if amount < 0.5:
-		for i in range(5):
-			node.draw_circle(p + Vector2(-20 + i * 9, 6 + (i % 2) * 3), 3.0, Color("9a9e94"))
-	node.rect = Rect2(p - Vector2(26, 36) * size + node.position, Vector2(52, 40) * size)
+	# Painted boulder (every third one a rocky outcrop); nearly used up it is a few loose stones.
+	var file := "steine_klein" if amount <= 0.34 else ("felsnase" if b.id % 3 == 0 else "felsen")
+	var tex: Texture2D = game.nature[file]
+	var w := 74.0 * (1.0 if amount <= 0.34 else size)
+	var dims := Vector2(w, w * tex.get_height() / tex.get_width())
+	var rect := Rect2(p - Vector2(dims.x / 2, dims.y - 8), dims)
+	node.draw_texture_rect(tex, rect, false)
+	node.rect = Rect2(rect.position + node.position, rect.size)
+	node.pick_tex = tex
 
 ## Bed with its crop: every variety has its own plants, growing in four
 ## stages. Overripe beds droop and turn brownish (half harvest).
@@ -1158,66 +1135,23 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	var crop: String = b.get("crop", "korn")
 	var stage := mini(3, int(b.progress * 4))
 	var old: bool = v.overripe(b)
-	var sway := sin(visual_time * 1.6 + node.cell.x) * 1.2
-	if shakes.has(b.id): sway += sin(visual_time * 45.0) * 2.0
-	var leaf := Color("6f9a46") if not old else Color("8f8a4a")
-	for row in range(3):
-		for col in range(4):
-			var base := p + Vector2((col - row) * 8 - 3, (col + row) * 4 - 8)
-			var g := 0.35 + 0.65 * float(stage) / 3.0
-			match crop:
-				"korn", "flachs":
-					var h := 3.0 + stage * 4.0
-					var color := Color("e7c169") if stage >= 3 else (Color("b9c25a") if stage == 2 else Color("64874b"))
-					if crop == "flachs" and stage >= 2: color = Color("7f9a5a")
-					if old: color = Color("b39a5a")
-					var top := base + Vector2(sway, -h)
-					node.draw_line(base, top, color.darkened(0.15), 2, true)
-					node.draw_line(base + Vector2(0, -h / 2), base + Vector2(-3, -h / 2 - 3), color, 1.5, true)
-					if stage >= 2:
-						var head := Color("7f9fd8") if crop == "flachs" and stage == 3 else color
-						node.draw_circle(top, 2.2 if stage == 3 else 1.6, head)
-				"karotten", "zwiebeln", "kartoffeln":
-					var n := 3 + stage
-					for i in range(n):
-						var ang := -PI * 0.5 + (i - n * 0.5) * 0.35
-						var len := (3.0 + stage * 2.5) * (0.8 if crop == "kartoffeln" else 1.0)
-						var tip := base + Vector2(cos(ang) * len * 0.6 + sway * 0.5, sin(ang) * len)
-						node.draw_line(base, tip, leaf if crop != "zwiebeln" else Color("7fa65a"), 1.2, true)
-					if crop == "karotten" and stage == 3: node.draw_circle(base + Vector2(0, 1), 1.8, Color("e98a2e"))
-					if crop == "zwiebeln" and stage >= 2: node.draw_circle(base + Vector2(0, 0.5), 1.4 + stage * 0.4, Color("d9a35a"))
-					if crop == "kartoffeln" and stage >= 2: node.draw_circle(base + Vector2(1, -5 - stage), 1.0, Color("f2eee0"))
-				"tomaten", "erdbeeren", "kraeuter":
-					var bush := (1.4 + 2.6 * g) * (0.75 if crop == "erdbeeren" else 1.0)
-					node.draw_circle(base + Vector2(sway * 0.3, -bush * 0.7), bush, leaf if crop != "kraeuter" else Color("6fae6a"))
-					if crop != "kraeuter" and stage == 3 and not old: node.draw_circle(base + Vector2(1, -bush * 0.8), 1.3, Color("d8473a"))
-					if crop == "kraeuter" and stage >= 2: node.draw_circle(base + Vector2(0, -bush * 1.5), 0.9, Color("c9a8e0"))
-				"kohl":
-					var r := 1.5 + 3.0 * g
-					node.draw_circle(base + Vector2(0, -r * 0.6), r, Color("6f9a7a") if not old else Color("9a9a6a"))
-					node.draw_circle(base + Vector2(-0.6, -r * 0.8), r * 0.6, Color("a9c9a0"))
-				"kuerbis":
-					if row == 1 and col in [1, 2]:
-						var r2 := 1.5 + 4.0 * g
-						var c2 := Color("e5782a") if stage >= 2 else Color("8aa04a")
-						if old: c2 = Color("b56a3a")
-						node.draw_circle(base + Vector2(0, -r2 * 0.5), r2, c2)
-						node.draw_line(base + Vector2(0, -r2 * 1.4), base + Vector2(1, -r2 * 1.9), Color("6b4a2a"), 1.2, true)
-					else:
-						node.draw_circle(base + Vector2(sway * 0.3, -2), 1.6 + g * 1.5, leaf)
-				"sonnenblumen":
-					if (row + col) % 2 == 0:
-						var h2 := 4.0 + stage * 7.0
-						var top2 := base + Vector2(sway, -h2)
-						node.draw_line(base, top2, Color("5f8a3a"), 1.8, true)
-						if stage >= 2:
-							node.draw_circle(top2, 3.2, Color("f2c330") if not old else Color("b9963a"))
-							node.draw_circle(top2, 1.4, Color("6b4426"))
+	var sway := sin(visual_time * 1.6 + node.cell.x) * 0.03
+	if shakes.has(b.id): sway += sin(visual_time * 45.0) * 0.06
+	# Four painted plants, back to front; young ones small and green, overripe ones wilted.
+	var tex := _crop_tex(crop)
+	var grow: float = [0.38, 0.58, 0.8, 1.0][stage]
+	var tint := Color(0.72, 1.0, 0.62) if stage < 2 else Color.WHITE
+	if old: tint = Color(0.9, 0.78, 0.5)
+	var h := 34.0 * grow
+	var dims := Vector2(h * tex.get_width() / tex.get_height(), h)
+	for spot in [Vector2(0, -13), Vector2(-15, -5), Vector2(15, -5), Vector2(0, 3)]:
+		node.draw_set_transform(p + spot, sway * (1.0 + spot.x * 0.02), Vector2.ONE)
+		node.draw_texture_rect(tex, Rect2(-dims.x / 2, -dims.y, dims.x, dims.y), false, tint)
+	node.draw_set_transform(Vector2.ZERO)
 	if b.get("tended", false) and stage < 3:
 		node.draw_circle(p + Vector2(18, 2), 2.0, Color(0.6, 0.8, 0.95, 0.6))
 	if b.progress >= 1.0:
-		var tint := Color("ffedab") if not old else Color("d9a06a")
-		node.draw_circle(p + Vector2(0, -36 + sin(visual_time * 3) * 2), 5, tint)
+		node.draw_circle(p + Vector2(0, -36 + sin(visual_time * 3) * 2), 5, Color("ffedab") if not old else Color("d9a06a"))
 
 # ------------------------------------------------------------- overlay
 
