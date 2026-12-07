@@ -1,4 +1,4 @@
 extends SceneTree
 
 func _initialize() -> void:
-	root.add_child(preload("res://tests/qa_progress.gd").new())
+	root.add_child(preload("res://tests/qa_areas.gd").new())

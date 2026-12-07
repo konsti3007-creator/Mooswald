@@ -12,7 +12,7 @@ func _ready() -> void:
 	village.xp = Model.xp_for_level(8)
 	for k in ["muenzen", "bretter", "stein", "holz"]: village.resources[k] = 3000 if k == "muenzen" else 400
 	var spots := [Vector2i(7,14), Vector2i(10,15), Vector2i(13,15), Vector2i(16,15), Vector2i(19,15), Vector2i(7,17), Vector2i(10,18), Vector2i(13,18)]
-	for i in range(Model.SPECIAL_HOUSES.size()):
+	for i in range(mini(spots.size(), Model.SPECIAL_HOUSES.size())):
 		if not village.place(spots[i], Model.SPECIAL_HOUSES[i]): print("not placed ", Model.SPECIAL_HOUSES[i], " ", village.notice)
 	village.place(Vector2i(17,18), "Huehnerhof")
 	village.place(Vector2i(4,12), "Laterne")

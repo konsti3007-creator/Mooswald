@@ -1,0 +1,16 @@
+{
+ "file": "c_kurz_84.png",
+ "prompt": "One complete isolated fantasy building on a dark neutral background, elevated three-quarter isometric view at 35 degrees, front and right side visible, entire building inside the frame, standing on natural forest earth with moss, small stones and plants, no pedestal, no display stand, no floating island, not a toy or miniature model. An ancient enchanted two-story woodland cottage grown into the roots of an enormous old tree: asymmetrical handcrafted architecture, curved timber beams, irregular weathered stone walls, steep moss-covered shingle roof, carved wooden door, massive twisted roots climbing the walls, cascades of purple wisteria from the eaves, ferns, wildflowers, tiny mushrooms, ivy. Hanging brass lanterns, flower boxes, ceramic pots, stacked firewood, garden tools, small wooden fence, stone steps, glowing crystals hidden among the roots. Warm golden light in the windows against cool turquoise and violet magical reflections. Cinematic fantasy realism, highly detailed stylized photorealistic 3D environment art, golden-hour forest light, soft volumetric rays, rich ambient occlusion, aged oak, bark, damp stone, moss fibers, AAA fantasy game quality. No characters, no text.",
+ "seed": 84,
+ "size": [
+  1024,
+  1024
+ ],
+ "steps": 4,
+ "model": "OpenVINO/FLUX.1-schnell-int8-ov",
+ "denoise_device": "GPU",
+ "vae_device": "GPU",
+ "text_encoder_device": "GPU",
+ "gpu": "Intel(R) Arc(TM) Graphics (iGPU)",
+ "generate_seconds": 30
+}

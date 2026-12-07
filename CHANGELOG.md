@@ -1,6 +1,39 @@
 # Änderungen
 
-## 0.11.0 – Forschung, Ereignisse, Chronik und Minispiele
+## 1.1.0 – Zusammenführung von 1.0 und 0.11
+
+Zwei Entwicklungslinien liefen parallel: 1.0.0 (Zweig `mooswinkel-1.0`) und 0.8 bis 0.11 (Zweig `main`). 1.1.0 vereint beide in `main`.
+
+- **Aus 1.0 übernommen**: Bergbau und Metall, Forschung, Gemeindekasse, Nachbardörfer, Ereignisse, Chronik, fünf Spezialisten, Hügelland und Moorwiesen, Hilfe, Oberflächen-Skalierung, Touch, Release-Export, eigene Gebäudebilder mit Tag und Nacht, Jahreszeiten-Bäume, Umgebung. Wo beide Linien dasselbe gebaut hatten (Bergbau-Rezepte, Forschung, Ereignisse, Chronik, Dorfbuch), gilt die Fassung aus 1.0.
+- **Aus 0.8 übernommen**: neue Oberfläche mit Logo, Symbolen und Leisten, Nachtlicht (Lichtpunkte nur noch für Bilder ohne eigenes Nachtbild), pixelgenaue Auswahl, Tiere im Stil der Waldlinge.
+- **Aus 0.10/0.11 übernommen**: Gold und Edelsteine als seltene Funde im Bergwerk (fester gespeicherter Zähler; Stollo findet häufiger), Minispiele Angeln, Schürfen und Backen, Sorten Tomaten, Erdbeeren, Kräuter, Forellen und Hechte, Eselweide (Lasten bremsen nicht), Kristalllaterne (braucht einen Edelstein), Stollo der Bergmann als 14. besonderer Bewohner. Markt Eichenfurt kauft Gold und Edelsteine gern.
+- **Entfallen** (durch 1.0 ersetzt): Papiermühle und Papier, die eigene Forschung, Ereignisse und Auszeichnungen aus 0.11, die Forschungssperren für Eselweide und Kristalllaterne, Holzkohle heißt wieder „kohle“ wie in 1.0. Die Schmuckwerkstatt nutzt das 1.0-Rezept (Barren + Glas).
+- Speicherschema 10. Stände aus 1.0 (Schema 7 mit Gesellschaft) und aus 0.9–0.11 (Schema 7–9) laden; aus 0.11 bleiben Minispiel-Zähler und Fundzähler erhalten, deren Forschung nicht.
+- Tests: `progress_test` (440 Prüfungen) prüft jetzt die Teile aus 0.11 im vereinten Spiel; alle 1.0-Suiten laufen unverändert grün.
+
+## 1.0.0 – Bergbau, Forschung, Gemeindekasse, Nachbardörfer (Phasen 4–9)
+
+- **Bergbau und Metall** (neue Kategorie „Bergbau“): Köhlerei (4 Holz → 3 Holzkohle), Lehmgrube und Sandgrube am Wasser, Töpferei (Lehm → Ziegel), Bergwerk (Erz), Schmelze (Erz + Kohle → Barren), Schmiede (Barren → Werkzeug), Glashütte (Sand + Kohle → Glas), Weberei (Wolle + Flachs → Stoff), Schmuckwerkstatt. Bergleute und Gräber arbeiten sichtbar am eigenen Gebäude.
+- **Werkzeug als Bedarf**: Solange Werkzeug im Lager liegt, arbeiten alle Werkstätten 20 % schneller; je zwanzig Waldlinge nutzt sich pro Minute eines ab.
+- **Forschung**: Waldschule, Bibliothek, Universität, Akademie schaffen Wissen. 13 Forschungen (Landwirtschaft, Forst und Bergbau, Handwerk, Tiere, Logistik, Kultur, Finanzen, Handel) und zwei endlose Meisterforschungen.
+- **Gemeindekasse**: Das Rathaus bringt Abgaben und Unterhalt; die Waldsparkasse vergibt bis zu drei Kredite mit Tageszins, Rate, Bonität und Kreditrahmen. Wer nicht zahlen kann, verliert entbehrliche Waren zum halben Preis und Bonität – das Dorf geht nie unter.
+- **Wünsche der Waldlinge**: Größere Dörfer mögen Kleidung, Süßes, Fensterglas und Festschmuck; erfüllte Wünsche bringen mehr Abgaben und Erfahrung. **Dorffest** als Ausgabe mit Wirkung.
+- **Nachbardörfer**: Handelskontor mit Karawanen zu sechs erfundenen Dörfern (Schilfhafen, Steinklamm, Rebenau, Markt Eichenfurt, Nebelmoor, Hochalm). Jedes zahlt für andere Waren gut; große Mengen drücken den Preis, die Nachfrage erholt sich über Tage. Tauschware, Freundschaftsstufen, Handelsrouten.
+- **Ereignisse** alle zwei Dorftage (Markttag, Erntefest, Frühlingsfest, Sturm, Wanderhändler, Sternschnuppennacht) und **Dorfchronik** mit 20 Einträgen und Dorfruf in Sternen.
+- **Fünf weitere Spezialisten**: Welle (Anglerin), Flocke (Hirtin), Federkiel (Gelehrter), Silberia (Kämmerin), Glut (Schmiedin).
+- **Zwei neue Gebiete**: Hügelland im Osten (viele Findlinge, Bergwerke liefern dort 2 Erz mehr) und Moorwiesen im Süden (Wald). Die Karte wächst auf 52 × 40 Felder.
+- **Dorfbuch** (Knopf oben oder Taste B): Forschung, Gemeindekasse, Nachbardörfer, Chronik, Hilfe je System.
+- **Hilfe**: Knopf „Zeig mir, wie“ wählt das passende Gebäude zum aktuellen Auftrag und erklärt den nächsten Schritt; Tipps nennen das dringendste Problem (kein Ausgang, Hunger, fehlende Waldlinge, volles Lager).
+- **Oberfläche**: Regler „Größe der Oberfläche“ (80–150 %); Gebäude mit gleichem Bild haben eigene Farbtöne; lange Ausbaukosten schieben die rechte Leiste nicht mehr aus dem Bild.
+- **Leistung**: Lagergröße und Spezialisten werden je Weltänderung nur einmal berechnet. Gemessen: 179 Waldlinge und 732 Objekte kosten 28 ms je Spielsekunde.
+- **Sichtbar in der Welt**: Karawanen fahren als Karren vom Handelskontor ab und kehren zurück; Erzkarren, Amboss, Töpfe, Wäscheleine, Kisten und Fahnen zeigen neben den neuen Gebäuden deren Handwerk.
+- **Handelsaufträge** kehren ab Dorfstufe 9 langsamer zurück (30 s + 6 s je Stufe über 8): keine endlose Münzquelle im großen Dorf.
+- **Auslieferung**: regulärer Release-Export mit den Godot-Exportvorlagen (Windows-ZIP 41 statt 89 MB), `Installieren.cmd` (ohne Adminrechte, Startmenü-Eintrag) und `Deinstallieren.cmd`.
+- **Touch**: ein Finger verschiebt die Karte, zwei Finger zoomen (Vorbereitung für Android; kein APK).
+- Speicherschema 7; ältere Stände werden übernommen (neue Waren starten bei 0, Gesellschaftsdaten mit sicheren Vorgaben; fehlerhafte Teile verwerfen nie das Dorf).
+- Tests: neue Suiten `phase4_test` (380 Prüfungen), `society_test` (220), `perf`, `longplay` (Bot spielt zehn Spielstunden bis ins Spätspiel); `expansion` prüft die neuen Gebiete, `runtime` das Dorfbuch und die Hilfe.
+
+## 0.11.0 (parallele Linie, in 1.1.0 aufgegangen) – Forschung, Ereignisse, Chronik und Minispiele
 
 - **Forschung (Phase 5)**: Papiermühle (Holz → Papier), Waldschule, Bibliothek, Universität und Akademie erzeugen die neue Ware Wissen (ohne Lagergrenze). 14 Forschungen in den Zweigen Landwirtschaft, Forst und Bergbau, Handwerk, Logistik und Handel, mit Voraussetzungen und benötigter Schule. Die Akademie erlaubt je Zweig Meisterstufen ohne Ende (+2 % je Stufe, steigende Kosten).
 - **Dorfbuch**: neues Fenster über das Buch-Symbol in der Kopfleiste mit den Reitern Forschung und Chronik.

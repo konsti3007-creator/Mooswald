@@ -1,0 +1,16 @@
+{
+ "file": "neu_schmiedin_54.png",
+ "prompt": "Full body character of a tiny friendly female wood sprite blacksmith raising a big forging hammer in her right hand, iron tongs in her left hand, standing on a small mossy patch, three-quarter view. Clean shaven smooth childlike face, warm tan skin, large pointed leaf-shaped ears, big expressive brown eyes, chestnut brown acorn shell cap with a small green leaf, patched leather apron over a moss green tunic, soft brown boots, soot smudge on the cheek, proud smile. Not human, not blue. Ultra detailed enchanted fantasy forest art, rich painterly 3D render look, intricate tiny details, glowing warm amber light, luminous violet magic crystals, hanging purple wisteria blossoms, lush deep green moss, sparkling fireflies, vivid saturated jewel colors, strong warm rim light, deep contrast, magical twilight mood, premium mobile game key art quality, single character centered and fully visible, isolated on a plain flat dark teal background, no text",
+ "seed": 54,
+ "size": [
+  1024,
+  1024
+ ],
+ "steps": 4,
+ "model": "OpenVINO/FLUX.1-schnell-int8-ov",
+ "denoise_device": "GPU",
+ "vae_device": "GPU",
+ "text_encoder_device": "GPU",
+ "gpu": "Intel(R) Arc(TM) Graphics (iGPU)",
+ "generate_seconds": 23
+}

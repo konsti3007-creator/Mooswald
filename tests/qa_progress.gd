@@ -1,6 +1,6 @@
 extends "res://scripts/game.gd"
-## Visual QA for 0.11: schools, donkeys, crystal lantern, new crops, the
-## village book (research, chronicle) and the three mini-games.
+## Visual QA for the 0.11 parts of the merged game: donkeys, crystal
+## lantern, new crops, the miner, the village book and the three mini-games.
 
 func _ready() -> void:
 	super._ready()
@@ -19,9 +19,9 @@ func _ready() -> void:
 	village.resources.bretter = 600
 	village.resources.stein = 600
 	village.resources.wissen = 400
-	for id in ["lasttiere", "kristallschliff", "bewaesserung", "handkarren"]: village.research[id] = true
+	for id in ["bewaesserung", "karren"]: village.research[id] = 1
 	var rows := [[Vector2i(6,14),"Haus"],[Vector2i(9,14),"Haus"],[Vector2i(12,14),"Haus"],[Vector2i(15,14),"HausBerg"],
-		[Vector2i(6,17),"Papiermuehle"],[Vector2i(9,17),"Schule"],[Vector2i(12,17),"Bibliothek"],[Vector2i(15,17),"Akademie"],
+		[Vector2i(6,17),"Rathaus"],[Vector2i(9,17),"Schule"],[Vector2i(12,17),"Bibliothek"],[Vector2i(15,17),"Akademie"],
 		[Vector2i(6,20),"Eselstall"],[Vector2i(10,20),"Bergwerk"],[Vector2i(13,20),"Baeckerei"],[Vector2i(20,12),"Angler"],
 		[Vector2i(10,23),"Kristalllaterne"],[Vector2i(12,23),"Laterne"],[Vector2i(14,22),"Feld"],[Vector2i(15,22),"Feld"],[Vector2i(16,22),"Feld"]]
 	for row in rows:
@@ -32,7 +32,6 @@ func _ready() -> void:
 	for x in range(5, 21): village.place(Vector2i(x, 16), "Weg")
 	for x in range(5, 18): village.place(Vector2i(x, 19), "Weg")
 	world.rebuild()
-	village.event_wait = 1.0
 	village.tick(60.0)
 	for panel in layout_panels.values(): panel.visible = false
 	camera.position = cell_pos(Vector2i(13, 19))
@@ -78,15 +77,16 @@ func _ready() -> void:
 		print(kind, " finished: ", minigame == null, " · ", village.notice)
 	right_tabs.current_tab = 0
 	_update_ui()
-	_open_book()
+	book.popup_centered(Vector2i(760,620))
+	_update_ui()
 	for k in range(30): await get_tree().process_frame
 	_shot("p5_book")
 	book.get_child(0, false)
 	for child in book.get_children():
-		if child is TabContainer: child.current_tab = 1
+		if child is TabContainer: child.current_tab = 3
 	for k in range(20): await get_tree().process_frame
 	_shot("p5_chronik")
-	print("event ", village.event, " awards ", village.awards.keys())
+	print("event ", village.event, " chronicle ", village.achievements.keys())
 	get_tree().quit()
 
 func _shot(name: String) -> void:

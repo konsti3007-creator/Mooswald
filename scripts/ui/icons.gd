@@ -72,7 +72,7 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 		"brot":
 			_e(ci, P.call(12, 14), R.call(9, 6), Color("c98a43"))
 			for i in range(3): ci.draw_line(P.call(8 + i * 4, 11), P.call(10 + i * 4, 16), Color("ecc890"), 1.4 * s, true)
-		"muenzen":
+		"muenzen", "gemeinde":
 			_e(ci, P.call(12, 12), R.call(9, 9), Color("d9aa2f"))
 			_e(ci, P.call(12, 12), R.call(6.5, 6.5), Color("efc94f"), false)
 			_p(ci, PackedVector2Array([P.call(12, 7), P.call(14, 12), P.call(12, 17), P.call(10, 12)]), Color("fbe39a"), false)
@@ -129,11 +129,11 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 		"kaese":
 			_p(ci, PackedVector2Array([P.call(3, 18), P.call(21, 18), P.call(21, 12), P.call(6, 7)]), Color("f0c84a"))
 			for q in [Vector2(9, 13), Vector2(15, 15), Vector2(17, 12)]: ci.draw_circle(P.call(q.x, q.y), 1.4 * s, Color("c99a2a"))
-		"holzkohle", "lehm", "erz", "sand":
-			var lump: Color = {"holzkohle": Color("3a3632"), "lehm": Color("b5683c"), "erz": Color("7d8790"), "sand": Color("e3cf8f")}[k]
+		"kohle", "lehm", "erz", "sand", "bergbau":
+			var lump: Color = {"kohle": Color("3a3632"), "bergbau": Color("7d8790"), "lehm": Color("b5683c"), "erz": Color("7d8790"), "sand": Color("e3cf8f")}[k]
 			_p(ci, PackedVector2Array([P.call(3, 19), P.call(6, 9), P.call(13, 5), P.call(20, 11), P.call(21, 19)]), lump)
 			_e(ci, P.call(10, 11), R.call(2.4, 1.5), lump.lightened(0.35), false)
-			if k == "erz": ci.draw_circle(P.call(16, 15), 1.6 * s, Color("d98a4a"))
+			if k == "erz" or k == "bergbau": ci.draw_circle(P.call(16, 15), 1.6 * s, Color("d98a4a"))
 		"ziegel", "barren":
 			var block: Color = Color("b5553a") if k == "ziegel" else Color("c9ccd0")
 			_p(ci, PackedVector2Array([P.call(3, 18), P.call(21, 18), P.call(18, 8), P.call(6, 8)]), block)
@@ -171,9 +171,6 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 			_p(ci, PackedVector2Array([P.call(17, 12), P.call(22, 8), P.call(22, 16)]), fc2.darkened(0.15))
 			ci.draw_circle(P.call(6, 11), 1.0 * s, INK)
 			for q in [9.0, 12.0, 15.0]: ci.draw_circle(P.call(q, 12), 0.8 * s, Color("d8473a") if k == "forelle" else Color("e6e0a0"))
-		"papier":
-			_p(ci, PackedVector2Array([P.call(6, 3), P.call(18, 3), P.call(18, 21), P.call(6, 21)]), Color("f6efdf"))
-			for i in range(4): ci.draw_line(P.call(8.5, 7.5 + i * 3.4), P.call(15.5, 7.5 + i * 3.4), Color("b8a888"), 1.0 * s, true)
 		"wissen", "buch":
 			_p(ci, PackedVector2Array([P.call(3, 6), P.call(12, 8), P.call(12, 21), P.call(3, 19)]), Color("f6efdf"))
 			_p(ci, PackedVector2Array([P.call(21, 6), P.call(12, 8), P.call(12, 21), P.call(21, 19)]), Color("ece2c8"))

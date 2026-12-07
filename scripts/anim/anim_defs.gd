@@ -53,7 +53,7 @@ const WORK_ANIM := {
 	"Saegewerk": "saw", "Muehle": "pour", "Baeckerei": "knead",
 	"Imkerei": "bees", "Kochhaus": "stir", "Gasthaus": "serve", "Raeucherei": "stir",
 	"Huehnerhof": "sow", "Schafweide": "knead", "Ziegenstall": "knead", "Kaeserei": "stir",
-	"Koehlerei": "stir", "Schmelze": "pour", "Glashuette": "stir", "Weberei": "saw", "Papiermuehle": "pour",
+	"Koehlerei": "stir", "Schmelze": "stir", "Schmiede": "saw", "Toepferei": "knead", "Glashuette": "pour", "Weberei": "knead", "Goldschmiede": "knead",
 }
 
 static func frame_count(anim: String) -> int:

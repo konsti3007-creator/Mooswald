@@ -1,0 +1,61 @@
+extends SceneTree
+## Buildings know what lies around them (water, forest, road, neighbours,
+## rocks) and the enchanted decorations and seasonal pictures exist.
+const Model = preload("res://scripts/village.gd")
+const Content = preload("res://scripts/data/content.gd")
+var checks := 0
+var failures := 0
+
+func verify(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(label)
+
+func _initialize() -> void:
+	var m = Model.new()
+	m.insert(Vector2i(10, 15), "Haus")
+	var s: Dictionary = m.surroundings(Vector2i(10, 15))
+	verify(not s.water and not s.forest and not s.road and not s.neighbour and not s.rock, "A house on an empty meadow has no special surroundings")
+	m.insert(Vector2i(12, 15), "Haus")
+	verify(m.surroundings(Vector2i(10, 15)).neighbour and m.surroundings(Vector2i(12, 15)).neighbour, "Touching houses are neighbours")
+	m.insert(Vector2i(10, 17), "Weg")
+	verify(m.surroundings(Vector2i(10, 15)).road and not m.surroundings(Vector2i(12, 15)).neighbour == false, "A touching road is noticed")
+	m.insert(Vector2i(8, 13), "Wildbaum")
+	verify(not m.surroundings(Vector2i(10, 15)).forest, "One tree is not a forest")
+	m.insert(Vector2i(8, 14), "Wildbaum")
+	verify(m.surroundings(Vector2i(10, 15)).forest, "Two trees nearby are a forest")
+	m.insert(Vector2i(9, 18), "Felsen")
+	verify(m.surroundings(Vector2i(10, 15)).rock, "A boulder nearby is noticed")
+	m.insert(Vector2i(21, 9), "Haus")
+	verify(m.surroundings(Vector2i(21, 9)).water and not m.surroundings(Vector2i(10, 15)).water, "Only houses at the pond are at the water")
+	m.insert(Vector2i(30, 20), "Haus")
+	m.insert(Vector2i(33, 20), "Weg")
+	verify(not m.surroundings(Vector2i(30, 20)).road, "A road two cells away does not touch")
+	verify(m.surroundings(Vector2i(0, 0)).size() == 5, "Empty cell gives the neutral answer")
+	# Pictures and tables fit together.
+	for tag in Content.SURROUND_PROPS:
+		verify(s.has(tag), "Prop table uses a known surrounding: %s" % tag)
+		for file in Content.SURROUND_PROPS[tag]: verify(file in Content.NATURE_FILES, "Prop picture is loaded: %s" % file)
+	for file in Content.NATURE_FILES: verify(FileAccess.file_exists("res://assets/painted/natur/%s.png" % file), "Nature picture exists: %s" % file)
+	for season in Content.TREE_SEASONS: verify(FileAccess.file_exists("res://assets/painted/baum/baum_%s.png" % season), "Tree picture exists: %s" % season)
+	for kind in Model.DEFS:
+		if Model.DEFS[kind].has("file"):
+			verify(Model.DEFS[kind].file in Content.NATURE_FILES and kind in Model.DECORATIONS, "Decoration %s has a loaded picture and no upgrade" % kind)
+	var d = Model.new()
+	d.xp = Model.xp_for_level(6)
+	d.resources.muenzen = 500
+	d.resources.stein = 50
+	verify(d.place(Vector2i(5, 12), "Leuchtpilze") and d.place(Vector2i(6, 12), "Kristall") and d.place(Vector2i(7, 12), "Laternenpilz"), "Enchanted decorations can be placed")
+	var copy = Model.new()
+	verify(copy.restore(JSON.parse_string(JSON.stringify(d.serialize()))) and copy.count("Kristall") == 1, "Decorations are saved and loaded")
+	# Buildings fade into their night picture at dusk and back at dawn.
+	var View = load("res://scripts/view/world_view.gd")
+	verify(View.night_weight(12.0) == 0.0 and View.night_weight(17.0) == 0.0 and View.night_weight(7.0) == 0.0, "Daytime shows the day picture")
+	verify(View.night_weight(21.0) == 1.0 and View.night_weight(0.0) == 1.0 and View.night_weight(4.5) == 1.0, "Night shows the night picture")
+	verify(View.night_weight(19.2) > 0.0 and View.night_weight(19.2) < 1.0 and View.night_weight(5.8) > 0.0 and View.night_weight(5.8) < 1.0, "Dusk and dawn blend softly")
+	for kind in Model.DEFS:
+		if ResourceLoader.exists("res://assets/painted/haus/nacht/%s.png" % kind):
+			verify(ResourceLoader.exists("res://assets/painted/haus/%s.png" % kind), "Night picture of %s has its day picture" % kind)
+	print("MOOSWINKEL UMGEBUNG: %d checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)

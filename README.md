@@ -1,6 +1,6 @@
 # Mooswinkel – Dein kleines Walddorf
 
-**Entwicklungsfassung 0.11.0 – Forschung, Ereignisse, Chronik und Minispiele**, 28. November 2026. Keine Vollversion; Stand und offene Punkte: [STATUS](docs/STATUS.md).
+**Fassung 1.1.0 – 1.0 und 0.11 zusammengeführt**, 7. Dezember 2026. Enthält Bergbau, Forschung, Gemeindekasse, Nachbardörfer und die Minispiele. Keine Vollversion: offen sind Spieltests mit Menschen, Feinbalance, eigene Bilder für einige Gebäude und ein Installer: [STATUS](docs/STATUS.md).
 
 Das vollständige Projekt liegt jetzt unter **E:\Unternehmen\Spielerei\Mooswinkel**. Die frühere Projektkopie unter Maniac wurde nach einem Dateivergleich entfernt. Die editierbare Fassung 0.2 bleibt als ZIP unter `archive/0.2` erhalten.
 
@@ -9,11 +9,21 @@ Das vollständige Projekt liegt jetzt unter **E:\Unternehmen\Spielerei\Mooswinke
 Im Windows-Spielordner **Mooswinkel.exe** starten. Das Spiel startet jetzt im Vollbild. F11 wechselt jederzeit zwischen Vollbild und Fenster; die Seitenleisten und Anzeigen passen sich an das Bildschirmformat an. **Mooswinkel.pck muss daneben bleiben.** Alternativ `Start-Mooswinkel.cmd` verwenden. ZIP-Dateien zuerst vollständig entpacken. Internet oder Installation sind nicht erforderlich.
 
 - Direkt spielbar: `dist/Mooswinkel-Windows/Mooswinkel.exe`
+- Installieren (ohne Adminrechte, mit Startmenü-Eintrag): `Installieren.cmd` im selben Ordner; entfernen mit `Deinstallieren.cmd`. Spielstände bleiben erhalten.
 - Windows-ZIP: `dist/Mooswinkel-Windows.zip`
 - Editierbares Projekt-ZIP: `dist/Mooswinkel-Quellprojekt.zip`
 - Godot-Projekt: `project.godot` in Godot importieren, F5 drücken.
 
-Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScript, GL Compatibility, keine Zusatzpakete oder kostenpflichtigen Abhängigkeiten. Da keine Exporttemplates installiert sind, enthält die portable Spielversion eine Kopie der vorhandenen Godot-Engine plus exportiertem PCK. Sie ist deshalb größer als ein regulärer Releaseexport.
+Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScript, GL Compatibility, keine Zusatzpakete oder kostenpflichtigen Abhängigkeiten. Sind die Godot-Exportvorlagen 4.7.2 installiert, erzeugt das Buildskript einen regulären Release-Export; sonst enthält das Paket eine Kopie der Godot-Engine plus exportiertem PCK und ist größer. Das Spiel ist nicht signiert: Windows kann beim ersten Start warnen.
+
+## Neu in 1.0
+
+- Bergbau und Metall: Köhlerei, Lehm- und Sandgrube, Töpferei, Bergwerk, Schmelze, Schmiede, Glashütte, Weberei, Schmuckwerkstatt. Werkzeug im Lager macht alle Werkstätten 20 % schneller.
+- Forschung: Waldschule, Bibliothek, Universität, Akademie; 13 Forschungen und endlose Meisterforschung.
+- Gemeindekasse: Rathaus mit Abgaben, Unterhalt, Krediten der Waldsparkasse, Dorffest und Wünschen der Waldlinge.
+- Nachbardörfer: Handelskontor, Karawanen zu sechs Dörfern, Freundschaft und Handelsrouten.
+- Ereignisse, Dorfchronik mit Dorfruf, fünf weitere besondere Bewohner, zwei neue Gebiete (Hügelland, Moorwiesen).
+- Dorfbuch (Taste B), Knopf „Zeig mir, wie“, Tipps, Regler für die Größe der Oberfläche.
 
 ## Neu in 0.11
 
@@ -83,12 +93,13 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 | Wege zeichnen | Waldweg wählen, linke Maustaste halten und ziehen |
 | Verschieben / Abriss | Modus wählen, Gebäude anklicken (beim Verschieben danach Zielplatz) |
 | Ausbau / Pause | Gebäude anklicken, Reiter „Gebäude“ |
-| Kamera / Zoom | WASD oder mittlere Maustaste / Mausrad |
+| Kamera / Zoom | WASD oder mittlere Maustaste / Mausrad; auf Touch-Bildschirmen ein Finger / zwei Finger |
 | Pause / Tempo | Leertaste, Knöpfe 1×/2×/4× |
 | Speichern / Beenden | F5 / „Beenden“ oder Strg+Q (speichert) |
 | Vollbild, Raster, Leisten | F11, G, Tab |
-| Forschung und Chronik | Buch-Symbol in der Kopfleiste (Dorfbuch) |
-| Minispiel | Anglerhütte, Bergwerk oder Ofenstube im Info-Modus anklicken, Knopf „Minispiel“ |
+| Dorfbuch (Forschung, Kasse, Handel, Chronik, Hilfe) | Knopf „Dorfbuch“ oder B |
+| Hilfe zum aktuellen Auftrag | Reiter „Aufträge“, „Zeig mir, wie“ |
+| Minispiel | Anglerhütte, Bergwerk oder Ofenstube im Info-Modus anklicken, Knopf „Minispiel“ (alle 90 Sekunden) |
 
 Symbole über Gebäuden: **?** kein Waldling frei · **…** wartet auf Waren · **II** pausiert · **!** kein Weg oder eingeschlossen.
 
@@ -116,20 +127,18 @@ Symbole über Gebäuden: **?** kein Waldling frei · **…** wartet auf Waren ·
 | Marmeladenküche | Waldling holt Honig/Beeren | 2 Honig + 4 Beeren → 3 Marmelade, 18 s |
 | Gasthaus | Waldling holt Brot/Marmelade | 30 Münzen + 2 Nahrung, 24 s |
 | Köhlerei | Waldling holt Holz | 4 Holz → 3 Holzkohle, 18 s |
-| Lehmgrube / Sandgrube (am Wasser) | Waldling gräbt | 3 Lehm bzw. 3 Sand pro Gang |
-| Bergwerk | Waldling gräbt | 3 Erz pro Gang, manchmal +1 Gold, seltener +1 Edelstein |
-| Töpferei | Waldling holt Lehm/Holzkohle | 3 Lehm + 1 Holzkohle → 3 Ziegel, 18 s |
-| Schmelze | Waldling holt Erz/Holzkohle | 3 Erz + 2 Holzkohle → 2 Barren, 22 s |
-| Schmiede | Waldling holt Barren | 2 Barren → 2 Werkzeug, 24 s |
-| Glashütte | Waldling holt Sand/Holzkohle | 3 Sand + 2 Holzkohle → 2 Glas, 22 s |
-| Weberei | Waldling holt Wolle/Flachs | 2 Wolle + 2 Flachs → 2 Stoff, 20 s |
-| Goldschmiede | Waldling holt Gold/Edelsteine | 2 Gold + 1 Edelstein → 1 Schmuck, 30 s |
-| Papiermühle | Waldling holt Holz | 3 Holz → 2 Papier, 16 s |
-| Waldschule | Waldling holt Papier/Beeren | 1 Papier + 2 Beeren → 2 Wissen, 20 s |
-| Bibliothek | Waldling holt Papier | 2 Papier → 5 Wissen, 24 s |
-| Universität | Waldling holt Papier/Glas | 3 Papier + 1 Glas → 10 Wissen, 28 s |
-| Akademie | Waldling holt Papier | 4 Papier → 18 Wissen, 30 s |
+| Lehmgrube, Sandgrube (am Wasser), Bergwerk | Gräber am eigenen Gebäude | 4 Lehm, Sand bzw. Erz pro Gang (Bergwerk im Hügelland +2); im Bergwerk manchmal Gold, seltener ein Edelstein |
+| Töpferei | Waldling holt Lehm und Holz | 4 Lehm + 1 Holz → 3 Ziegel, 18 s |
+| Schmelze | Waldling holt Erz und Kohle | 3 Erz + 2 Holzkohle → 2 Barren, 20 s |
+| Schmiede | Waldling holt Barren und Kohle | 2 Barren + 1 Holzkohle → 2 Werkzeug, 22 s |
+| Glashütte | Waldling holt Sand und Kohle | 3 Sand + 2 Holzkohle → 2 Glas, 24 s |
+| Weberei | Waldling holt Wolle und Flachs | 2 Wolle + 2 Flachs → 3 Stoff, 22 s |
+| Schmuckwerkstatt | Waldling holt Barren und Glas | 2 Barren + 1 Glas → 1 Schmuck, 30 s |
+| Waldschule / Bibliothek / Universität / Akademie | Lehrkraft | 2 / 5 / 10 / 6 Wissen je Durchgang |
+| Rathaus (einmalig) | – | Abgaben 2 Münzen je Waldling und Dorftag, Unterhalt 1 Münze je Betrieb, Kredite |
+| Handelskontor (einmalig) | – | 1 Karawane je Ausbaustufe, bis 30 Stück je Fahrt |
 | Eselweide (3 × 3) | – | Waldlinge gehen mit Last so schnell wie ohne |
+| Kristalllaterne | – | Leuchtet nachts; kostet 2 Glas und 1 Edelstein |
 
 Werkstätten arbeiten nur mit einem Waldling vor Ort; jede Ausbaustufe schafft einen weiteren Arbeitsplatz. Je zwei Waldlinge brauchen pro Spielminute eine Nahrung; fehlt sie, arbeiten alle langsamer (niemand stirbt). Der Waldspaziergang (alle 12 s) hilft immer aus einer Flaute.
 
@@ -137,11 +146,11 @@ Werkstätten arbeiten nur mit einem Waldling vor Ort; jede Ausbaustufe schafft e
 
 Automatisch alle 60 realen Sekunden und beim normalen Schließen; zusätzlich per Button/F5. Temporäre Datei, Validierung, vorheriger Stand als `.bak`. Beschädigte Hauptdateien führen zum Versuch, die Sicherung zu laden. Ungültiges manuelles Laden verändert das Dorf nicht.
 
-Windows-Speicherort: `%APPDATA%/Godot/app_userdata/Mooswinkel - Dein kleines Walddorf/village_v1.json`. Der Dateiname bleibt gleich, das interne Schema ist jetzt Version 9. Ältere Stände werden beim Laden übernommen; eine Sicherung des 0.3-Stands liegt unter `archive/0.3.1/spielstand`. Die APK und die ältere Deluxe-Demo werden nicht importiert. Kein Fortschritt bei geschlossenem Spiel.
+Windows-Speicherort: `%APPDATA%/Godot/app_userdata/Mooswinkel - Dein kleines Walddorf/village_v1.json`. Der Dateiname bleibt gleich, das interne Schema ist jetzt Version 10 (inkl. Bewohneraufgaben, Forschung, Kasse, Handel, Chronik, Minispiele, Fundzähler). Ältere Stände werden beim Laden übernommen; eine Sicherung des 0.3-Stands liegt unter `archive/0.3.1/spielstand`. Die APK und die ältere Deluxe-Demo werden nicht importiert. Kein Fortschritt bei geschlossenem Spiel.
 
 ## Entwicklungsstand
 
-Automatisiert: 211 + 46 + 96 + 23 + 51 + 177 + 472 Regelprüfungen, Komplettdurchlauf aller 14 Aufträge plus 6 Dorfwünsche mit Bewohnersimulation, Laufzeitintegration mit der echten Hauptszene – alle bestanden. Dazu visuelle Prüfungen per Kontaktbogen und Spielaufnahmen. **Keine Vollversion**: Balance, weitere Inhalte, eigene Grafiken für neue Objekte, Leistungsmessung und menschliche Spieltests fehlen. Details: [Testbericht](docs/TESTBERICHT.md), [Architektur](docs/ARCHITEKTUR.md), [offene Aufgaben](docs/STATUS.md), [Ressourcen](docs/RESSOURCEN.md), [Änderungen](CHANGELOG.md).
+Automatisiert und bestanden: Regelprüfungen in zehn Suiten (Grundregeln, Erweiterungen, Bewohner, endloses Dorf, Felder und Angeln, Bergbau, Minispiele und Funde, Dorfgesellschaft, Umgebung), Komplettdurchlauf aller 14 Aufträge plus 6 Dorfwünsche, Langzeit-Bot über zehn Spielstunden bis ins Spätspiel, Laufzeitintegration mit der echten Hauptszene, Leistungsmessung eines großen Dorfes. Dazu visuelle Prüfungen per Kontaktbogen und Spielaufnahmen. **Offen**: Spieltests mit Menschen und Feinbalance, eigene Bilder für neue Gebäude, Installer. Details: [Testbericht](docs/TESTBERICHT.md), [Architektur](docs/ARCHITEKTUR.md), [offene Aufgaben](docs/STATUS.md), [Ressourcen](docs/RESSOURCEN.md), [Änderungen](CHANGELOG.md).
 
 ## Neu bauen und testen
 
@@ -159,6 +168,8 @@ $godot = '.\build\tools\Godot_v4.7.2-stable_win64_console.exe'
 & $godot --path . --script res://tests/road_atlas.gd
 & $godot --path . --script res://tests/rig_sheet.gd -- --anims=walk,chop,mine,reap,pick
 & $godot --path . --script res://tests/qa.gd
+& $godot --path . --script res://tests/qa4.gd                 # Bergbau, Gemeinde, Dorfbuch
+& $godot --headless --path . --script res://tests/longplay.gd  # zehn Spielstunden, dauert lange
 ```
 
 Die Tests erzeugen und entfernen Testspielstände: dafür stets ein isoliertes APPDATA benutzen. Für reguläres Spielen danach eine neue PowerShell öffnen. Engine-Lizenz und Drittkomponentenhinweise liegen dem Windows-Paket bei.

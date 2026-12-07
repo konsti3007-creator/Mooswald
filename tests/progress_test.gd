@@ -1,8 +1,10 @@
 extends SceneTree
-## Research, village events, chronicle awards, mini-games, new crops and
-## fish, donkeys, the miner and the crystal lantern (0.11).
+## What 0.11 brought into the merged game: mini-games, gold and gems from
+## the mine, trout and pike, new crops, donkeys, the crystal lantern and the
+## miner. Research, events and the chronicle are tested in society_test.
 const Model = preload("res://scripts/village.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
+const Society = preload("res://scripts/sim/society.gd")
 const Content = preload("res://scripts/data/content.gd")
 const Minigame = preload("res://scripts/ui/minigame.gd")
 var checks := 0
@@ -16,13 +18,9 @@ func verify(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	tables()
-	research()
-	effects()
-	schools()
-	events()
-	awards()
 	minigame_rewards()
 	minigame_play()
+	mine_finds()
 	content()
 	persistence()
 	print("MOOSWINKEL PROGRESS: %d checks, %d failures" % [checks, failures])
@@ -38,17 +36,12 @@ func village(level: int) -> Variant:
 	var v = Model.new()
 	v.xp = Model.xp_for_level(level)
 	v.resources.nahrung = 100
-	v.event_wait = 100000.0  # no random event unless a test asks for one
 	return v
 
 func tables() -> void:
-	for id in Content.RESEARCH:
-		var d: Dictionary = Content.RESEARCH[id]
-		verify(d.at in Progress.SCHOOLS and Content.MASTER.has(d.branch), "Research has a school and a branch: " + id)
-		for need in d.get("needs", []): verify(Content.RESEARCH.has(need), "Prerequisite exists: " + need)
 	for kind in Model.DEFS:
 		var d: Dictionary = Model.DEFS[kind]
-		verify(not d.has("research") or Content.RESEARCH.has(d.research), "Research lock exists: " + kind)
+		verify(not d.has("research"), "No research locks are left: " + kind)
 		verify(not d.has("art") or Model.DEFS.has(d.art), "Placeholder picture exists: " + kind)
 		for k in d.cost.keys() + d.get("input", {}).keys() + d.get("output", {}).keys(): verify(Model.INITIAL.has(k), "Known good %s in %s" % [k, kind])
 	for k in Model.INITIAL:
@@ -56,153 +49,12 @@ func tables() -> void:
 		for group in Model.RESOURCE_GROUPS:
 			if k in group[1]: grouped = true
 		verify(grouped and Model.NAMES.has(k), "Good is shown in the store view: " + k)
-	for a in Content.AWARDS:
-		for k in a.get("goods", []) + ([a.key] if a.has("key") else []): verify(Model.INITIAL.has(k), "Award good exists: " + k)
+	for k in ["gold", "edelstein", "tomaten", "erdbeeren", "kraeuter", "forelle", "hecht"]:
+		verify(Model.PRICES.has(k) and Model.INITIAL.has(k), "Good from 0.11 can be sold: " + k)
 	for kind in Content.MINIGAMES:
 		var m: Dictionary = Content.MINIGAMES[kind]
 		verify(Model.DEFS.has(m.building) and Model.INITIAL.has(m.good) and Minigame.TITLES.has(kind), "Mini-game is complete: " + kind)
-
-func research() -> void:
-	var v = village(12)
-	verify(Progress.research_issue(v, "bewaesserung") == "Braucht: Waldschule.", "Research needs a school")
-	v.insert(Vector2i(4,4), "Schule")
-	verify(Progress.research_issue(v, "bewaesserung") == "Es fehlen 20 Wissen.", "Research names the missing knowledge")
-	v.resources.wissen = 1000
-	verify(Progress.research_issue(v, "fruchtwechsel").begins_with("Erst erforschen"), "Prerequisite is required")
-	verify(Progress.research_issue(v, "futter") == "Braucht: Bibliothek.", "Higher research needs the library")
-	verify(Progress.research(v, "bewaesserung") and v.resources.wissen == 980, "Research costs knowledge")
-	verify(not Progress.research(v, "bewaesserung") and v.resources.wissen == 980, "Research cannot be bought twice")
-	verify(is_equal_approx(Progress.bonus(v, "growth"), 0.15), "Research gives its bonus")
-	verify(Progress.research(v, "fruchtwechsel"), "Prerequisite fulfilled")
-	verify(Progress.master_issue(v, "Handwerk") == "Braucht: Akademie.", "Master research needs the academy")
-	v.insert(Vector2i(8,4), "Akademie")
-	verify(Progress.master_cost(v, "Handwerk") == 150 and Progress.master(v, "Handwerk"), "First master level")
-	verify(Progress.master_cost(v, "Handwerk") == 300 and Progress.master(v, "Handwerk"), "Master levels get more expensive")
-	verify(is_equal_approx(Progress.bonus(v, "workshop"), 0.04) and v.resources.wissen == 1000 - 20 - 60 - 150 - 300, "Master levels add 2 % each")
-	v.resources.wissen = 0
-	verify(not Progress.master(v, "Handwerk") and int(v.master.Handwerk) == 2, "No knowledge, no master level")
-	verify(v.capacity("wissen") > 1000000 and v.has_space("wissen", 100000), "Knowledge has no storage limit")
-
-func effects() -> void:
-	# Growth: an irrigated village ripens its beds earlier.
-	var plain = village(5)
-	var wet = village(5)
-	wet.research["bewaesserung"] = true
-	Progress.refresh(wet)
-	for v in [plain, wet]:
-		v.insert(Vector2i(6,6), "Feld")
-		run(v, 10.0)
-	verify(wet.buildings[Vector2i(6,6)].progress > plain.buildings[Vector2i(6,6)].progress, "Irrigation makes beds grow faster")
-	# Harvest, storage, sale.
-	var v = village(8)
-	v.insert(Vector2i(6,6), "Feld", 1.0)
-	var base: int = v.harvest_yield(v.buildings[Vector2i(6,6)]).getreide
-	var room: int = v.capacity("holz")
-	v.resources.bretter = 50
-	var price: int = v.sell_good("bretter", 10)
-	for id in ["bewaesserung", "fruchtwechsel", "regale", "marktkunde"]: v.research[id] = true
-	Progress.refresh(v)
-	verify(v.harvest_yield(v.buildings[Vector2i(6,6)]).getreide == base + 1, "Crop rotation adds one piece")
-	verify(v.capacity("holz") == room + 60, "Shelves add storage")
-	verify(v.sell_good("bretter", 10) == int(price * 1.1), "Market knowledge raises sales")
-	# Mine: research and the miner raise loads and finds.
-	var m = village(12)
-	m.insert(Vector2i(4,4), "Haus")
-	m.insert(Vector2i(9,4), "Bergwerk")
-	run(m, 100.0)
-	var n = village(12)
-	n.insert(Vector2i(4,4), "Haus")
-	n.insert(Vector2i(9,4), "Bergwerk")
-	n.insert(Vector2i(14,4), "HausBerg")
-	for id in ["aexte", "stollenbau", "prospektion"]: n.research[id] = true
-	run(n, 100.0)
-	verify(n.resources.erz > m.resources.erz and n.resources.erz % 6 == 0, "Miner and research bring 6 ore per trip instead of 3")
-	verify(n.resources.gold >= 2 and n.resources.gold % 2 == 0, "Prospecting doubles every find")
-	var miner := false
-	for r in n.residents:
-		if r.get("special", "") == "berg" and r.job == n.buildings[Vector2i(9,4)].id: miner = true
-	verify(miner, "The miner works in the mine")
-	# Donkeys and hand carts: carriers are no longer slowed down.
-	var d = village(9)
-	verify(d.placement_issue(Vector2i(10,10), "Eselstall").begins_with("Erst erforschen"), "Donkey pasture needs research")
-	d.research["lasttiere"] = true
-	d.resources.muenzen = 1000; d.resources.bretter = 50
-	verify(d.place(Vector2i(10,10), "Eselstall"), "Donkey pasture can be built after research")
-	run(d, 1.0)
-	verify(is_equal_approx(Progress.bonus(d, "carry"), 0.1), "Donkeys help carrying")
-	verify(not d.is_workplace("Eselstall"), "Donkey pasture needs no worker")
-	var l = village(12)
-	l.resources.glas = 5; l.resources.edelstein = 2
-	verify(not l.place(Vector2i(10,10), "Kristalllaterne"), "Crystal lantern needs research")
-	l.research["kristallschliff"] = true
-	verify(l.place(Vector2i(10,10), "Kristalllaterne") and l.resources.edelstein == 1, "Crystal lantern costs glass and a gem")
-	verify(not l.upgrade(Vector2i(10,10)), "Crystal lantern is a decoration")
-
-func schools() -> void:
-	var v = village(12)
-	for i in range(2): v.insert(Vector2i(2 + i * 3, 2), "Haus")
-	v.insert(Vector2i(2,6), "Papiermuehle")
-	v.insert(Vector2i(5,6), "Schule")
-	v.resources.holz = 60; v.resources.beeren = 40
-	run(v, 300.0)
-	verify(int(v.produced.get("papier", 0)) >= 2, "Paper mill makes paper from wood")
-	verify(v.resources.wissen >= 2, "School turns paper and berries into knowledge")
-	verify(Progress.school_rank(v) == 1, "School rank")
-	v.insert(Vector2i(8,6), "Universitaet")
-	verify(Progress.school_rank(v) == 3, "Highest school counts")
-
-func events() -> void:
-	var v = village(5)
-	v.event_wait = 5.0
-	v.resources.bretter = 100
-	var normal: int = int(Model.PRICES.bretter) * 10
-	run(v, 6.0)
-	verify(v.event.get("id", "") == "markttag", "First event is the market day")
-	verify(v.sell_good("bretter", 10) == int(normal * 1.5), "Market day raises sales by half")
-	run(v, 121.0)
-	verify(v.event.is_empty() and is_equal_approx(v.sale_factor(), 1.0), "Event ends")
-	verify(v.event_wait > 400.0, "Next event comes after a pause")
-	v.event_wait = 0.5
-	run(v, 1.0)
-	verify(v.event.get("id", "") == "erntefest" and is_equal_approx(Progress.factor(v, "growth"), 1.5), "Harvest festival speeds growth")
-	run(v, 121.0)
-	v.event_wait = 0.5
-	v.resources.muenzen = 1000
-	run(v, 1.0)
-	var offer: Dictionary = v.event.get("offer", {})
-	verify(v.event.get("id", "") == "haendler" and not offer.is_empty(), "Travelling merchant brings an offer")
-	var before: int = int(v.resources.get(offer.key, 0))
-	var made: int = int(v.produced.get(offer.key, 0))
-	verify(Progress.accept_offer(v) and int(v.resources[offer.key]) == before + int(offer.amount), "Offer delivers the goods")
-	verify(v.resources.muenzen == 1000 - int(offer.coins) and int(offer.coins) == int(offer.amount) * int(Model.PRICES[offer.key]), "Offer costs the normal price")
-	verify(int(v.produced.get(offer.key, 0)) == made, "Bought goods are not production")
-	verify(not Progress.accept_offer(v), "Offer can be taken once")
-	run(v, 151.0)
-	v.event_wait = 0.5
-	run(v, 1.0)
-	verify(v.event.get("id", "") == "sturm" and is_equal_approx(Progress.factor(v, "speed"), 0.8), "Storm slows everyone")
-	var wood: int = v.resources.holz
-	run(v, 91.0)
-	verify(v.event.is_empty() and v.resources.holz == wood + 12, "Storm leaves fallen wood")
-	var young = village(1)
-	young.event_wait = 1.0
-	run(young, 5.0)
-	verify(young.event.is_empty(), "No events before level 3")
-
-func awards() -> void:
-	var v = village(1)
-	var coins: int = v.resources.muenzen
-	Progress.check_awards(v)
-	verify(v.awards.is_empty() and Progress.stars(v) == 0, "No awards at the start")
-	v.produced = {"fisch": 4, "forelle": 2, "hecht": 1}
-	v.tick(0.1)
-	verify(v.awards.has("fische") and v.resources.muenzen == coins + Content.AWARD_COINS, "Award is granted with its reward")
-	v.tick(0.1)
-	verify(v.resources.muenzen == coins + Content.AWARD_COINS, "Award is granted once")
-	verify(Progress.award_progress(v, Content.AWARDS[0]) == [0, 11], "Award progress counts crops")
-	var all = village(20)
-	for a in Content.AWARDS: all.awards[a.id] = true
-	verify(Progress.stars(all) == 5, "All awards are five stars")
+		for k in m.bonus: verify(Model.INITIAL.has(k), "Mini-game bonus is a good: " + k)
 
 func minigame_rewards() -> void:
 	var v = village(5)
@@ -265,6 +117,35 @@ func minigame_play() -> void:
 	verify(out == [0.0], "Bread left in the oven burns")
 	burnt.free()
 
+## Miners now and then bring gold, more rarely a gem; the miner Stollo
+## finds more often. The counter is saved, so loading changes nothing.
+func mine(with_miner: bool) -> Variant:
+	var v = village(12)
+	v.insert(Vector2i(4,4), "Haus")
+	v.insert(Vector2i(4,8), "Haus")
+	v.insert(Vector2i(10,6), "Bergwerk")
+	if with_miner: v.insert(Vector2i(14,9), "HausBerg")
+	return v
+
+func mine_finds() -> void:
+	var v = mine(false)
+	run(v, 400.0)
+	verify(v.resources.erz > 0, "Miners dig ore")
+	verify(v.resources.gold > 0 and v.resources.edelstein > 0, "The mine yields gold and gems")
+	verify(v.resources.gold >= v.resources.edelstein, "Gems are not more common than gold")
+	# Compared over a short time, before the full ore store stops both mines.
+	var plain = mine(false)
+	var m = mine(true)
+	run(plain, 100.0)
+	run(m, 100.0)
+	verify(m.has_special("berg"), "Miner lives in the village")
+	verify(m.resources.gold + m.resources.edelstein > plain.resources.gold + plain.resources.edelstein, "The miner finds more")
+	var again = Model.new()
+	again.restore(JSON.parse_string(JSON.stringify(v.serialize())))
+	run(v, 200.0)
+	run(again, 200.0)
+	verify(v.resources.gold == again.resources.gold and v.resources.edelstein == again.resources.edelstein, "Finds are the same after loading")
+
 func content() -> void:
 	# New crops grow and are harvested by a helper.
 	var v = village(9)
@@ -287,32 +168,44 @@ func content() -> void:
 	run(again, 200.0)
 	verify(f.resources.hecht == again.resources.hecht and f.resources.forelle == again.resources.forelle, "Catch is the same after loading")
 	verify(Model.SPECIALISTS.has("berg") and Model.DEFS.HausBerg.special == "berg", "Miner is a special resident")
+	# Donkeys and the crystal lantern need no research any more.
+	var d = village(12)
+	d.resources.merge({"holz": 200, "bretter": 50, "glas": 5, "edelstein": 2, "muenzen": 500}, true)
+	verify(d.placement_issue(Vector2i(6,6), "Eselstall") == "", "Donkey pasture can be built from level 9")
+	verify(not Progress.donkeys(d) and d.place(Vector2i(6,6), "Eselstall") and Progress.donkeys(d), "Donkey pasture counts once built")
+	verify(d.place(Vector2i(12,4), "Kristalllaterne") and d.resources.edelstein == 1, "Crystal lantern costs a gem")
+	# Gold and gems are wanted by the market town.
+	var eichenfurt: Dictionary = Society.neighbor("eichenfurt")
+	verify(eichenfurt.wants.has("gold") and eichenfurt.wants.has("edelstein"), "Markt Eichenfurt buys gold and gems")
 
 func persistence() -> void:
-	var v = village(22)
-	v.insert(Vector2i(4,4), "Akademie")
-	v.resources.wissen = 2000
-	Progress.research(v, "bewaesserung")
-	Progress.research(v, "werkbaenke")
-	Progress.master(v, "Handel")
-	v.awards["fische"] = true
+	var v = village(12)
 	v.minigames = 3
-	v.event_wait = 0.5
-	run(v, 1.0)
+	v.trips = {"mine": 17, "fish": 5}
 	var data: Dictionary = JSON.parse_string(JSON.stringify(v.serialize()))
+	verify(int(data.version) == Model.SCHEMA and Model.SCHEMA == 10, "Saves use schema 10")
 	var w = Model.new()
-	verify(w.restore(data), "Save with progress loads")
-	verify(w.research.has("bewaesserung") and w.research.has("werkbaenke") and int(w.master.Handel) == 1, "Research and master levels are saved")
-	verify(is_equal_approx(Progress.bonus(w, "growth"), 0.15) and is_equal_approx(Progress.bonus(w, "sell"), 0.02), "Bonuses work right after loading")
-	verify(w.awards.has("fische") and w.minigames == 3, "Awards and mini-game count are saved")
-	verify(w.event.get("id", "") == v.event.id and is_equal_approx(float(w.event.left), float(v.event.left)), "Running event is saved")
-	verify(w.resources.wissen == v.resources.wissen and w.events_seen == v.events_seen, "Knowledge and event order are saved")
-	data.progress = {"research": ["bewaesserung", "gibtesnicht", 5], "master": {"Handel": "viel", "Quatsch": 3}, "awards": ["nix"], "event": {"id": "unsinn", "left": 5}, "event_wait": "x"}
+	verify(w.restore(data) and w.minigames == 3 and int(w.trips.mine) == 17 and int(w.trips.fish) == 5, "Mini-game count and trip counters are saved")
+	data.progress = {"minigames": "viel", "trips": {"mine": -4, "fish": "x", "quatsch": 3}}
 	var x = Model.new()
-	verify(x.restore(data) and x.research.size() == 1 and x.master.is_empty() and x.awards.is_empty() and x.event.is_empty(), "Broken progress is dropped, the village still loads")
-	var old: Dictionary = JSON.parse_string(JSON.stringify(Model.new().serialize()))
-	old.version = 8
-	old.erase("progress")
-	for k in ["tomaten", "erdbeeren", "kraeuter", "forelle", "hecht", "papier", "wissen"]: old.resources.erase(k)
+	verify(x.restore(data) and x.minigames == 0 and x.trips.is_empty(), "Broken progress is dropped, the village still loads")
+	# A 0.11 save (schema 9): its own research and awards are not taken
+	# over, the rest of the village is.
+	var old: Dictionary = JSON.parse_string(JSON.stringify(village(12).serialize()))
+	old.version = 9
+	old.erase("society")
+	old.progress = {"research": ["bewaesserung"], "master": {"Handel": 2}, "awards": ["fische"], "event": {}, "event_wait": 30.0, "events_seen": 2, "minigames": 4, "trips": {"mine": 9}}
+	old.resources.erase("kohle")
+	old.resources["holzkohle"] = 7
 	var o = Model.new()
-	verify(o.restore(old) and o.research.is_empty() and o.resources.wissen == 0, "Version 8 save (0.10) loads without progress")
+	verify(o.restore(old) and o.minigames == 4 and int(o.trips.mine) == 9 and o.research.is_empty(), "0.11 save loads, keeps mini-games and finds")
+	verify(o.resources.kohle == 0 and not o.resources.has("holzkohle"), "Unknown goods of 0.11 are dropped")
+	# A 1.0 save (schema 7 with society) loads with its research.
+	var ten: Dictionary = JSON.parse_string(JSON.stringify(village(12).serialize()))
+	ten.version = 7
+	ten.erase("progress")
+	ten.society.research = {"bewaesserung": 1, "meister_ernte": 3}
+	for k in ["gold", "edelstein", "tomaten", "erdbeeren", "kraeuter", "forelle", "hecht"]: ten.resources.erase(k)
+	var t = Model.new()
+	verify(t.restore(ten) and Society.researched(t, "bewaesserung") and int(t.research.meister_ernte) == 3, "1.0 save loads with its research")
+	verify(t.resources.gold == 0 and t.minigames == 0, "1.0 save starts without finds and mini-games")

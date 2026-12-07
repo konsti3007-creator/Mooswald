@@ -1,4 +1,80 @@
-# Testbericht – 0.11.0
+# Testbericht – 1.1.0
+
+Datum: 7. Dezember 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Zusammenführung von 1.0.0 und 0.11.0; alle Suiten einzeln mit `--headless` und eigenem `APPDATA` gelaufen.
+
+## Automatisiert – alle bestanden (1.1.0)
+
+| Suite | Ergebnis |
+| --- | --- |
+| `tests/suite.gd` | 211 Prüfungen, 0 Fehler |
+| `tests/expansion.gd` | 185 Prüfungen, 0 Fehler |
+| `tests/residents_test.gd` | 96 Prüfungen, 0 Fehler |
+| `tests/endless_test.gd` | 23 Prüfungen, 0 Fehler |
+| `tests/phase2_test.gd` | 51 Prüfungen, 0 Fehler |
+| `tests/phase4_test.gd` | 421 Prüfungen, 0 Fehler |
+| `tests/progress_test.gd` | 440 Prüfungen, 0 Fehler: Minispiele (Belohnung, Abklingzeit, automatisch gespielt), Gold und Edelsteine im Bergwerk samt Bergmann, Forellen und Hechte, neue Sorten, Eselweide, Kristalllaterne, Speichern; Stände aus 0.11 (Schema 9) und 1.0 (Schema 7) laden |
+| `tests/society_test.gd` | 233 Prüfungen, 0 Fehler |
+| `tests/umgebung_test.gd` | 91 Prüfungen, 0 Fehler |
+| `tests/campaign.gd` | 14 Aufträge + 8 Dorfwünsche, 0 Fehler |
+| `tests/runtime.gd` | 0 Fehler |
+| `tests/perf.gd` | 732 Gebäude, 179 Waldlinge: 24,9 ms je Spielsekunde (Budget 82,5 ms) |
+| `tests/longplay.gd` | Stufe 22, 157 Karawanen, 10 Forschungen, 0 Fehler |
+| `tests/move_pick.gd` | 4 von 4 Verschiebungen richtig |
+
+Visuell (echtes OpenGL): `tests/qa_minispiele.gd`, `qa08`, `qa6`, `qa7` – Oberfläche aus 0.8 mit Dorfbuch aus 1.0, eigene Tag- und Nachtbilder, Minispiele. Der Beispiel-Spielstand unter `saves/` (Stufe 30) lädt.
+
+Nicht geprüft: Kein Mensch hat 1.1 gespielt; die Minispiele wurden nur automatisch und per Standbild geprüft.
+
+---
+
+# Testbericht – 1.0.0 (Zweig mooswinkel-1.0)
+
+Datum: 29. November 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Alle Tests laufen im Buildskript (`build.ps1`) bzw. mit `tests/run_tests.sh` in einem isolierten Profil (`.runtime`); der echte Spielstand wird nie berührt.
+
+## Automatisiert – alle bestanden (Buildlauf 1.0.0)
+
+| Suite | Ergebnis | Inhalt |
+| --- | --- | --- |
+| `tests/suite.gd` | 211 Prüfungen, 0 Fehler | Wegmasken, Bauen/Kollision/Erstattung, Wachstum, Werkstattkette, Markt, Speichern/fehlerhafte Daten, Wegsuche |
+| `tests/expansion.gd` | 185 Prüfungen, 0 Fehler | Ausbau, Pause, Ketten mit Arbeitern, alle vier Gebietserweiterungen inkl. Hügelland und Moorwiesen (eigene Natur, nie im Wasser), Handel, Migration Schema 1 |
+| `tests/residents_test.gd` | 96 Prüfungen, 0 Fehler | Aufgaben, Ereignisse, Übergabe, Abbruch, Speichern mitten in der Arbeit, echter 0.3-Spielstand |
+| `tests/endless_test.gd` | 23 Prüfungen, 0 Fehler | Endlose Stufenkurve, Jahreszeiten, Dorfwünsche |
+| `tests/phase2_test.gd` | 51 Prüfungen, 0 Fehler | Lagergrenzen, Sorten, überreif, Angeln, Räucherkate, Tiere, Hinweise |
+| `tests/phase4_test.gd` | 380 Prüfungen, 0 Fehler | Alle Gebäude nutzen bekannte Waren; jede Ware hat Namen, Preis und Lageranzeige; **vollständige Kette Erz → Barren → Werkzeug mit Waldlingen**; Lehmgrube nur am Wasser; volles Lager stoppt Gräber; Werkzeug beschleunigt Werkstätten und nutzt sich ab; Speichern/Laden mit Bergwerk; Übernahme eines Schema-6-Standes |
+| `tests/society_test.gd` | 223 Prüfungen, 0 Fehler | Forschung (Voraussetzungen, Kosten, Wirkung, Meisterstufen mit Münzen), Gemeindekasse (Abgaben, Unterhalt, Zins, Tilgung, Kreditrahmen, vorzeitige Ablösung), **Zahlungsverzug mit Pfändung und Erholung, nie ein Spielende**, Nachbarhandel (Angebot, Sättigung, Erholung der Nachfrage, Tauschware, volle Lager, keine Geldmaschine), Handelsrouten mit Reserve, Ereignisse, Chronik, Spezialisten, Wünsche der Waldlinge, Dorffest, Speichern/Laden und fehlerhafte Gesellschaftsdaten |
+| `tests/campaign.gd` | 14/14 Aufträge + 6 Dorfwünsche, 0 Fehler | Spieler-Bot mit echter Bewohnersimulation, Einführung unverändert spielbar |
+| `tests/runtime.gd` | 0 Fehler | Echte Hauptszene: Katalog, Bauen per Maus, Auswahl übers Dach, „Zeig mir, wie“, Tipps, alle Seiten des Dorfbuchs, Karawane per Knopf, Speichern/Laden/Sicherung |
+| `tests/perf.gd` | bestanden | Großes Dorf: 732 Objekte, 179 Waldlinge (114 beschäftigt): **28 ms je Spielsekunde** (schlechteste Sekunde 126 ms), Budget 82,5 ms (ein Drittel eines 60-Bilder-Budgets bei 4× Tempo) |
+| `tests/longplay.gd` (eigener Lauf, nicht im Build) | 0 Fehler | Bot spielt **zehn Spielstunden** ohne Stillstand und ohne Sackgasse, siehe unten |
+
+### Langzeit-Durchlauf (Bot, 10 Spielstunden)
+
+Einführung wie bisher; danach aus eigener Kraft: Holzkohle nach 23 min, Ziegel 24, Erz 34, Barren 36, Wissen 39, Werkzeug 49, Glas 56 Spielminuten. Stufe 8 nach 34 min, Stufe 12 nach 75 min, Stufe 20 nach 5,6 Stunden, Stufe 23 am Ende. 152 Karawanenfahrten, 10 Forschungen, Hügelland und Moorwiesen gekauft, 14 von 20 Chronik-Einträgen, kein Zahlungsverzug, kein eingeschlossener Bewohner, keine negative Ware.
+
+Nach den Korrekturen erneut gelaufen (Bot richtet jetzt Dorffeste aus): Stufe 12 nach 88 min, Stufe 20 nach 7,9 Stunden, Stufe 21 am Ende; 152 Karawanen, 71 Dorffeste, 66 819 Münzen am Ende; Werkzeug bleibt jetzt im Lager.
+
+Befunde aus dem Durchlauf:
+- **Behoben**: Werkzeug nutzte sich mit einem Stück je zehn Waldlinge und Minute schneller ab, als eine Schmiede nachliefert (Bestand blieb bei 0). Jetzt ein Stück je zwanzig Waldlinge.
+- **Behoben**: Lagergröße und Spezialisten wurden in jedem Simulationsschritt über alle Gebäude neu gezählt; mit den vielen Naturobjekten der neuen Gebiete wurde das teuer. Jetzt einmal je Weltänderung (47 → 28 ms je Spielsekunde im großen Dorf).
+- **Gemildert, weiter offen (Balance)**: Ohne Ausgaben hatte der Bot nach zehn Stunden rund 109 000 Münzen; Hauptquelle waren die alle 30 s wiederkehrenden Handelsaufträge. Sie kehren jetzt ab Stufe 9 langsamer zurück, und der Bot feiert Dorffeste: noch rund 67 000 Münzen. Eine erste Fassung (langsamer ab Stufe 1) verdoppelte die Dauer der Einführung und wurde verworfen. Die Feinabstimmung braucht Spieltests.
+- Holzkohle ist der Engpass, wenn Schmelze, Schmiede und Glashütte an einer einzigen Köhlerei hängen – beabsichtigt, eine zweite Köhlerei löst es.
+
+## Visuelle Prüfung 1.0 (echtes OpenGL)
+
+- `tests/qa4.gd` (`build/qa/p4_*.png`): Dorf mit Bergwerk, Köhlerei, Schmelze, Schmiede, Rathaus, Kontor, Glashütte, Weberei – Farbtöne und Schilder unterscheidbar, Arbeit sichtbar; alle fünf Seiten des Dorfbuchs und die Optionen lesbar. Gefunden und behoben: lange Ausbaukosten schoben die rechte Leiste aus dem Bild; der Auftrags-Reiter wurde mit dem Hilfe-Knopf zu hoch.
+- `tests/qa5.gd` (`build/qa/p5_*.png`): ganze Karte 52 × 40 mit Hügelland (Findlinge) und Moorwiesen (Wald), Bodenzeichnung und See ohne Lücken.
+- Karawane am Kontor und Requisiten der Gebäude in `build/qa/p4_karawane.png`.
+- **Auslieferung**: regulärer Release-Export (Exportvorlagen 4.7.2); `dist/Mooswinkel-Windows/Mooswinkel.exe` mit frischem Profil gestartet (`build/qa/release_1_0.png`). `Installieren.cmd` und `Deinstallieren.cmd` wurden nicht ausgeführt (sie verändern das Benutzerprofil), nur geschrieben. Eine Kopie des vorhandenen Spielstands dieses Rechners (Schema 6) wird von der neuen Fassung geladen, läuft 300 Spielsekunden und lässt sich wieder speichern.
+
+## Nicht geprüft
+
+- Kein Mensch hat 1.0 gespielt: Spielgefühl, Verständlichkeit der Texte und die Balance des Spätspiels sind nur durch Bots und Regeln belegt.
+- Klang nur technisch (Geräusche werden erzeugt), keine Hörprüfung. Bildschirme unter 1366 × 768 und die Skalierungsstufen über 100 % nur rechnerisch, nicht am Gerät.
+- Die Bildaufnahmen zeigen Stufe 16 und ein frisches Dorf; ein von Menschen gebautes sehr großes Dorf wurde nicht angesehen, nur gemessen.
+
+---
+
+# Frühere Berichte (bis 0.7.0)
 
 Datum: 28. November 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility, AMD Radeon RX 6700 XT. Alle Tests laufen im Buildskript mit isoliertem Profil (`.runtime`).
 

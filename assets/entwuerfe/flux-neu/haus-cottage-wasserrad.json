@@ -1,0 +1,16 @@
+{
+ "file": "c_wasserrad_85.png",
+ "prompt": "An ultra-detailed fantasy 3D isometric scene depicts a cozy woodland cottage built from stone and wood, topped with curved mossy teal roofs and wooden beams. Warm windows, a smoking chimney, lush vines and purple wisteria, flower boxes, lanterns, barrels, crates, a porch, and garden details surround the rocky grassy base, while a water wheel, stream, waterfall, glowing crystals, and overhead tree canopy complete the richly lit, cinematic composition against a dark background.",
+ "seed": 85,
+ "size": [
+  1024,
+  1024
+ ],
+ "steps": 4,
+ "model": "OpenVINO/FLUX.1-schnell-int8-ov",
+ "denoise_device": "GPU",
+ "vae_device": "GPU",
+ "text_encoder_device": "GPU",
+ "gpu": "Intel(R) Arc(TM) Graphics (iGPU)",
+ "generate_seconds": 25
+}

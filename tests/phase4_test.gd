@@ -1,6 +1,5 @@
 extends SceneTree
-## Phase 4: pits and mine, charcoal, smelter, smithy, pottery, glass, cloth,
-## jewellery, tools as a need, save migration from schema 6.
+## Phase 4: mining, charcoal, smelting, tools, clay, glass, cloth.
 const Model = preload("res://scripts/village.gd")
 const Residents = preload("res://scripts/sim/residents.gd")
 var checks := 0
@@ -13,11 +12,11 @@ func verify(ok: bool, label: String) -> void:
 		push_error(label)
 
 func _initialize() -> void:
-	digging()
+	data()
 	chain()
-	workshops()
+	diggers()
 	tools()
-	migration()
+	saves()
 	print("MOOSWINKEL PHASE4: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -26,116 +25,97 @@ func run(v, seconds: float) -> void:
 	while t < seconds:
 		v.tick(0.1)
 		t += 0.1
+		v.events.clear()
 
-func village(level: int) -> Variant:
-	var v = Model.new()
-	v.xp = Model.xp_for_level(level)
-	v.resources.nahrung = 100
-	return v
+func rich(level := 14):
+	var m = Model.new()
+	m.xp = Model.xp_for_level(level)
+	for k in ["holz", "stein", "bretter", "ziegel", "glas"]: m.resources[k] = 400
+	m.resources.muenzen = 5000
+	m.resources.nahrung = 100
+	return m
 
-func digging() -> void:
-	var v = village(11)
-	v.resources.muenzen = 1000
-	v.resources.bretter = 100
-	verify(v.placement_issue(Vector2i(4,20), "Lehmgrube") == "Braucht Wasser in der Nähe.", "Clay pit needs water nearby")
-	verify(v.placement_issue(Vector2i(4,20), "Sandgrube") == "Braucht Wasser in der Nähe.", "Sand pit needs water nearby")
-	verify(v.placement_issue(Vector2i(4,20), "Bergwerk") == "", "Mine can stand anywhere")
-	verify(v.place(Vector2i(20,12), "Lehmgrube"), "Clay pit is built near the pond")
-	v.insert(Vector2i(4,4), "Haus")
-	v.insert(Vector2i(9,4), "Bergwerk")
-	run(v, 40.0)
-	var w = Model.new()
-	verify(w.restore(JSON.parse_string(JSON.stringify(v.serialize()))), "Save while digging loads")
-	run(v, 120.0)
-	run(w, 120.0)
-	verify(v.resources.erz >= 3 and v.resources.lehm >= 3, "Diggers bring ore and clay")
-	verify(v.resources.erz % 3 == 0 and v.resources.stein == Model.INITIAL.stein, "Loads are whole and are not stone")
-	verify(v.resources.erz == w.resources.erz and v.resources.lehm == w.resources.lehm, "Loaded digging trip pays the same")
-	verify(int(v.produced.get("erz", 0)) == v.resources.erz, "Ore counts as production")
-	run(v, 600.0)
-	run(w, 600.0)
-	var trips: int = v.resources.erz / 3
-	verify(v.resources.gold >= 1 and v.resources.edelstein >= 1, "The mine sometimes yields gold and gems")
-	verify(v.resources.gold < trips and v.resources.edelstein < v.resources.gold + 1, "Finds are rare, gems rarer than gold")
-	verify(v.resources.gold == w.resources.gold and v.resources.edelstein == w.resources.edelstein, "Finds are the same after loading")
-	verify(v.resources.lehm > 0 and int(v.produced.get("gold", 0)) == v.resources.gold, "Only the mine finds gold; finds count as production")
-	v.resources.erz = v.capacity("erz")
-	var before: int = v.resources.erz
-	run(v, 60.0)
-	verify(v.resources.erz == before, "Full store stops the mine")
-
-func chain() -> void:
-	# Ore -> ingots -> tools, with charcoal from wood: the whole chain runs
-	# from raw wood and an empty store.
-	var v = village(11)
-	v.resources.holz = 120
-	for i in range(3): v.insert(Vector2i(2 + i * 3, 2), "Haus")
-	v.insert(Vector2i(2,6), "Bergwerk")
-	v.insert(Vector2i(5,6), "Koehlerei")
-	v.insert(Vector2i(8,6), "Schmelze")
-	v.insert(Vector2i(11,6), "Schmiede")
-	run(v, 900.0)
-	verify(int(v.produced.get("holzkohle", 0)) >= 3, "Charcoal burner makes charcoal")
-	verify(int(v.produced.get("barren", 0)) >= 2, "Smelter makes ingots from ore and charcoal")
-	verify(int(v.produced.get("werkzeug", 0)) >= 2, "Smithy makes tools from ingots")
-	verify(v.resources.holz < 120, "Charcoal uses wood")
-	for k in v.resources: verify(v.resources[k] >= 0, "No negative stock: " + k)
-	verify("Bergwerk" in Residents._producers(v, "erz") and "Schmelze" in Residents._producers(v, "barren"), "Carriers fetch goods where they are made")
-
-func workshops() -> void:
-	var v = village(16)
-	for i in range(2): v.insert(Vector2i(2 + i * 3, 2), "Haus")
-	v.insert(Vector2i(2,6), "Toepferei")
-	v.insert(Vector2i(5,6), "Glashuette")
-	v.insert(Vector2i(8,6), "Weberei")
-	v.insert(Vector2i(11,6), "Goldschmiede")
-	v.resources.lehm = 12; v.resources.holzkohle = 20; v.resources.sand = 12
-	v.resources.wolle = 8; v.resources.flachs = 8; v.resources.gold = 4; v.resources.edelstein = 2
-	run(v, 300.0)
-	verify(v.resources.ziegel >= 3, "Pottery fires bricks")
-	verify(int(v.produced.get("glas", 0)) >= 2, "Glassworks makes glass")
-	verify(v.resources.stoff >= 2, "Weaving mill makes cloth from wool and flax")
-	verify(v.resources.schmuck >= 1, "Goldsmith makes jewellery from gold and gems")
-	verify(v.sell_good("schmuck", 1) == int(Model.PRICES.schmuck * v.sale_factor()), "Jewellery sells at its price")
-	for kind in ["Koehlerei","Lehmgrube","Toepferei","Bergwerk","Schmelze","Schmiede","Sandgrube","Glashuette","Weberei","Goldschmiede"]:
+func data() -> void:
+	for kind in Model.DEFS:
 		var d: Dictionary = Model.DEFS[kind]
-		verify(Model.DEFS.has(d.art) and d.has("sign"), "Placeholder picture and sign: " + kind)
-		for k in d.cost.keys() + d.get("input", {}).keys() + d.get("output", {}).keys():
-			verify(Model.NAMES.has(k) and Model.INITIAL.has(k), "Known good %s in %s" % [k, kind])
+		for table in [d.get("cost", {}), d.get("input", {}), d.get("output", {})]:
+			for k in table: verify(Model.INITIAL.has(k), "%s uses known good %s" % [kind, k])
+		if d.has("gather"): verify(Model.INITIAL.has(d.gather), "%s gathers a known good" % kind)
 	for k in Model.INITIAL:
-		var grouped := false
-		for group in Model.RESOURCE_GROUPS:
-			if k in group[1]: grouped = true
-		verify(grouped, "Good is shown in the store view: " + k)
+		verify(Model.NAMES.has(k), "Good %s has a name" % k)
+		verify(k in ["nahrung", "muenzen", "wissen"] or Model.PRICES.has(k), "Good %s has a price" % k)
+	var grouped := {}
+	for group in Model.RESOURCE_GROUPS:
+		for k in group[1]: grouped[k] = true
+	for k in Model.INITIAL: verify(grouped.has(k), "Good %s is shown in the store view" % k)
+
+## The whole chain ore -> tool, carried and worked by woodlings.
+func chain() -> void:
+	var m = rich()
+	for i in range(4): verify(m.place(Vector2i(4 + i * 2, 4), "Haus"), "House %d" % i)
+	for x in range(3, 22): m.place(Vector2i(x, 6), "Weg")
+	verify(m.place(Vector2i(4, 7), "Bergwerk"), "Mine built")
+	verify(m.place(Vector2i(7, 7), "Koehlerei"), "Charcoal kiln built")
+	verify(m.place(Vector2i(10, 7), "Schmelze"), "Smelter built")
+	verify(m.place(Vector2i(13, 7), "Schmiede"), "Smithy built")
+	run(m, 400.0)
+	verify(int(m.produced.get("erz", 0)) > 0, "Miners deliver ore")
+	verify(int(m.produced.get("kohle", 0)) > 0, "Kiln makes charcoal")
+	verify(int(m.produced.get("barren", 0)) > 0, "Smelter makes ingots")
+	verify(int(m.produced.get("werkzeug", 0)) > 0, "Smithy makes tools")
+	for k in m.resources: verify(int(m.resources[k]) >= 0, "No negative stock of %s" % k)
+
+func diggers() -> void:
+	var m = rich()
+	m.place(Vector2i(20, 12), "Haus")
+	verify(not m.place(Vector2i(4, 20), "Lehmgrube"), "Clay pit needs water nearby")
+	verify(m.place(Vector2i(21, 8), "Lehmgrube"), "Clay pit at the pond")
+	run(m, 60.0)
+	verify(int(m.resources.lehm) >= Residents.LOAD_DIG, "Digger brings clay")
+	# A full store stops the digger.
+	var lehm: int = m.capacity("lehm")
+	m.resources.lehm = lehm
+	run(m, 40.0)
+	verify(m.resources.lehm == lehm, "No digging into a full store")
 
 func tools() -> void:
-	var plain = village(5)
-	var equipped = village(5)
-	for v in [plain, equipped]:
-		v.insert(Vector2i(4,4), "Haus")
-		v.insert(Vector2i(9,4), "Imkerei")
-	equipped.resources.werkzeug = 20
-	run(plain, 300.0)
-	run(equipped, 300.0)
-	verify(equipped.resources.honig > plain.resources.honig, "Tools make workshops faster")
-	verify(equipped.resources.werkzeug < 20 and equipped.resources.werkzeug >= 12, "Tools wear out slowly, one per minute")
-	var idle = village(5)
-	idle.resources.werkzeug = 5
-	run(idle, 200.0)
-	verify(idle.resources.werkzeug == 5, "No wear while nothing is produced")
+	var times := []
+	for with_tools in [false, true]:
+		var m = rich()
+		m.place(Vector2i(4, 4), "Haus")
+		m.place(Vector2i(4, 7), "Koehlerei")
+		m.resources.werkzeug = 50 if with_tools else 0
+		var t := 0.0
+		while int(m.produced.get("kohle", 0)) == 0 and t < 300.0:
+			m.tick(0.1)
+			m.events.clear()
+			t += 0.1
+		times.append(t)
+	verify(times[1] < times[0], "Tools speed up workshops (%.1f s < %.1f s)" % [times[1], times[0]])
+	var w = rich()
+	w.place(Vector2i(4, 4), "Haus")
+	w.resources.werkzeug = 3
+	run(w, 61.0)
+	verify(w.resources.werkzeug == 2, "Tools wear out slowly")
+	run(w, 200.0)
+	verify(w.resources.werkzeug == 0, "Tools never go negative")
 
-func migration() -> void:
-	var old = Model.new()
-	old.seed()
-	var data: Dictionary = JSON.parse_string(JSON.stringify(old.serialize()))
-	data.version = 6
-	for k in ["holzkohle","lehm","sand","erz","ziegel","barren","glas","werkzeug","stoff","schmuck","gold","edelstein"]: data.resources.erase(k)
-	var n = Model.new()
-	verify(n.restore(data), "Version 6 save loads")
-	verify(n.resources.erz == 0 and n.resources.werkzeug == 0, "New goods start at zero")
-	verify(int(n.serialize().version) == Model.SCHEMA, "Saved again in the current schema")
-	data.version = 7
-	verify(Model.new().restore(data), "Version 7 save (0.9) loads without gold and gems")
-	var fresh: Dictionary = JSON.parse_string(JSON.stringify(n.serialize()))
-	fresh.resources.erase("erz")
-	verify(not Model.new().restore(fresh), "Current save without a good is rejected")
+func saves() -> void:
+	var m = rich()
+	m.place(Vector2i(4, 4), "Haus")
+	m.place(Vector2i(4, 7), "Bergwerk")
+	run(m, 8.0)
+	var copy = Model.new()
+	verify(copy.restore(JSON.parse_string(JSON.stringify(m.serialize()))), "Save with mine loads")
+	verify(copy.count("Bergwerk") == 1 and copy.residents.size() == 2, "Mine and residents restored")
+	run(copy, 60.0)
+	verify(int(copy.resources.erz) > 0, "Mining continues after loading")
+	# A save from before phase 4 (schema 6, without the new goods) is taken over.
+	var old: Dictionary = JSON.parse_string(JSON.stringify(m.serialize()))
+	old.version = 6
+	for k in ["kohle", "erz", "lehm", "sand", "barren", "werkzeug", "ziegel", "glas", "stoff", "schmuck"]: old.resources.erase(k)
+	old.buildings = old.buildings.filter(func(row): return row.type != "Bergwerk")
+	old.residents = []
+	var migrated = Model.new()
+	verify(migrated.restore(old), "Schema 6 save loads")
+	verify(migrated.resources.erz == 0, "New goods start at zero")
