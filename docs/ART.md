@@ -59,5 +59,6 @@ Modelle (alle Apache 2.0, also auch für ein verkauftes Spiel nutzbar): FLUX.2 k
 - `assets/painted/natur/`: felsen, felsnase, steine_klein (Findlinge und ihre Reste), baumstumpf und hackklotz (am Waldbaum), holzstapel (Umgebung am Waldrand).
 - `assets/painted/teile/`: baumstamm, sack, erntekorb, garbe als Traglasten der Waldlinge.
 - `assets/painted/tiere/`: die neun Tiere, alle nach links blickend; das Spiel spiegelt sie in Laufrichtung.
+- `assets/painted/gehege/`: Hühnerhof, Schafweide, Ziegenweide und Eselweide als Gehege ohne Tiere (Waldhäuschen als Vorbild, jeweils Variante 1). Die Karte zeigt dieses Bild, die Herde läuft auf der freien Fläche; der vordere Zaun wird über die Tiere gezeichnet. Im Baumenü bleibt das Bild aus `haus/`. Zuschnitt: `.runtime/cutout/work/gehege.py`, Prüfszene: `tests/qa10.gd`.
 
 Nachbearbeitung: Freigestellt mit rembg und dem Modell BiRefNet (birefnet-general-lite, MIT-Lizenz), weil isnet-general-use dunkle Rinde abschnitt. Kleine Splitter wurden entfernt, die Bilder zugeschnitten und verkleinert. Das Skript dafür liegt lokal unter `.runtime/cutout/work/einbauen.py`. Prüfszene: `tests/qa9.gd`.

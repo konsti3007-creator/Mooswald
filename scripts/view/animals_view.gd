@@ -36,7 +36,10 @@ class AnimalNode extends Node2D:
 		var squash := 1.0
 		var tint := Color.WHITE
 		match a.anim:
-			"walk": lift = absf(sin(frame / 8.0 * TAU)) * h * 0.08
+			"walk":
+				# One picture per animal: steps show as a hop with a rocking body.
+				lift = absf(sin(frame / 8.0 * TAU)) * h * 0.08
+				tilt = sin(frame / 8.0 * TAU) * 0.07
 			"graze": tilt = -0.1 if frame % 4 < 2 else -0.04
 			"sleep":
 				squash = 0.8
@@ -123,6 +126,13 @@ func sync() -> void:
 
 func _pen_spot(c: Vector2i, b: Dictionary) -> Vector2:
 	var size: Vector2i = village().DEFS[b.type].size
+	if world.pen_tex(b.type) != null:
+		# Painted paddock: a round yard; the back, where the shelter stands, stays free.
+		var mid := Vector2(c) + Vector2(size - Vector2i.ONE) * 0.5
+		for i in range(8):
+			var p: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * world.PEN_YARD
+			if p.x + p.y > world.PEN_BACK: return mid + p
+		return mid + Vector2(0.4, 0.4)
 	return Vector2(c) + Vector2(rng.randf_range(-0.2, size.x - 0.8), rng.randf_range(-0.2, size.y - 0.8))
 
 func _spawn_wild() -> void:

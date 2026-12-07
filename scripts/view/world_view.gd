@@ -554,7 +554,8 @@ func draw_object(node: ObjectNode) -> void:
 	# Node-local drawing: shift so that cell coordinates line up.
 	var shift := -origin
 	if kind == "PenFront":
-		_pen_fence(node, b.kind, -node.position, true)
+		if pen_tex(b.kind) != null: _pen_front_pic(node, b.kind, -node.position)
+		else: _pen_fence(node, b.kind, -node.position, true)
 		return
 	if Model.DEFS.has(kind) and Model.DEFS[kind].get("pen", false):
 		_pen_back(node, b, shift)
@@ -768,12 +769,65 @@ func _emblem(node: ObjectNode, p: Vector2, sign: String) -> void:
 			node.draw_circle(at + Vector2(-4, 4), 2.6, ink)
 			node.draw_circle(at + Vector2(4, 4), 2.6, ink)
 
+## Painted paddocks (assets/painted/gehege, no animals in the picture): the
+## herd walks on the round yard of radius PEN_YARD cells and keeps out of the
+## back (grid x + y below PEN_BACK), where the shelter stands.
+const PEN_YARD := 1.25
+const PEN_BACK := -0.9
+var pen_art: Dictionary = {}
+
+func pen_tex(kind: String) -> Texture2D:
+	if not pen_art.has(kind):
+		var path := "res://assets/painted/gehege/%s.png" % kind
+		pen_art[kind] = load(path) if ResourceLoader.exists(path) else null
+	return pen_art[kind]
+
+## World rectangle of the paddock picture: the island covers the footprint.
+func _pen_rect(c: Vector2i, kind: String) -> Rect2:
+	var d := diamond(c, Model.DEFS[kind].size)
+	var tex := pen_tex(kind)
+	var w := (d[1].x - d[3].x) * 0.93
+	var h := w * tex.get_height() / tex.get_width()
+	return Rect2((d[1].x + d[3].x) * 0.5 - w * 0.5, d[2].y + 25.0 - h, w, h)
+
+## Lower rim of the picture (front fence and rocks), drawn over the herd.
+func _pen_front_pic(node: ObjectNode, kind: String, shift: Vector2) -> void:
+	var tex := pen_tex(kind)
+	var r := _pen_rect(node.cell, kind)
+	var d := diamond(node.cell, Model.DEFS[kind].size)
+	var mid := (d[0] + d[2]) * 0.5 + Vector2(0, -4)
+	var radius := Vector2(r.size.x * 0.5, (d[2].y - d[0].y) * 0.5)
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for i in range(17):
+		var a := PI * i / 16.0
+		pts.append(Vector2(mid.x + cos(a) * radius.x, minf(mid.y + sin(a) * radius.y * 0.86, r.end.y)))
+	pts.append(Vector2(r.position.x, r.end.y))
+	pts.append(r.end)
+	for i in range(pts.size()):
+		uvs.append((pts[i] - r.position) / r.size)
+		pts[i] += shift
+	node.draw_colored_polygon(pts, Color.WHITE, uvs, tex)
+	node.rect = Rect2(r.position.x, mid.y, r.size.x, r.end.y - mid.y)
+
 ## Enclosure: pasture ground, back fence, little shelter and a hay rack.
 func _pen_back(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	var c := node.cell
 	var size: Vector2i = Model.DEFS[b.type].size
 	var d := diamond(c, size)
 	var center := (d[0] + d[2]) * 0.5
+	if pen_tex(b.type) != null:
+		var r := _pen_rect(c, b.type)
+		node.draw_texture_rect(pen_tex(b.type), Rect2(r.position + shift, r.size), false)
+		node.rect = r
+		node.pick_tex = pen_tex(b.type)
+		if pulses.has(b.id):
+			var glow: float = pulses[b.id]
+			node.draw_circle(center + shift + Vector2(0, -30 - (1.0 - glow) * 30), 6 + (1.0 - glow) * 6, Color(1, 0.92, 0.55, glow * 0.6))
+		if game.show_status: _status_icon(node, b, d[0] + shift + Vector2(0, 90), true)
+		if b.tier > 1:
+			for i in range(b.tier): node.draw_circle(d[0] + shift + Vector2(i * 7 - 4, -6), 2.3, Color("ffe49b"))
+		return
 	var inner := PackedVector2Array()
 	for p in d: inner.append(center + (p - center) * 0.94 + shift)
 	var ground := Color("c9b77a") if b.type == "Huehnerhof" else Color("86a85a")
