@@ -1260,6 +1260,8 @@ func building_at(world_pos: Vector2) -> Vector2i:
 	for node in building_nodes.values():
 		if node.rect.size.x <= 0 or not node.rect.has_point(world_pos) or node.position.y <= best_y: continue
 		if node.pick_tex != null and not _opaque(node.pick_tex, node.rect, world_pos): continue
+		# A flat bed is hit on its own ground cell only (the boxes of neighbouring beds overlap).
+		if node.data.type == "Feld" and game.world_cell(world_pos) != node.cell: continue
 		best_y = node.position.y
 		best = node.cell
 	return best

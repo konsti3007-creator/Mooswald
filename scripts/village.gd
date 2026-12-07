@@ -623,14 +623,19 @@ func harvest(c: Vector2i) -> bool:
 		_release_field(b.id)
 		notice = "%s von Hand gesät." % crop.label
 		return true
-	if b.progress < 1.0: return false
+	if b.progress < 1.0:
+		notice = "%s ist noch nicht reif (%d %%)." % [crop_of(b).label if b.type == "Feld" else DEFS[b.type].label, int(b.progress * 100)]
+		return false
 	_release_field(b.id)
 	var yield_items := harvest_yield(b)
 	b.progress = 0.0
 	b.ripe_time = 0.0
+	var lost: Array[String] = []
 	for k in yield_items:
-		yield_items[k] = _add(k, yield_items[k])
+		var wanted: int = yield_items[k]
+		yield_items[k] = _add(k, wanted)
 		produced[k] = produced.get(k,0)+yield_items[k]
+		if yield_items[k] < wanted: lost.append("%d %s" % [wanted - yield_items[k], NAMES[k]])
 	if b.type == "Feld":
 		# The player re-sows by hand with the chosen crop.
 		b.tended = false
@@ -639,6 +644,7 @@ func harvest(c: Vector2i) -> bool:
 	var summary: Array[String] = []
 	for k in yield_items: summary.append("%d %s" % [yield_items[k],NAMES[k]])
 	notice = "%s geerntet: %s." % [crop_of(b).label if b.type == "Feld" else DEFS[b.type].label,", ".join(summary)]
+	if not lost.is_empty(): notice += " Lager voll: %s gingen verloren. Baue eine Vorratsscheune oder verkaufe Waren." % ", ".join(lost)
 	check_quests()
 	return true
 
@@ -655,12 +661,10 @@ func gather() -> void:
 	if gather_time > 0.001:
 		notice = "Der Wald erholt sich noch: %d Sekunden." % ceili(gather_time)
 		return
-	_add("holz", 8)
-	_add("stein", 3)
-	_add("nahrung", 2)
-	_add("muenzen", 4)
+	var got := [_add("holz", 8), _add("stein", 3), _add("nahrung", 2), _add("muenzen", 4)]
 	gather_time = 12.0
-	notice = "Waldspaziergang: +8 Holz, +3 Stein, +2 Nahrung, +4 Münzen."
+	notice = "Waldspaziergang: +%d Holz, +%d Stein, +%d Nahrung, +%d Münzen." % got
+	if got != [8, 3, 2, 4]: notice += " Das Lager ist voll, der Rest blieb im Wald."
 
 func sell() -> void:
 	if market_time > 0.001:

@@ -63,10 +63,18 @@ func economy() -> void:
  m.tick(12)
  verify(is_equal_approx(m.buildings[Vector2i(1,1)].progress,0.5*m.season_factor("growth")),"Half-grown crop (spring growth factor)")
  verify(not m.harvest(Vector2i(1,1)),"No early harvest")
+ verify(m.notice.contains("noch nicht reif"),"Early harvest says why")
  m.tick(12)
  verify(m.harvest(Vector2i(1,1)),"Ripe crop harvested")
  verify(m.resources.getreide == 6,"Crop yield")
+ verify(not m.notice.contains("Lager voll"),"No store warning while there is room")
  verify(not m.harvest(Vector2i(1,1)),"No double harvest")
+ # A full store swallows the harvest: the player is told so.
+ var full = Model.new()
+ full.insert(Vector2i(1,1),"Feld")
+ full.buildings[Vector2i(1,1)].progress = 1.0
+ full.resources.getreide = full.capacity("getreide")
+ verify(full.harvest(Vector2i(1,1)) and full.notice.contains("Lager voll"),"Harvest into a full store warns")
  # 0.4: workshops need a woodling who fetches inputs and works on site.
  m.insert(Vector2i(10,3),"Haus")
  m.insert(Vector2i(3,3),"Muehle")

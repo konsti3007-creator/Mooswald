@@ -398,8 +398,10 @@ func _setup_ui() -> void:
 		cat_buttons[cat] = _icon_button(CATEGORY_ICONS[cat], "Baumenü: " + cat, left, func(): open_drawer(cat))
 	left.add_child(HSeparator.new())
 	_icon_button("ernten", "Alle reifen Beete sofort ernten", left, func():
+		var any := false
 		for c in village.buildings.keys():
-			if village.buildings.has(c) and village.buildings[c].get("progress",0.0) >= 1.0: village.harvest(c)
+			if village.buildings.has(c) and village.buildings[c].get("progress",0.0) >= 1.0 and village.harvest(c): any = true
+		if not any: village.notice = "Gerade ist kein Beet und kein Beerengarten reif."
 		_update_ui())
 	_icon_button("sammeln", "Waldspaziergang: Holz, Stein, Nahrung und Münzen sammeln", left, func(): village.gather(); _update_ui())
 	_icon_button("verkaufen", "Händler: die vollste Ware verkaufen", left, func(): village.sell(); _update_ui())
@@ -752,6 +754,10 @@ func _workers_of(id: int) -> Array:
 func building_state(b: Dictionary) -> String:
 	if village.is_house(b.type):
 		return "trapped" if village.entrances(village.anchor_of(b.id)).is_empty() else ""
+	# A ripe bed or berry garden nobody harvests because the store has no room.
+	if Model.DEFS[b.type].has("harvest") and b.progress >= 1.0 and b.get("sown", true):
+		var main_good: String = village.harvest_yield(b).keys()[0]
+		if not village.has_space(main_good, int(village.harvest_yield(b)[main_good])): return "full"
 	if not village.is_workplace(b.type): return ""
 	if b.paused: return "paused"
 	var d0: Dictionary = Model.DEFS[b.type]
@@ -1007,6 +1013,7 @@ func _maker_of(good: String) -> String:
 ## The most useful piece of advice for the village right now ("" = all well).
 func advice() -> String:
 	var v = village
+	if v.speed == 0: return "Das Spiel ist pausiert – niemand arbeitet. Die Leertaste oder die Tempo-Knöpfe oben setzen es fort."
 	for r in v.residents:
 		if r.trapped: return "Ein Haus hat keinen Ausgang (Symbol !). Lege einen Weg an die Tür."
 	if v.arrears: return "Zahlungsverzug bei der Waldsparkasse: Verkaufe Waren, damit die nächste Rate gezahlt wird (Dorfbuch, Gemeindekasse)."
