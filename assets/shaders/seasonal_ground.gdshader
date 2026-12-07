@@ -29,6 +29,9 @@ void fragment() {
 	float water = clamp((col.b - col.r) * 6.0, 0.0, 1.0) * step(col.r, 0.5);
 	float lum = dot(col.rgb, vec3(0.3, 0.55, 0.15));
 	float n = noise(world_pos / 90.0) * 0.6 + noise(world_pos / 23.0) * 0.4;
+	// Grass grain: small light and dark specks like painted moss.
+	float grain = noise(world_pos / 5.0) * 0.6 + noise(world_pos / 2.3) * 0.4;
+	col.rgb *= mix(1.0, 0.9 + grain * 0.2, green * (1.0 - winter));
 	// Spring: fresher green.
 	col.rgb = mix(col.rgb, col.rgb * vec3(0.98, 1.03, 0.96), green * spring);
 	// Autumn: golden and russet patches.

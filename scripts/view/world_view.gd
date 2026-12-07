@@ -400,13 +400,13 @@ func _paint_ground(ci: CanvasItem) -> void:
 			var c := Vector2i(x, y)
 			var p := cell_pos(c)
 			if v.water(c):
-				ci.draw_colored_polygon(diamond(c), Color("69aaa0") if (x + y) % 2 else Color("6eafa3"))
+				ci.draw_colored_polygon(diamond(c), Color("3f7d84"))
 				continue
 			var poly := diamond(c)
 			var colors := PackedColorArray()
 			for vertex in poly:
-				var variation := terrain.get_noise_2d(vertex.x, vertex.y) * 0.09
-				var base := Color(0.52 + variation, 0.69 + variation, 0.32 + variation)
+				var variation := terrain.get_noise_2d(vertex.x, vertex.y) * 0.11
+				var base := Color(0.36 + variation * 0.8, 0.56 + variation, 0.22 + variation * 0.6)
 				if not v.unlocked(c): base = base.darkened(0.2)
 				colors.append(base)
 			ci.draw_polygon(poly, colors)
@@ -415,22 +415,41 @@ func _paint_ground(ci: CanvasItem) -> void:
 				if (x * 13 + y * 7) % 9 == 0:
 					for i in range(3):
 						var flower := p + Vector2(i * 7 - 8, i % 2 * 4)
-						ci.draw_line(flower, flower + Vector2(0, -5), Color("648753"), 1)
+						ci.draw_line(flower, flower + Vector2(0, -5), Color("3f6532"), 1)
 						ci.draw_circle(flower + Vector2(0, -6), 1.8, Color("f7e7ae") if i % 2 else Color("e1a5a1"))
-				if (x * 17 + y * 3) % 7 == 0: ci.draw_line(p + Vector2(-7, 1), p + Vector2(-5, -3), Color("789b5e"), 1, true)
+				if (x * 17 + y * 3) % 7 == 0: ci.draw_line(p + Vector2(-7, 1), p + Vector2(-5, -3), Color("4f7a38"), 1, true)
 				if (x * 5 + y * 11) % 6 == 0:
-					for i in range(4): ci.draw_line(p + Vector2(8 + i * 2, 4), p + Vector2(7 + i * 2.6, -1 - i % 2 * 2), Color("6f9450"), 1, true)
+					for i in range(4): ci.draw_line(p + Vector2(8 + i * 2, 4), p + Vector2(7 + i * 2.6, -1 - i % 2 * 2), Color("466f33"), 1, true)
 				if (x * 19 + y * 11) % 23 == 0:
 					ci.draw_texture_rect(game.art["Blumenbeet"], Rect2(p - Vector2(24, 31), Vector2(48, 54)), false, Color(0.9, 1, 0.85, 0.7))
 				if (x * 11 + y * 7) % 47 == 0:
-					ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 1), p + Vector2(-6, -7), p + Vector2(2, -10), p + Vector2(10, -2), p + Vector2(6, 5)]), Color("a6ae91"))
-					ci.draw_line(p + Vector2(-5, -6), p + Vector2(2, -8), Color("c6c8ac"), 2, true)
+					ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 1), p + Vector2(-6, -7), p + Vector2(2, -10), p + Vector2(10, -2), p + Vector2(6, 5)]), Color("7c7d70"))
+					ci.draw_line(p + Vector2(-5, -6), p + Vector2(2, -8), Color("a3a392"), 2, true)
+					ci.draw_colored_polygon(_blob(p + Vector2(-2, -7), 6, 2.5), Color("4f7a2e"))
 			# Soft muddy shore along the pond instead of a hard grid edge.
 			for direction in Model.DIRS:
 				if v.water(c + direction):
 					var edge_mid := (p + cell_pos(c + direction)) * 0.5
-					ci.draw_circle(edge_mid, 9.0, Color("8e9a62"))
-					ci.draw_circle(edge_mid + Vector2(0, 2), 6.0, Color("a7a274"))
+					ci.draw_circle(edge_mid, 9.0, Color("4a6b34"))
+					var k := (x * 7 + y * 3) % 3
+					ci.draw_circle(edge_mid + Vector2(k * 3 - 3, 2), 5.0, Color("7d7b6c"))
+					ci.draw_circle(edge_mid + Vector2(k * 3 - 4, 0.5), 3.0, Color("a09d8a"))
+	# Moss and sunlight patches like on the painted building bases (own
+	# pass, so later tiles do not cut them into scales).
+	for y in range(-3, Model.SIZE.y + 3):
+		for x in range(-3, Model.SIZE.x + 3):
+			var c := Vector2i(x, y)
+			if v.water(c): continue
+			var h := (x * 73 + y * 151) % 17
+			if h >= 4 and h <= 13: continue
+			var near_water := false
+			for direction in Model.DIRS:
+				if v.water(c + direction): near_water = true
+			if near_water: continue
+			var dark := h < 4
+			ci.draw_set_transform(cell_pos(c) + Vector2(h * 5 - 40, (h % 3) * 4 - 4), 0, Vector2(1, 0.5))
+			ci.draw_circle(Vector2.ZERO, (30.0 + h * 4) if dark else (20.0 + h), Color(0.13, 0.33, 0.14, 0.13) if dark else Color(0.78, 0.86, 0.38, 0.09))
+			ci.draw_set_transform(Vector2.ZERO)
 	# Water bed with soft rounded banks.
 	for y in range(Model.SIZE.y):
 		for x in range(Model.SIZE.x):
@@ -440,7 +459,7 @@ func _paint_ground(ci: CanvasItem) -> void:
 				for direction in Model.DIRS:
 					if not v.water(c + direction) and v.inside(c + direction):
 						var edge_mid := (p + cell_pos(c + direction)) * 0.5
-						ci.draw_circle(edge_mid.lerp(p, 0.25), 10.0, Color("78b3a6"))
+						ci.draw_circle(edge_mid.lerp(p, 0.25), 10.0, Color("4d8f92"))
 	if game.grid:
 		for y in range(Model.SIZE.y):
 			for x in range(Model.SIZE.x):
@@ -461,7 +480,7 @@ func _paint_ground(ci: CanvasItem) -> void:
 	for c in v.road_masks: _road(ci, c, true)
 	for c in v.road_masks:
 		if v.has_road(c + Vector2i.RIGHT) and v.has_road(c + Vector2i.DOWN) and v.has_road(c + Vector2i.ONE):
-			ci.draw_colored_polygon(PackedVector2Array([cell_pos(c), cell_pos(c + Vector2i.RIGHT), cell_pos(c + Vector2i.ONE), cell_pos(c + Vector2i.DOWN)]), Color("dbc795"))
+			ci.draw_colored_polygon(PackedVector2Array([cell_pos(c), cell_pos(c + Vector2i.RIGHT), cell_pos(c + Vector2i.ONE), cell_pos(c + Vector2i.DOWN)]), Color("7d6a4f"))
 	for c in v.road_masks: _road(ci, c, false)
 	# Flat crop beds belong to the ground (characters always stand on top).
 	for c in v.buildings:
@@ -471,15 +490,24 @@ func _paint_ground(ci: CanvasItem) -> void:
 func _road(ci: CanvasItem, c: Vector2i, border: bool) -> void:
 	var v = village()
 	var p := cell_pos(c)
-	var color := Color("a08e62") if border else Color("dbc795")
-	var width := 24.0 if border else 20.0
+	var color := Color("4f6a2f") if border else Color("7d6a4f")
+	var width := 26.0 if border else 20.0
 	ci.draw_circle(p, width / 2, color)
 	var bits: int = v.road_masks[c]
 	for i in range(4):
 		if bits & (1 << i): ci.draw_line(p, (p + cell_pos(c + Model.DIRS[i])) / 2, color, width, true)
 	if not border:
-		ci.draw_circle(p + Vector2(-4, 2), 1.4, Color("bdab80"))
-		ci.draw_line(p + Vector2(3, -3), p + Vector2(7, -2), Color("efdfb1"), 1, true)
+		# Cobblestones like the bases of the painted houses.
+		var stones := [p]
+		for i in range(4):
+			if bits & (1 << i): stones.append((p * 2.0 + cell_pos(c + Model.DIRS[i])) / 3.0)
+		for i in range(stones.size()):
+			for j in range(3):
+				var q: Vector2 = stones[i] + Vector2([-5, 4, -1][j], [-2, 0, 4][j]) + Vector2((c.x * 3 + i) % 3 - 1, (c.y * 5 + j) % 3 - 1)
+				ci.draw_set_transform(q, 0, Vector2(1, 0.62))
+				ci.draw_circle(Vector2.ZERO, 3.6, Color("595042"))
+				ci.draw_circle(Vector2(-0.4, -0.5), 3.0, Color("a29a86") if (i + j + c.x) % 3 else Color("8f8774"))
+				ci.draw_set_transform(Vector2.ZERO)
 
 func _field_bed(ci: CanvasItem, c: Vector2i) -> void:
 	var d := diamond(c)
@@ -502,9 +530,9 @@ func _paint_water(ci: CanvasItem) -> void:
 			if not v.water(c): continue
 			var p := cell_pos(c)
 			var wave := sin(visual_time * 1.4 + x + y) * 3
-			ci.draw_line(p + Vector2(-10, wave), p + Vector2(10, wave), Color("a5d1bd88"), 1, true)
+			ci.draw_line(p + Vector2(-10, wave), p + Vector2(10, wave), Color("9fd6d466"), 1, true)
 			if (x * 3 + y * 7) % 9 == 0:
-				ci.draw_arc(p, 8, 0.3, 5.8, 16, Color("759951"), 3, true)
+				ci.draw_arc(p, 8, 0.3, 5.8, 16, Color("4f7f3a"), 3, true)
 				ci.draw_circle(p + Vector2(0, -2), 2, Color("e6c3b2"))
 			for direction in Model.DIRS:
 				var n: Vector2i = c + direction
@@ -512,8 +540,8 @@ func _paint_water(ci: CanvasItem) -> void:
 					var reed_base := (p + cell_pos(n)) * 0.5
 					for i in range(3):
 						var reed := reed_base + Vector2(i * 6 - 6, i % 2 * 3)
-						ci.draw_line(reed, reed + Vector2(sin(visual_time + i + x) * 2, -12 - i % 2 * 5), Color("7a8b4f"), 2, true)
-						ci.draw_line(reed + Vector2(0, -12), reed + Vector2(0, -17), Color("9a7850"), 3, true)
+						ci.draw_line(reed, reed + Vector2(sin(visual_time + i + x) * 2, -12 - i % 2 * 5), Color("4d6a33"), 2, true)
+						ci.draw_line(reed + Vector2(0, -12), reed + Vector2(0, -17), Color("7a5636"), 3, true)
 
 # ------------------------------------------------------------- objects
 
@@ -534,7 +562,7 @@ func draw_object(node: ObjectNode) -> void:
 		return
 	match kind:
 		"Scenery":
-			_sprite(node, Vector2(0, -4), "Baum", Color(0.84, 0.96, 0.76), 1.0)
+			_sprite(node, Vector2(0, -4), "Baum", Color(0.8, 0.92, 0.78), 1.0)
 			return
 		"Wildbaum":
 			_wild_tree(node, b, shift)
@@ -987,6 +1015,10 @@ func _surround(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 
 ## Tree picture of the current season; the next season fades in over it.
 func _tree(node: CanvasItem, rect: Rect2, tint: Color) -> void:
+	# Deeper, slightly cooler green like the moss of the painted houses.
+	tint *= Color(0.8, 0.88, 0.8)
+	# At night the trees sink back like the houses do into their night picture.
+	tint = tint.darkened(0.3 * night)
 	# The green cast that varies the trees must not colour the snow.
 	tint = tint.lerp(Color(1, 1, 1, tint.a), season_w[3])
 	var main := 0
@@ -1099,14 +1131,15 @@ func _boulder(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	pts.append(p + Vector2(-22, 6) * size)
 	var cols := PackedColorArray()
 	for i in range(pts.size()):
-		cols.append(Color("a8aca2") if pts[i].x < p.x else Color("858a80"))
+		cols.append(Color("97968a") if pts[i].x < p.x else Color("6c6c62"))
 	node.draw_polygon(pts, cols)
 	var outline := pts.duplicate()
 	outline.append(pts[0])
-	node.draw_polyline(outline, Color("4b4a3e"), 1.4, true)
+	node.draw_polyline(outline, Color("37362d"), 1.4, true)
 	node.draw_line(p + Vector2(-6, -18) * size, p + Vector2(4, -8) * size, Color("6f7468"), 1.4, true)
 	node.draw_line(p + Vector2(8, -22) * size, p + Vector2(14, -12) * size, Color("6f7468"), 1.2, true)
-	node.draw_colored_polygon(_blob(p + Vector2(-8, -24) * size, 10 * size, 4 * size), Color("7fa04a"))
+	node.draw_colored_polygon(_blob(p + Vector2(-6, -24) * size, 14 * size, 5 * size), Color("4f7a2e"))
+	node.draw_colored_polygon(_blob(p + Vector2(-9, -26) * size, 8 * size, 3 * size), Color("7da444"))
 	node.draw_circle(p + Vector2(-12, -14) * size, 4 * size, Color(1, 1, 1, 0.12))
 	if amount < 0.5:
 		for i in range(5):

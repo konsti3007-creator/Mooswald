@@ -113,7 +113,7 @@ var trade_route: Button
 var offer_button: Button
 
 func _ready() -> void:
-	RenderingServer.set_default_clear_color(Color("4f6e3c"))
+	RenderingServer.set_default_clear_color(Color("34502d"))
 	atlas = load("res://assets/painted/village-atlas.png")
 	var ordering := ["Haus","Forsthaus","Saegewerk","Muehle","Baeckerei","Steinbruch","Imkerei","Beeren","Kochhaus","Gasthaus","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch"]
 	var cell_size := Vector2(atlas.get_size())/4.0
