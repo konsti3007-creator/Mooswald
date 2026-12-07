@@ -1,15 +1,21 @@
 @echo off
-rem Mooswinkel-Bild mit Flux auf der Intel-Arc-Grafikkarte erzeugen.
+rem Mooswinkel-Bild mit Flux erzeugen: auf der Intel-Arc-Grafikkarte ueber
+rem OpenVINO, sonst ueber stable-diffusion.cpp (Vulkan, z. B. AMD Radeon).
 rem Doppelklick: fragt nach Namen, Modell, Vorlage und Varianten, oeffnet den
 rem Prompt im Editor und zeigt danach den Ordner mit den Bildern.
 setlocal
 set "OV=%~dp0.runtime\flux\ov"
 set "PY=%OV%\..\ComfyUI_windows_portable\python_embeded\python.exe"
-if not exist "%OV%\gen_klein.py" (
-  echo Flux ist auf diesem Rechner nicht eingerichtet: %OV% fehlt.
+set "SD=%~dp0.runtime\flux\sdcpp"
+set "WEG=ov"
+if not exist "%OV%\gen_klein.py" set "WEG=sd"
+if "%WEG%"=="sd" if not exist "%SD%\models\Qwen3-4B-Q8_0.gguf" (
+  echo Flux ist auf diesem Rechner nicht eingerichtet.
+  echo Einrichten mit: powershell -ExecutionPolicy Bypass -File tools\flux_sdcpp_einrichten.ps1
   pause
   exit /b 1
 )
+if "%WEG%"=="sd" set "OV=%SD%"
 echo.
 echo  Mooswinkel - Bild erzeugen (Flux, Grafikkarte)
 echo.
@@ -21,10 +27,14 @@ if "%NAME%"=="" (
   exit /b 1
 )
 echo.
-echo   1 = FLUX.2 klein (Standard): detailreich, kann ein Vorbild-Bild benutzen.
-echo   2 = FLUX.1 schnell: nur fuer einfache Sachen, ohne Vorbild.
 set "WAHL=1"
-set /p "WAHL=Modell [Eingabe = 1]: "
+if "%WEG%"=="sd" (
+  echo   Modell: FLUX.2 klein ueber Vulkan. Kann ein Vorbild-Bild benutzen.
+) else (
+  echo   1 = FLUX.2 klein (Standard^): detailreich, kann ein Vorbild-Bild benutzen.
+  echo   2 = FLUX.1 schnell: nur fuer einfache Sachen, ohne Vorbild.
+  set /p "WAHL=Modell [Eingabe = 1]: "
+)
 set "VORBILD="
 if not "%WAHL%"=="2" (
   echo.
@@ -47,7 +57,14 @@ notepad "%PROMPT%"
 echo.
 echo Erzeuge "%NAME%" mit den Varianten %SEEDS%. Das Fenster offen lassen ...
 echo.
-if "%WAHL%"=="2" (
+set "PS=powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\bild_sdcpp.ps1""
+if "%WEG%"=="sd" (
+  if /i "%VORBILD%"=="ohne" (
+    %PS% -Name "%NAME%" -Seeds "%SEEDS%" -PromptFile "%PROMPT%"
+  ) else (
+    %PS% -Name "%NAME%" -Seeds "%SEEDS%" -PromptFile "%PROMPT%" -Ref "%VORBILD%"
+  )
+) else if "%WAHL%"=="2" (
   "%PY%" -s "%OV%\gen.py" "%NAME%" %SEEDS% "%PROMPT%"
 ) else if /i "%VORBILD%"=="ohne" (
   "%PY%" -s "%OV%\gen_klein.py" "%NAME%" %SEEDS% "%PROMPT%"
