@@ -5,22 +5,32 @@ shader_type canvas_item;
 // blue-green, saturated), so painted leaves of every shade take part.
 //   spring: light blossoms on foliage
 //   autumn: foliage turns ochre, orange and red (varied per patch)
-//   winter: foliage dulls, snow on upward edges of roofs and crowns
+//   winter: foliage dulls, snow settles on moss, shingles and upward edges
 uniform float spring = 0.0;
 uniform float autumn = 0.0;
 uniform float winter = 0.0;
 // 1.0 for trees and bushes, lower for buildings (moss roofs change less).
 uniform float foliage = 1.0;
+// Texture pixels between the samples that look for open sky above a pixel.
 uniform float snow_depth = 5.0;
 
 varying vec2 world_pos;
+varying flat vec3 tint;
 
 void vertex() {
+	tint = COLOR.rgb;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 }
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
 vec3 rgb2hsv(vec3 c) {
@@ -52,15 +62,34 @@ void fragment() {
 		// Spring blossoms.
 		float blossom = step(0.93, hash(floor(world_pos / 4.0))) * green;
 		col.rgb = mix(col.rgb, mix(vec3(1.0, 0.80, 0.87), vec3(1.0, 0.97, 0.93), n), blossom * spring);
-		// Snow on edges facing up: opaque pixel with transparency above it.
-		if (winter > 0.01) {
-			vec2 up = vec2(0.0, -TEXTURE_PIXEL_SIZE.y * snow_depth);
-			float above = texture(TEXTURE, UV + up).a;
-			float above2 = texture(TEXTURE, UV + up * 2.0).a;
-			float edge = clamp((1.0 - above) + (1.0 - above2) * 0.6, 0.0, 1.0);
-			float flakes = step(0.78, hash(floor(world_pos / 3.0))) * leafy * 0.8;
-			float snow = clamp(edge + flakes, 0.0, 1.0) * winter;
-			col.rgb = mix(col.rgb, vec3(0.95, 0.97, 1.0) * (0.86 + lum * 0.18), snow);
+		// Snow, only on painted pictures: not on lines and shapes (tiny white
+		// texture) and not on the dark coloured lettering of the status signs.
+		if (winter > 0.01 && TEXTURE_PIXEL_SIZE.y < 0.05 && min(tint.r, min(tint.g, tint.b)) > 0.55) {
+			vec4 pic = texture(TEXTURE, UV);
+			vec3 paint = rgb2hsv(pic.rgb);
+			// Moss, grass and teal to slate shingles lie open to the sky.
+			// Glowing crystals share the hue but are much brighter.
+			float open = smoothstep(0.12, 0.17, paint.x) * (1.0 - smoothstep(0.62, 0.67, paint.x)) * smoothstep(0.12, 0.28, paint.y);
+			open *= 1.0 - smoothstep(0.42, 0.46, paint.x) * smoothstep(0.75, 0.9, paint.z);
+			open *= smoothstep(0.08, 0.3, paint.z);
+			// Around the middle of the picture are the walls: blue is window glass
+			// there and pale green a painted door, only rich green is moss.
+			float wall = smoothstep(0.46, 0.5, UV.y) * (1.0 - smoothstep(0.62, 0.66, UV.y));
+			open *= 1.0 - wall * max(smoothstep(0.36, 0.42, paint.x), 1.0 - smoothstep(0.52, 0.6, paint.y));
+			// Open sky a little further up: ridges, eaves, fences, thatch. The top of
+			// the picture region counts as covered, so no neighbour cell is read.
+			float sky = 0.0;
+			for (int i = 1; i <= 4; i++) {
+				float y = UV.y - TEXTURE_PIXEL_SIZE.y * snow_depth * float(i);
+				sky += 1.0 - texture(TEXTURE, vec2(UV.x, max(y, REGION_RECT.y + TEXTURE_PIXEL_SIZE.y))).a;
+			}
+			// Lit windows and fires keep their glow.
+			float lit = smoothstep(0.55, 0.65, paint.y) * smoothstep(0.85, 0.95, paint.z) * (1.0 - smoothstep(0.14, 0.17, paint.x));
+			float drift = noise(world_pos / 11.0) * 0.65 + noise(world_pos / 3.5) * 0.35;
+			float cover = open * 0.75 + sky * 0.3 * (1.0 - lit) + (drift - 0.5) * 0.7;
+			float snow = smoothstep(0.3, 0.62, cover * winter) * smoothstep(0.5, 0.9, pic.a);
+			float light = dot(pic.rgb, vec3(0.3, 0.55, 0.15));
+			col.rgb = mix(col.rgb, mix(vec3(0.62, 0.71, 0.85), vec3(0.96, 0.98, 1.0), smoothstep(0.08, 0.5, light)), snow * 0.93);
 		}
 	}
 	COLOR = col;
