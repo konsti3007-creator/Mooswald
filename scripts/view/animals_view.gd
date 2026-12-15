@@ -7,53 +7,73 @@ extends RefCounted
 ##   (gone while it is frozen). They keep away from walking woodlings.
 ## Movement uses the game clock: frozen in pause, faster at 2x/4x.
 
-const Rig = preload("res://scripts/anim/animal_rig.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 
 ## Painted animal (assets/painted/tiere, all facing left), mirrored to the
-## walking direction; walking hops, grazing nods, sleeping lies low.
+## walking direction. Each picture is a sheet made by tools/tier_laufbilder.py:
+## upper row one step cycle, lower row four pictures of the head going down
+## and four of it nibbling on the ground.
 class AnimalNode extends Node2D:
 	static var art := {}
+	const COLS := 12
+	const NIBBLE := [4, 5, 6, 7, 6, 5]
+	## Margins of a sheet cell, as a share of the animal's height.
+	const PAD_TOP := 0.12
 	## On-screen height of each animal picture at zoom 1.
-	const HEIGHT := {"huhn": 20.0, "ente": 20.0, "schaf": 28.0, "ziege": 32.0, "esel": 40.0, "reh": 44.0, "hase": 18.0, "eichhoernchen": 17.0, "igel": 14.0}
+	const HEIGHT := {"huhn": 20.0, "ente": 20.0, "schaf": 28.0, "ziege": 32.0, "esel": 40.0, "reh": 44.0, "hase": 18.0, "eichhoernchen": 17.0, "igel": 12.0}
+	## Ground covered by one step cycle, as a share of the height: the feet do not slide.
+	const STRIDE := {"huhn": 0.3, "ente": 0.3, "schaf": 0.24, "ziege": 0.26, "esel": 0.29, "reh": 0.34, "hase": 1.4, "eichhoernchen": 1.4, "igel": 0.4}
+	const HOPS := ["hase", "eichhoernchen"]
+	const PIXELS_PER_DIST := 40.0 / AnimDefs.GROUND_PER_CELL * AnimDefs.WORLD_SCALE
 	var a: Dictionary = {}
 	var key := ""
 	var scale_value := 1.3
+	var head := 0.0  # 0 up, 1 on the ground
+	var last_t := 0.0
+	func height() -> float:
+		return HEIGHT.get(a.species, 24.0) * scale_value / 1.3
+	## Sheet cell (column, row) for the current moment.
+	func cell() -> Vector2i:
+		if a.anim == "walk":
+			return Vector2i(int(fposmod(a.dist * PIXELS_PER_DIST / (height() * STRIDE[a.species]), 1.0) * COLS) % COLS, 0)
+		if head >= 1.0: return Vector2i(NIBBLE[int(a.t * 4.0) % NIBBLE.size()], 1)
+		return Vector2i(int(head * 4.0), 1)
 	func refresh() -> void:
-		var frame := Rig.frame_for(a.anim, a.t, a.dist, a.species)
-		var k := "%s|%d|%d" % [a.anim, frame, 1 if sin(a.facing) > 0.0 else 0]
+		head = move_toward(head, 1.0 if a.anim == "graze" else 0.0, maxf(0.0, a.t - last_t) * 2.5)
+		last_t = a.t
+		var k := "%s|%s|%d|%d" % [a.anim, cell(), 1 if sin(a.facing) > 0.0 else 0, int(a.t * 4.0) if a.anim == "idle" else 0]
 		if k != key:
 			key = k
 			queue_redraw()
 	func _draw() -> void:
 		if not art.has(a.species): art[a.species] = load("res://assets/painted/tiere/%s.png" % a.species)
 		var tex: Texture2D = art[a.species]
-		var frame := Rig.frame_for(a.anim, a.t, a.dist, a.species)
-		var h: float = HEIGHT.get(a.species, 24.0) * scale_value / 1.3
-		var dims := Vector2(h * tex.get_width() / tex.get_height(), h)
+		var size := tex.get_size() / Vector2(COLS, 2)
+		var at := cell()
+		var h := height()
+		var dims := Vector2(size.x / size.y, 1.0) * h * (1.0 + PAD_TOP)
 		var lift := 0.0
 		var tilt := 0.0
 		var squash := 1.0
+		var shown := 1.0  # upper part of the picture that is visible
 		var tint := Color.WHITE
 		match a.anim:
 			"walk":
-				# One picture per animal: steps show as a hop with a rocking body.
-				lift = absf(sin(frame / 8.0 * TAU)) * h * 0.08
-				tilt = sin(frame / 8.0 * TAU) * 0.07
-			"graze": tilt = -0.1 if frame % 4 < 2 else -0.04
+				if a.species in HOPS:
+					var u := float(at.x) / COLS * TAU
+					lift = maxf(0.0, sin(u)) * h * 0.35
+					tilt = cos(u) * 0.16 if lift > 0.0 else 0.0
+			"idle": squash = 1.0 + 0.012 * sin(int(a.t * 4.0) * 0.8)
 			"sleep":
-				squash = 0.8
+				# Lying down: the legs are tucked under.
+				shown = 0.86 if a.species == "huhn" else 0.7
 				tint = Color(0.8, 0.8, 0.9)
+			"swim": shown = 0.66  # only the part above the water line
 		draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.4))
-		draw_circle(Vector2.ZERO, dims.x * 0.35, Color(0.1, 0.15, 0.05, 0.25))
+		draw_circle(Vector2.ZERO, h * 0.3, Color(0.1, 0.15, 0.05, 0.25))
 		var flip := -1.0 if sin(a.facing) > 0.0 else 1.0
 		draw_set_transform(Vector2(0, -lift), tilt * flip, Vector2(flip, squash))
-		if a.anim == "swim":
-			# Only the part above the water line shows.
-			var src := Rect2(0, 0, tex.get_width(), tex.get_height() * 0.62)
-			draw_texture_rect_region(tex, Rect2(-dims.x / 2, -dims.y * 0.62 + dims.y * 0.1, dims.x, dims.y * 0.62), src, tint)
-		else:
-			draw_texture_rect(tex, Rect2(-dims.x / 2, -dims.y, dims.x, dims.y), false, tint)
+		draw_texture_rect_region(tex, Rect2(-dims.x / 2, -dims.y * shown, dims.x, dims.y * shown), Rect2(Vector2(at) * size, Vector2(size.x, size.y * shown)), tint)
 		draw_set_transform(Vector2.ZERO)
 
 const SPEED := {"huhn": 0.35, "ente": 0.3, "schaf": 0.3, "ziege": 0.4, "esel": 0.35, "reh": 0.7, "hase": 0.9, "eichhoernchen": 0.9, "igel": 0.22}

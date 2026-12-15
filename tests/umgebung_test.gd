@@ -57,5 +57,22 @@ func _initialize() -> void:
 	for kind in Model.DEFS:
 		if ResourceLoader.exists("res://assets/painted/haus/nacht/%s.png" % kind):
 			verify(ResourceLoader.exists("res://assets/painted/haus/%s.png" % kind), "Night picture of %s has its day picture" % kind)
+	# Every animal has its sheet of step and grazing pictures and uses all of it.
+	var Animal = load("res://scripts/view/animals_view.gd").AnimalNode
+	for species in Animal.HEIGHT:
+		var tex: Texture2D = load("res://assets/painted/tiere/%s.png" % species)
+		verify(tex != null and tex.get_width() % Animal.COLS == 0 and tex.get_height() % 2 == 0, "Sheet of %s has whole cells" % species)
+		var animal = Animal.new()
+		animal.a = {"species": species, "anim": "walk", "t": 0.0, "dist": 0.0, "facing": 0.0}
+		var steps := {}
+		for i in range(400):
+			steps[animal.cell()] = true
+			animal.a.dist += 0.1
+		verify(steps.size() == Animal.COLS, "%s shows every step while walking" % species)
+		animal.a.anim = "graze"
+		animal.a.t = 2.0
+		animal.refresh()
+		verify(animal.cell().y == 1 and animal.cell().x >= 4, "%s lowers its head to graze" % species)
+		animal.free()
 	print("MOOSWINKEL UMGEBUNG: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

@@ -134,7 +134,7 @@ Tiere: `tests/animal_sheet.gd` rendert alle 8 Arten in 8 Richtungen und alle Bew
 - Fehlerdiagnose „Verschieben funktioniert nicht korrekt“ mit Rückkopplungstest auf einer Kopie des echten Spielstands (`tests/move_pick.gd`, echte Darstellung): vorher 0/5 korrekte Auswahl bei Klick aufs Dach (Objekt dahinter wurde gewählt, auch beim Abriss), nachher 24/24 Verschiebungen und 6/6 Dachklicks korrekt (echte Verdeckung durch Bäume davor zählt als korrekt).
 - Alle Regelsuiten unverändert grün (211, 46, 96, 23, 51 Prüfungen), Laufzeitprüfung mit der neuen Oberfläche grün, Komplettdurchlauf im Buildskript.
 - Sichtprüfung `tests/qa08.gd` (`build/qa/v08_day.png`, `v08_night.png`): neue Kopfleiste, Werkzeugleiste, ausgeklapptes Baumenü, alle acht Bewohnerhäuser, Nacht mit leuchtenden Fenstern, Laternen, Glühwürmchen. Gefunden und behoben: Kopfleiste lief rechts über, unterster Werkzeugknopf angeschnitten, Kartentext lief über.
-- Tierstil: Vergleichsbogen Waldling/Tiere (`tests/animal_sheet.gd`).
+- Tierstil: Vergleichsbogen Waldling/Tiere (`tests/animal_sheet.gd`, inzwischen durch `tests/qa12.gd` ersetzt).
 
 ## Grenzen dieser Prüfung – ehrlich
 
