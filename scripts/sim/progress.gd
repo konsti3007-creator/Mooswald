@@ -38,12 +38,13 @@ static func minigame_issue(v, kind: String) -> String:
 	return ""
 
 ## Pays a finished mini-game. score 0..1; a perfect game adds the bonus.
-static func minigame_reward(v, kind: String, score: float) -> Dictionary:
+## `level` is a key of Content.MINI_LEVELS and scales the goods.
+static func minigame_reward(v, kind: String, score: float, level := "normal") -> Dictionary:
 	if minigame_issue(v, kind) != "": return {}
 	var d: Dictionary = Content.MINIGAMES[kind]
 	score = clampf(score, 0.0, 1.0)
 	var goods := {}
-	var amount := roundi(int(d.max) * score)
+	var amount := roundi(int(d.max) * score * Content.MINI_LEVELS[level].reward)
 	if amount > 0: goods[d.good] = amount
 	if score >= 0.99:
 		for k in d.bonus: goods[k] = int(goods.get(k, 0)) + int(d.bonus[k])

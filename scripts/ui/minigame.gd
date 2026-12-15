@@ -1,23 +1,27 @@
 extends Control
 ## Three short skill games, drawn in code and played with the left mouse
 ## button: fishing (hit the moving float), baking (take the bread out when
-## it is golden) and digging (find three nuggets with five picks).
+## it is golden) and digging (find three nuggets with a few picks).
 ##
+## The window opens with the choice of difficulty; `start()` begins the game.
 ## The game only produces a score from 0 to 1 and emits `finished`; the
-## reward is paid by sim/progress.gd. `press()` and `advance()` are public
-## so tests can play a game without a mouse or real time.
+## reward is paid by sim/progress.gd. `start()`, `press()` and `advance()` are
+## public so tests can play a game without a mouse or real time. Touch works
+## through Godot's emulated mouse.
 
 signal finished(score: float)
+signal sound(kind: String)
+
+const Content = preload("res://scripts/data/content.gd")
 
 const SIZE := Vector2(460, 320)
 const ROUNDS := 3
 const GRID := Vector2i(4, 3)
-const PICKS := 5
 const TITLES := {"angeln": "Angeln", "backen": "Backen", "schuerfen": "Schürfen"}
 const HELP := {
 	"angeln": "Klicke, wenn der Schwimmer im hellen Feld ist.",
 	"backen": "Klicke, wenn das Brot goldbraun ist – nicht zu früh, nicht zu spät.",
-	"schuerfen": "Finde 3 Nuggets mit 5 Schlägen. Zahl = Abstand zum nächsten.",
+	"schuerfen": "Finde 3 Nuggets. Zahl = Abstand zum nächsten.",
 }
 const INK := Color("4b2f1e")
 
@@ -31,7 +35,9 @@ var message := ""
 var rng := RandomNumberGenerator.new()
 var tiles: Array = []
 var nuggets: Array = []
-var picks := PICKS
+var picks := 0
+var level := ""  # key of Content.MINI_LEVELS, "" = not chosen yet
+var choice: HBoxContainer
 var done := false
 
 func setup(game_kind: String, seed_value := -1) -> void:
@@ -46,29 +52,50 @@ func setup(game_kind: String, seed_value := -1) -> void:
 		while nuggets.size() < ROUNDS:
 			var cell := rng.randi_range(0, tiles.size() - 1)
 			if not cell in nuggets: nuggets.append(cell)
+	choice = HBoxContainer.new()
+	choice.position = Vector2(0, 136)
+	choice.size.x = SIZE.x
+	choice.alignment = BoxContainer.ALIGNMENT_CENTER
+	choice.add_theme_constant_override("separation", 14)
+	add_child(choice)
+	for key in Content.MINI_LEVELS:
+		var button := Button.new()
+		button.text = "%s\nBelohnung %d %%" % [Content.MINI_LEVELS[key].label, roundi(Content.MINI_LEVELS[key].reward * 100)]
+		button.custom_minimum_size = Vector2(124, 64)
+		button.add_theme_font_size_override("font_size", 13)
+		button.pressed.connect(start.bind(key))
+		choice.add_child(button)
+
+func start(level_key: String) -> void:
+	level = level_key
+	picks = Content.MINI_LEVELS[level].picks
+	choice.hide()
 	_new_round()
+	queue_redraw()
 
 func score() -> float:
 	return float(hits) / ROUNDS
 
 ## Position of the float or of the browning, 0..1.
 func marker() -> float:
-	if kind == "angeln": return 0.5 + 0.5 * sin(time * (2.2 + round_index * 0.7))
-	return clampf(time / (2.6 - round_index * 0.5), 0.0, 1.0)
+	var speed: float = Content.MINI_LEVELS[level].speed
+	if kind == "angeln": return 0.5 + 0.5 * sin(time * speed * (2.2 + round_index * 0.7))
+	return clampf(time * speed / (2.6 - round_index * 0.5), 0.0, 1.0)
 
 func _new_round() -> void:
 	time = 0.0
+	var width: float = Content.MINI_LEVELS[level].width
 	if kind == "angeln":
 		var start := rng.randf_range(0.08, 0.7)
-		zone = Vector2(start, start + 0.2)
+		zone = Vector2(start, start + 0.2 * width)
 	elif kind == "backen":
-		zone = Vector2(0.62, 0.82)
+		zone = Vector2(0.72 - 0.1 * width, 0.72 + 0.1 * width)
 
 func _process(delta: float) -> void:
 	advance(delta)
 
 func advance(delta: float) -> void:
-	if done: return
+	if done or level == "": return
 	if over >= 0.0:
 		over -= delta
 		if over <= 0.0:
@@ -86,7 +113,7 @@ func tile_rect(i: int) -> Rect2:
 
 ## Left click (or a test): at `pos` for digging, anywhere for the others.
 func press(pos := Vector2.ZERO) -> void:
-	if done or over >= 0.0: return
+	if done or over >= 0.0 or level == "": return
 	if kind == "schuerfen":
 		for i in range(tiles.size()):
 			if tiles[i] == 0 and tile_rect(i).has_point(pos):
@@ -98,6 +125,7 @@ func press(pos := Vector2.ZERO) -> void:
 				else:
 					tiles[i] = 1
 					message = "Nur Gestein."
+				sound.emit("mini_hit" if tiles[i] == 2 else "mini_miss")
 				if picks <= 0 or hits >= ROUNDS: _end()
 				break
 	else:
@@ -107,6 +135,7 @@ func press(pos := Vector2.ZERO) -> void:
 
 func _result(hit: bool, text: String) -> void:
 	if hit: hits += 1
+	sound.emit("mini_hit" if hit else "mini_miss")
 	message = text
 	round_index += 1
 	if round_index >= ROUNDS: _end()
@@ -136,6 +165,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SIZE), INK, false, 3.0)
 	draw_string(font, Vector2(0, 34), TITLES[kind], HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 22, INK)
 	draw_string(font, Vector2(16, 62), HELP[kind], HORIZONTAL_ALIGNMENT_CENTER, SIZE.x - 32, 13, INK)
+	if level == "":
+		draw_string(font, Vector2(0, 112), "Wie schwer soll es sein?", HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 16, INK)
+		return
 	if kind == "schuerfen":
 		for i in range(tiles.size()):
 			var rect := tile_rect(i)
