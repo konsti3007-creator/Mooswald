@@ -12,6 +12,7 @@ Im Windows-Spielordner **Mooswinkel.exe** starten. Das Spiel startet jetzt im Vo
 - Installieren (ohne Adminrechte, mit Startmenü-Eintrag): `Installieren.cmd` im selben Ordner; entfernen mit `Deinstallieren.cmd`. Spielstände bleiben erhalten.
 - Windows-ZIP: `dist/Mooswinkel-Windows.zip`
 - Editierbares Projekt-ZIP: `dist/Mooswinkel-Quellprojekt.zip`
+- **Aus dem Git-Ordner (PC, Laptop): `Spielen.cmd` doppelklicken.** Das Skript liest nach jedem `git pull` zuerst neue Bilder ein; ohne diesen Schritt fehlen sie im Spiel. Godot 4.7.2 muss einmalig in `build\tools` liegen (oder im Ordner Downloads).
 - Godot-Projekt: `project.godot` in Godot importieren, F5 drücken.
 
 Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScript, GL Compatibility, keine Zusatzpakete oder kostenpflichtigen Abhängigkeiten. Sind die Godot-Exportvorlagen 4.7.2 installiert, erzeugt das Buildskript einen regulären Release-Export; sonst enthält das Paket eine Kopie der Godot-Engine plus exportiertem PCK und ist größer. Das Spiel ist nicht signiert: Windows kann beim ersten Start warnen.
@@ -79,7 +80,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 - Bäume wachsen nach (Stumpf → Setzling → Baum), Förster pflanzen neu, Jungbäume kann man selbst pflanzen.
 - **Besondere Bewohnerhäuser** (Kategorie „Bewohner“): jedes bringt einen bestimmten Waldling mit eigener Fähigkeit ins Dorf.
 - Gebäude per Klick auf ihr Bild auswählen; Waldlinge anklicken (Reiter „Bewohner“).
-- **Beenden**-Knopf (speichert vorher), Strg+Q; Optionen mit Gesamt-, Atmosphären- und Effektlautstärke, Statussymbolen, Nachtlicht, Raster, Vollbild.
+- Beschrifteter **Beenden**-Knopf oben rechts, Esc oder Strg+Q öffnen das Menü: speichern, Optionen, Hilfe, „Speichern und beenden“. Pausiert das Spiel, steht das groß über der Karte. Leisten und Fenster passen auf jeden Bildschirm ab 1024 × 768, auch bei größerer Oberfläche. Optionen mit Gesamt-, Atmosphären- und Effektlautstärke, Statussymbolen, Nachtlicht, Raster, Vollbild.
 - Synthetisierte Arbeitsgeräusche, Holzsplitter, Funken, Staub, Ernte- und Wassereffekte.
 - Bestehende Spielstände (0.2/0.3) werden übernommen.
 
@@ -95,7 +96,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 | Ausbau / Pause | Gebäude anklicken, Reiter „Gebäude“ |
 | Kamera / Zoom | WASD oder mittlere Maustaste / Mausrad; auf Touch-Bildschirmen ein Finger / zwei Finger |
 | Pause / Tempo | Leertaste, Knöpfe 1×/2×/4× |
-| Speichern / Beenden | F5 / „Beenden“ oder Strg+Q (speichert) |
+| Speichern / Menü und Beenden | F5 / Esc, „Beenden“ oder Strg+Q (speichert) |
 | Vollbild, Raster, Leisten | F11, G, Tab |
 | Dorfbuch (Forschung, Kasse, Handel, Chronik, Hilfe) | Knopf „Dorfbuch“ oder B |
 | Hilfe zum aktuellen Auftrag | Reiter „Aufträge“, „Zeig mir, wie“ |

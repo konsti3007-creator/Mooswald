@@ -61,6 +61,11 @@ var ui_theme: Theme
 var catalog_level := 0
 var category_selector: OptionButton
 var right_tabs: TabContainer
+var top_goods: HBoxContainer
+var top_controls: HBoxContainer
+var logo: TextureRect
+var left_flow: VFlowContainer
+var pause_sign: Button
 var trade_label: Label
 var upgrade_button: Button
 var production_button: Button
@@ -162,6 +167,9 @@ func _ready() -> void:
 	_theme()
 	_setup_ui()
 	get_viewport().size_changed.connect(_layout_ui)
+	# Wrapping bars settle a frame later; follow them.
+	layout_panels.top.resized.connect(func(): _layout_ui.call_deferred())
+	layout_panels.left.resized.connect(func(): _layout_ui.call_deferred())
 	_layout_ui()
 	_load_settings()
 	if not _load(false):
@@ -170,7 +178,7 @@ func _ready() -> void:
 	world.rebuild()
 	_update_ui()
 	if first_start and not "--capture" in " ".join(OS.get_cmdline_user_args()):
-		tips.call_deferred("popup_centered", Vector2i(700,580))
+		_popup.call_deferred(tips, Vector2i(720,620))
 	var capture := ""
 	var wait := 2.0
 	for argument in OS.get_cmdline_user_args():
@@ -343,10 +351,14 @@ func _setup_ui() -> void:
 	# --- top bar: logo, goods as icons with numbers, level, time, controls
 	var top := _panel(Vector2(10,8),Vector2(1346,56),layer,"top")
 	_tight(top, 8)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	top.add_child(flow)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	top.add_child(row)
-	var logo := TextureRect.new()
+	flow.add_child(row)
+	top_goods = row
+	logo = TextureRect.new()
 	logo.texture = load("res://assets/branding/logo.png")
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -355,9 +367,12 @@ func _setup_ui() -> void:
 	for k in TOP_GOODS: res_labels[k] = _chip(k, row)
 	var more := _icon_button("lager", "Alle Waren und Verkauf (Reiter Lager)", row, func(): right_tabs.current_tab = 3; _show_right(true), 40)
 	more.modulate = Color(1, 1, 1, 0.9)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer)
+	row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.alignment = BoxContainer.ALIGNMENT_END
+	flow.add_child(row)
+	top_controls = row
 	var lvl := VBoxContainer.new()
 	lvl.add_theme_constant_override("separation", 2)
 	row.add_child(lvl)
@@ -374,14 +389,25 @@ func _setup_ui() -> void:
 	clock_label = _label("", season_box, 15)
 	for value in [0,1,2,4]:
 		speed_buttons[value] = _icon_button("pause" if value == 0 else "x%d" % value, "Pause (Leertaste)" if value == 0 else "%d-fache Geschwindigkeit" % value, row, func(): village.speed = value; _update_ui(), 36)
-	_icon_button("buch", "Dorfbuch: Forschung, Gemeindekasse, Nachbardörfer, Chronik und Hilfe (B)", row, func(): book.popup_centered(Vector2i(760,620)); _update_ui(), 36)
-	_icon_button("optionen", "Optionen", row, func(): options.popup_centered(Vector2i(540,560)), 36)
-	_icon_button("hilfe", "Hilfe", row, func(): tips.popup_centered(Vector2i(700,520)), 36)
-	_icon_button("beenden", "Speichern und beenden (Strg+Q)", row, func(): quit_dialog.popup_centered(), 36)
+	_icon_button("buch", "Dorfbuch: Forschung, Gemeindekasse, Nachbardörfer, Chronik und Hilfe (B)", row, func(): _popup(book, Vector2i(760,620)); _update_ui(), 36)
+	_icon_button("optionen", "Optionen", row, func(): _popup(options, Vector2i(540,560)), 36)
+	# The way out carries its name and a colour of its own.
+	var leave := _icon_button("beenden", "Speichern, Hilfe, Optionen und Spiel beenden (Esc oder Strg+Q)", row, _open_menu, 36)
+	leave.text = "Beenden"
+	leave.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	leave.custom_minimum_size.x = 112
+	var leave_style: StyleBoxFlat = ui_theme.get_stylebox("normal", "Button").duplicate()
+	leave_style.bg_color = Color("f0c9a8")
+	leave.add_theme_stylebox_override("normal", leave_style)
 	# --- left tool bar: modes, building categories, quick actions
-	var left := _panel(Vector2(10,84),Vector2(52,600),layer,"left")
+	var left: Container = _panel(Vector2(10,84),Vector2(52,0),layer,"left")
 	_tight(left, 6)
-	left.add_theme_constant_override("separation", 3)
+	# Wraps into further columns where the screen is too low for one.
+	left_flow = VFlowContainer.new()
+	left_flow.add_theme_constant_override("v_separation", 3)
+	left_flow.add_theme_constant_override("h_separation", 3)
+	left.add_child(left_flow)
+	left = left_flow
 	for tool in ["Bauen","Info","Bewegen","Abriss"]:
 		var tip: String = {"Bauen":"Bauen: Baumenü öffnen","Info":"Info: Gebäude, Waldlinge und Tiere anklicken","Bewegen":"Bewegen: Gebäude anklicken, dann Zielplatz","Abriss":"Abriss: Gebäude entfernen (Hälfte der Kosten zurück)"}[tool]
 		tool_buttons[tool] = _icon_button(TOOL_ICONS[tool], tip, left, func():
@@ -405,7 +431,6 @@ func _setup_ui() -> void:
 		_update_ui())
 	_icon_button("sammeln", "Waldspaziergang: Holz, Stein, Nahrung und Münzen sammeln", left, func(): village.gather(); _update_ui())
 	_icon_button("verkaufen", "Händler: die vollste Ware verkaufen", left, func(): village.sell(); _update_ui())
-	_icon_button("speichern", "Speichern (F5)", left, _save)
 	# --- fold-out build menu
 	var drawer_box := _panel(Vector2(76,84),Vector2(272,600),layer,"drawer")
 	drawer = drawer_box.get_parent()
@@ -417,7 +442,7 @@ func _setup_ui() -> void:
 	var close := _button("×", head, func(): drawer_open = false; drawer.visible = false)
 	close.tooltip_text = "Baumenü einklappen"
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(262,300)
+	scroll.custom_minimum_size = Vector2(262,120)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	drawer_box.add_child(scroll)
@@ -439,16 +464,23 @@ func _setup_ui() -> void:
 	catalog_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	catalog_info.custom_minimum_size = Vector2(240, 96)
 	drawer.visible = false
-	var right := _panel(Vector2(1040,84),Vector2(300,475),layer,"right")
+	var right := _panel(Vector2(1040,84),Vector2(300,0),layer,"right")
 	var tabs := TabContainer.new()
 	right_tabs = tabs
-	tabs.custom_minimum_size = Vector2(268,440)
+	tabs.custom_minimum_size.x = 268
+	tabs.tab_changed.connect(func(_tab): _layout_ui.call_deferred())
 	right.add_child(tabs)
 	for page in ["Aufträge","Gebäude","Bewohner","Lager"]:
+		# Long pages scroll instead of running off the screen.
+		var page_scroll := ScrollContainer.new()
+		page_scroll.name = page
+		page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		tabs.add_child(page_scroll)
 		var content := VBoxContainer.new()
-		content.name = page
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		content.add_theme_constant_override("separation",9)
-		tabs.add_child(content)
+		content.minimum_size_changed.connect(func(): _layout_ui.call_deferred())
+		page_scroll.add_child(content)
 		if page == "Aufträge":
 			quest_label = _label("",content)
 			quest_label.custom_minimum_size.x = 209
@@ -525,6 +557,14 @@ func _setup_ui() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.custom_minimum_size.x = 540
+	pause_sign = _button("Pausiert – hier klicken oder Leertaste, dann geht es weiter", layer, func(): village.speed = 1; _update_ui())
+	pause_sign.theme = ui_theme
+	pause_sign.focus_mode = Control.FOCUS_NONE
+	pause_sign.add_theme_font_size_override("font_size", 20)
+	var pause_style: StyleBoxFlat = leave_style.duplicate()
+	pause_style.content_margin_left = 22
+	pause_style.content_margin_right = 22
+	pause_sign.add_theme_stylebox_override("normal", pause_style)
 	reset_dialog = ConfirmationDialog.new()
 	reset_dialog.theme = ui_theme
 	reset_dialog.title = "Ein neues Dorf?"
@@ -542,8 +582,14 @@ func _setup_ui() -> void:
 	layer.add_child(reset_dialog)
 	quit_dialog = ConfirmationDialog.new()
 	quit_dialog.theme = ui_theme
-	quit_dialog.title = "Mooswinkel beenden?"
-	quit_dialog.dialog_text = "Dein Dorf wird gespeichert und das Spiel geschlossen."
+	quit_dialog.title = "Menü"
+	var menu_box := VBoxContainer.new()
+	menu_box.add_theme_constant_override("separation", 8)
+	quit_dialog.add_child(menu_box)
+	for entry in [["Jetzt speichern (F5)", _save], ["Optionen", func(): _popup(options, Vector2i(540,560))], ["Hilfe", func(): _popup(tips, Vector2i(720,620))]]:
+		var entry_button := _button(entry[0], menu_box, func(): quit_dialog.hide(); entry[1].call(); _update_ui())
+		entry_button.custom_minimum_size = Vector2(360, 44)
+	_label("Beim Beenden wird dein Dorf automatisch gespeichert.", menu_box, 13)
 	quit_dialog.ok_button_text = "Speichern und beenden"
 	quit_dialog.cancel_button_text = "Weiterspielen"
 	quit_dialog.confirmed.connect(quit_game)
@@ -552,7 +598,11 @@ func _setup_ui() -> void:
 	tips.theme = ui_theme
 	tips.title = "Willkommen in Mooswinkel"
 	tips.ok_button_text = "Los geht's"
-	tips.dialog_text = "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Freie Waldlinge säen, gießen und ernten die Beete und bringen\ndie Körbe nach Hause. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. Rechtsklick erntet reife Beete sofort.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
+	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Freie Waldlinge säen, gießen und ernten die Beete und bringen\ndie Körbe nach Hause. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. Rechtsklick erntet reife Beete sofort.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
+	var tips_scroll := ScrollContainer.new()
+	tips_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tips.add_child(tips_scroll)
+	_label(tips_text, tips_scroll)
 	layer.add_child(tips)
 	_setup_options(layer)
 	_setup_book(layer)
@@ -565,7 +615,11 @@ func _setup_options(layer: CanvasLayer) -> void:
 	options.ok_button_text = "Fertig"
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation",10)
-	options.add_child(box)
+	var options_scroll := ScrollContainer.new()
+	options_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	options.add_child(options_scroll)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options_scroll.add_child(box)
 	var sound := CheckBox.new()
 	sound.text = "Klang einschalten"
 	sound.button_pressed = sound_on
@@ -606,7 +660,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 		box.add_child(check)
 		check.toggled.connect(func(on):
 			match flag[1]:
-				"fullscreen": get_window().mode = Window.MODE_FULLSCREEN if on else Window.MODE_WINDOWED
+				"fullscreen": _set_fullscreen(on)
 				"dark": dark = on
 				"grid": grid = on; world.ground_revision = -1
 				"status": show_status = on
@@ -617,7 +671,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 			if child is CheckBox and child.has_meta("flag"):
 				var value := false
 				match child.get_meta("flag"):
-					"fullscreen": value = get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
+					"fullscreen": value = _is_fullscreen()
 					"dark": value = dark
 					"grid": value = grid
 					"status": value = show_status
@@ -804,6 +858,7 @@ func _update_ui() -> void:
 	for e in Content.EVENTS:
 		if Society.event_active(village, e.key): happening = " · " + e.label
 	clock_label.text = "Tag %d · %02d:%02d%s" % [village.season_day(),int(fmod(village.elapsed/240*24+7,24)),int(fmod(village.elapsed,10)*6),happening]
+	pause_sign.visible = village.speed == 0
 	for value in speed_buttons:
 		speed_buttons[value].modulate = Color(0.75,0.95,0.7) if float(value) == village.speed else Color.WHITE
 	status.text = village.notice
@@ -1042,7 +1097,7 @@ func _setup_book(layer: CanvasLayer) -> void:
 	book.title = "Dorfbuch von Mooswinkel"
 	book.ok_button_text = "Schließen"
 	var tabs := TabContainer.new()
-	tabs.custom_minimum_size = Vector2(720, 520)
+	tabs.custom_minimum_size = Vector2(720, 360)
 	book.add_child(tabs)
 	book_tabs = tabs
 	# Research
@@ -1197,7 +1252,8 @@ func _update_book() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
+		if event.keycode == KEY_ESCAPE and not drawer_open and moving.x < 0 and mode == "Info": _open_menu()
+		elif event.keycode == KEY_ESCAPE:
 			drawer_open = false
 			drawer.visible = false
 			moving = Vector2i(-1,-1)
@@ -1205,9 +1261,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			inspected_resident = -1
 			world.selected_resident = -1
 		if event.keycode == KEY_F5: _save()
-		if event.keycode == KEY_B: book.popup_centered(Vector2i(760,620))
-		if event.keycode == KEY_Q and event.ctrl_pressed: quit_dialog.popup_centered()
-		if event.keycode == KEY_F11: get_window().mode = Window.MODE_WINDOWED if get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN] else Window.MODE_FULLSCREEN
+		if event.keycode == KEY_B: _popup(book, Vector2i(760,620))
+		if event.keycode == KEY_Q and event.ctrl_pressed: _open_menu()
+		if event.keycode == KEY_F11: _set_fullscreen(not _is_fullscreen())
 		if event.keycode == KEY_SPACE: village.speed = 1 if village.speed == 0 else 0
 		if event.keycode == KEY_G: grid = not grid; world.ground_revision = -1
 		if event.keycode == KEY_HOME: camera.position = cell_pos(Vector2i(14,11))
@@ -1451,22 +1507,61 @@ func _apply_scale() -> void:
 	get_window().content_scale_factor = ui_scale
 	_layout_ui()
 
+## Dialogs never grow beyond the screen.
+func _popup(dialog: Window, wanted: Vector2i) -> void:
+	dialog.popup_centered_clamped(wanted, 0.88)
+
+func _open_menu() -> void:
+	quit_dialog.popup_centered()
+
+func _is_fullscreen() -> bool:
+	return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+
+## The window goes back to a size that fits the screen it is on (small
+## laptops, Windows scaling, taskbar), centred there.
+func _set_fullscreen(on: bool) -> void:
+	var window := get_window()
+	if on:
+		window.mode = Window.MODE_FULLSCREEN
+		return
+	var usable := DisplayServer.screen_get_usable_rect(window.current_screen)
+	window.mode = Window.MODE_WINDOWED
+	window.size = Vector2i(1366, 824).min(Vector2i(Vector2(usable.size) * 0.92))
+	window.position = usable.position + (usable.size - window.size) / 2
+
 func _layout_ui() -> void:
 	if layout_panels.size() < 5: return
 	var extent := get_viewport_rect().size
 	var top: Control = layout_panels.top
 	top.custom_minimum_size.x = extent.x-20
-	top.size.x = extent.x-20
+	# The logo gives way before the bar needs a second row.
+	var one_row := top_goods.get_combined_minimum_size().x + top_controls.get_combined_minimum_size().x + 8 + 16
+	if not logo.visible: one_row += logo.custom_minimum_size.x + 8
+	logo.visible = one_row <= extent.x - 20
+	top.size = Vector2(extent.x-20, 0)
+	var y := top.position.y + top.size.y + 10
+	var room := extent.y - y - 10
 	var right: Control = layout_panels.right
-	right.position = Vector2(extent.x-right.size.x-10, 84)
+	var page: ScrollContainer = right_tabs.get_current_tab_control()
+	var page_min: Vector2 = page.get_child(0).get_combined_minimum_size()
+	var page_room := room - 24 - right_tabs.get_tab_bar().size.y - 12
+	page.custom_minimum_size = Vector2(page_min.x + (10 if page_min.y > page_room else 0), minf(page_min.y, page_room))
+	right.size = Vector2.ZERO
+	right.position = Vector2(extent.x-right.size.x-10, y)
 	var left: Control = layout_panels.left
-	left.position = Vector2(10, 84)
+	left.position = Vector2(10, y)
+	var wanted := -3.0
+	for child in left_flow.get_children(): wanted += child.get_combined_minimum_size().y + 3
+	left_flow.custom_minimum_size.y = minf(wanted, room - 12)
+	left.size = Vector2.ZERO
 	var drawer_panel: Control = layout_panels.drawer
-	drawer_panel.position = Vector2(76, 84)
-	drawer_panel.custom_minimum_size.y = extent.y-104
-	drawer_panel.size.y = extent.y-104
+	drawer_panel.position = Vector2(left.position.x + left.size.x + 8, y)
+	drawer_panel.custom_minimum_size.y = room
+	drawer_panel.size.y = room
 	var bottom: Control = layout_panels.bottom
 	bottom.position = Vector2((extent.x-bottom.size.x)*0.5, extent.y-bottom.size.y-14)
+	pause_sign.size = Vector2.ZERO
+	pause_sign.position = Vector2((extent.x-pause_sign.size.x)*0.5, y + 6)
 
 # ------------------------------------------------------------------ mini-games
 

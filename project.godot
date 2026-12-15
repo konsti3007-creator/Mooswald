@@ -29,6 +29,7 @@ config/icon="res://assets/branding/icon.png"
 window/size/viewport_width=1366
 window/size/viewport_height=824
 window/size/mode=3
+window/size/initial_position_type=3
 window/size/window_width_override=1366
 window/size/window_height_override=824
 window/stretch/mode="canvas_items"

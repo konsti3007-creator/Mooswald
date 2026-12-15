@@ -1,0 +1,3 @@
+# Godot writes these files with LF; without this rule Windows shows them all as changed.
+*.import text eol=lf
+*.cmd text eol=crlf
