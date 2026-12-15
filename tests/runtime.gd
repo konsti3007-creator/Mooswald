@@ -29,6 +29,80 @@ func summary(v) -> String:
 	for c in v.buildings: bs.append([c, v.buildings[c].type, v.buildings[c].id, v.buildings[c].tier, snappedf(v.buildings[c].progress, 0.001)])
 	return JSON.stringify([v.resources, v.xp, v.quest, rows, bs, snappedf(v.elapsed, 0.01)])
 
+## Carts drive over the roads to the map edge and back, without a new
+## search every frame, and leave travel time and save file alone.
+func check_caravan(game) -> void:
+	var old = game.village
+	var v = game.Model.new()
+	game.village = v
+	v.insert(Vector2i(14, 20), "Kontor")
+	v.insert(Vector2i(8, 19), "Haus")  # in the way of the straight line
+	for x in range(4, 18): v.insert(Vector2i(x, 23), "Weg")
+	for y in range(0, 23): v.insert(Vector2i(4, y), "Weg")
+	v.insert(Vector2i(14, 22), "Weg")
+	var car := {"to": "rebenau", "good": "brot", "amount": 5, "coins": 10, "t": 160.0, "total": 160.0, "back": {}}
+	v.caravans.append(car)
+	var saved := JSON.stringify(v.serialize())
+	game.world.rebuild()
+	var node = game.world.caravan_nodes[0]
+	var out: Array = []
+	var sides := {}
+	var cells: Array = node.data.cells
+	check(cells[-1] == Vector2i(4, 0) and cells.all(v.has_road), "Cart takes the road to the map edge")
+	for i in range(161):
+		car.t = 160.0 - i
+		game.world.sync()
+		if i == 10: check(is_same(node.data.cells, cells), "Cart way is searched once, not every frame")
+		if not node.visible: continue
+		var at := Vector2(node.position.x / 72.0 + node.position.y / 36.0, node.position.y / 36.0 - node.position.x / 72.0)
+		var c := Vector2i(at.round())
+		check(not v.inside(c) or v.has_road(c), "Cart stays on the road: %s" % at)
+		if i < 80: out.append(at)
+		elif i > 120: sides[signf(node.data.heading.x)] = true
+	check(out.size() > 30 and out[-1].y < -1.0, "Cart leaves over the map edge")
+	check(sides.size() == 2, "Cart turns with the road")
+	car.t = 160.0
+	check(JSON.stringify(v.serialize()) == saved, "Cart display leaves the save file alone")
+	# Without roads: around buildings and water.
+	for c in v.buildings.keys(): if v.has_road(c): v.remove(c, false)
+	for y in range(12, 30): v.insert(Vector2i(10, y), "Wildbaum")
+	game.world.rebuild()
+	node = game.world.caravan_nodes[0]
+	check(node.data.cells[-1].x == 0 and node.data.cells.all(v.walkable), "Without roads the cart drives around obstacles")
+	for k in range(1, node.data.path.size() - 1):
+		for s in range(21):
+			var at: Vector2 = node.data.path[k - 1].lerp(node.data.path[k], s / 20.0)
+			check(v.walkable(Vector2i(at.round())), "Straightened way stays on free ground: %s" % at)
+	var turn: Vector2i = node.data.cells[node.data.cells.size() / 2]
+	v.insert(turn, "Wildbaum")
+	game.world.sync()
+	check(not node.data.cells.has(turn), "A new obstacle leads to a new way")
+	game.village = old
+	game.world.rebuild()
+
+## Woodlings on the very same spot are drawn side by side; the model stays.
+func check_spread(game) -> void:
+	var old = game.village
+	var v = game.Model.new()
+	game.village = v
+	v.insert(Vector2i(10, 10), "Haus")
+	v.buildings[Vector2i(10, 10)].tier = 2
+	v.tick(0.01)
+	for r in v.residents:
+		r.x = 10.0
+		r.y = 11.7
+		r.anim = "putdown"
+	game.world.rebuild()
+	for i in range(60): game.world.update(0.016, 0.05)
+	var views: Array = game.world.resident_nodes.values()
+	check(views.size() == 4, "Four woodlings share the spot")
+	for a in views:
+		check(a.resident.x == 10.0 and a.resident.y == 11.7, "Spreading does not move the model")
+		check(a.offset.length() < 0.6, "Spread stays next to the spot")
+		for b in views: check(a == b or a.position.distance_to(b.position) > 12.0, "Woodlings at one spot do not overlap")
+	game.village = old
+	game.world.rebuild()
+
 func run() -> void:
 	for path in ["user://village_v1.json", "user://village_v1.json.bak", "user://village_v1.json.tmp"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -125,6 +199,8 @@ func run() -> void:
 	check(game.village.caravans.size() == 1 and game.village.resources.brot == 20, "Send button dispatches the caravan")
 	game.village.caravans.clear()
 	game.village.remove(Vector2i(30, 14), false)
+	check_caravan(game)
+	check_spread(game)
 	game.book.hide()
 	# Residents walk and work for 60 game seconds on legal ground.
 	var saw_work := false

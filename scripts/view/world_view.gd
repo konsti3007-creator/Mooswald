@@ -8,6 +8,7 @@ extends Node2D
 
 const Model = preload("res://scripts/village.gd")
 const WoodlingView = preload("res://scripts/view/woodling_view.gd")
+const Nav = preload("res://scripts/sim/navigation.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 const AnimalsView = preload("res://scripts/view/animals_view.gd")
 const Content = preload("res://scripts/data/content.gd")
@@ -55,6 +56,11 @@ var lights: Layer
 var fireflies: Array = []
 var pen_fronts: Dictionary = {}
 var caravan_nodes: Array = []
+const CART_SPEED := 1.0  # cells per game second
+const CART_BEYOND := 3.0  # cells a cart drives on past the map edge
+# Standing places for woodlings sharing one spot: x along the wall, y away from it.
+const SPREAD := [Vector2(0, 0), Vector2(0.38, 0.38), Vector2(-0.45, 0), Vector2(-0.15, 0.5), Vector2(-0.6, 0.3)]
+var spread_slots: Dictionary = {}  # Vector3i(spot, place) -> resident id
 var night := 0.0  # 0 by day, 1 at night; buildings fade into their night picture
 var crop_art: Dictionary = {}
 var surround_cache: Dictionary = {}  # building id -> picture names around it
@@ -140,6 +146,7 @@ func rebuild() -> void:
 	pen_fronts.clear()
 	for n in caravan_nodes: n.queue_free()
 	caravan_nodes.clear()
+	spread_slots.clear()
 	if animals_view: animals_view.reset()
 	scenery_nodes.clear()
 	particles.clear()
@@ -197,6 +204,7 @@ func sync() -> void:
 		if view.resident != r: view.setup(r, self)
 	for id in resident_nodes.keys():
 		if not rseen.has(id):
+			spread_slots.erase(resident_nodes[id].place)
 			resident_nodes[id].queue_free()
 			resident_nodes.erase(id)
 	_sync_scenery()
@@ -263,6 +271,7 @@ func update(delta: float, game_delta: float) -> void:
 	for node in scenery_nodes: node.queue_redraw()  # forest edge follows the seasons
 	for view in resident_nodes.values():
 		view.selected = view.resident.id == selected_resident
+		_spread(view, game_delta)
 		view.refresh(visual_time)
 	water_layer.queue_redraw()
 	overlay.queue_redraw()
@@ -275,7 +284,7 @@ func _update_focus(v) -> void:
 	if selected_resident >= 0:
 		for r in v.residents:
 			if r.id == selected_resident:
-				var p := grid_to_screen(Vector2(r.x, r.y))
+				var p: Vector2 = resident_nodes[r.id].position
 				focus_rect = Rect2(p - Vector2(16, 70), Vector2(32, 72))
 	elif v.buildings.has(game.inspected):
 		var b: Dictionary = v.buildings[game.inspected]
@@ -998,12 +1007,14 @@ func _prop(node: ObjectNode, kind: String, p: Vector2) -> void:
 
 ## Caravan cart on its way to or from the neighbours.
 func _caravan(node: ObjectNode) -> void:
-	var dir: float = -1.0 if node.data.get("home", false) else 1.0
+	# Drawn facing left; mirrored and sheared along the driving direction.
+	var heading: Vector2 = node.data.heading
+	var dir := -signf(heading.x)
 	var bob := sin(visual_time * 9.0) * 0.8
 	var line := Color("4b2f1e")
 	node.draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.5))
 	node.draw_circle(Vector2.ZERO, 16.0, Color(0.2, 0.25, 0.15, 0.25))
-	node.draw_set_transform(Vector2.ZERO, 0, Vector2(1.5, 1.5))
+	node.draw_set_transform_matrix(Transform2D(Vector2(1.5, 1.5 * heading.y / heading.x), Vector2(0, 1.5), Vector2.ZERO))
 	var body := Vector2(dir * 6.0, -10.0 + bob)
 	node.draw_rect(Rect2(body - Vector2(12, 6), Vector2(24, 9)), Color("9a6a3c"))
 	node.draw_rect(Rect2(body - Vector2(12, 6), Vector2(24, 9)), line, false, 1.2)
@@ -1020,31 +1031,138 @@ func _caravan(node: ObjectNode) -> void:
 	node.draw_colored_polygon(PackedVector2Array([puller + Vector2(-5, -17), puller + Vector2(0, -25), puller + Vector2(5, -17)]), Color("8a5a32"))
 	node.draw_set_transform(Vector2.ZERO)
 
-## Carts are seen leaving to the western forest edge and coming home.
+## Carts are seen leaving over the village roads to the map edge and coming
+## home the same way. Pure display: the travel time is the model's.
 func _sync_caravans(v) -> void:
-	while caravan_nodes.size() < v.caravans.size():
-		var node := ObjectNode.new()
-		node.world = self
-		objects.add_child(node)
-		caravan_nodes.append(node)
-	while caravan_nodes.size() > v.caravans.size():
-		caravan_nodes.pop_back().queue_free()
-	var office := Vector2(-1, -1)
-	for c in v.buildings:
-		if v.buildings[c].type == "Kontor": office = Vector2(c) + Vector2(0.5, 2.3)
-	for i in range(caravan_nodes.size()):
+	for node in caravan_nodes.duplicate():
+		if not v.caravans.any(func(car): return is_same(car, node.data.car)):
+			caravan_nodes.erase(node)
+			node.queue_free()
+	var office := Vector2i(-1, -1)
+	if not v.caravans.is_empty():
+		for c in v.buildings:
+			if v.buildings[c].type == "Kontor": office = c
+	for i in range(v.caravans.size()):
 		var car: Dictionary = v.caravans[i]
-		var f: float = 1.0 - float(car.t) / maxf(1.0, float(car.total))
-		var leg := 0.16
-		var k := -1.0
-		if f < leg: k = f / leg
-		elif f > 1.0 - leg: k = (1.0 - f) / leg
+		# The model keeps the order and appends, so node i belongs to caravan i.
+		if i == caravan_nodes.size():
+			var fresh := ObjectNode.new()
+			fresh.world = self
+			fresh.data = {"type": "Caravan", "id": -1000 - i, "car": car, "heading": Vector2(-1, -0.5)}
+			objects.add_child(fresh)
+			caravan_nodes.append(fresh)
 		var node: ObjectNode = caravan_nodes[i]
-		node.visible = k >= 0.0 and office.x >= 0
-		var edge := Vector2(-3.0, office.y + float(str(car.to).hash() % 5 - 2) * 2.0)
-		node.position = grid_to_screen(office.lerp(edge, k))
-		node.data = {"type": "Caravan", "id": -1000 - i, "home": f > 0.5}
+		node.visible = office.x >= 0
+		if not node.visible: continue
+		var home: bool = float(car.t) < float(car.total) * 0.5
+		var d := node.data
+		# One search per direction; again only if the office moved or something was built in the way.
+		if d.get("home") != home or d.get("office") != office or (d.revision != v.revision and not d.cells.all(v.walkable)):
+			d.home = home
+			d.office = office
+			d.cells = _caravan_cells(v, office, str(car.to))
+			d.path = _caravan_path(v, d.cells, office)
+			d.length = 0.0
+			for k in range(1, d.path.size()): d.length += d.path[k - 1].distance_to(d.path[k])
+		d.revision = v.revision
+		# A very long way is driven faster, so the cart is always out of sight at half time.
+		var speed := maxf(CART_SPEED, float(d.length) / (0.45 * maxf(1.0, float(car.total))))
+		var left: float = (float(car.t) if home else float(car.total) - float(car.t)) * speed
+		node.visible = left < float(d.length)
+		if not node.visible: continue
+		var k := 1
+		while k < d.path.size() - 1 and left > d.path[k - 1].distance_to(d.path[k]):
+			left -= d.path[k - 1].distance_to(d.path[k])
+			k += 1
+		var a: Vector2 = d.path[k - 1]
+		var b: Vector2 = d.path[k]
+		node.position = grid_to_screen(a.move_toward(b, left))
+		var heading := grid_to_screen(a - b if home else b - a)
+		# Straight up or down the screen keeps the side the cart was showing.
+		if absf(heading.x) < 1.0: heading.x = signf(d.heading.x)
+		d.heading = Vector2(heading.x, clampf(heading.y, -absf(heading.x) * 0.5, absf(heading.x) * 0.5))
 		node.queue_redraw()
+
+## Cells from the trade office to the map edge: to a road at the edge
+## or to the western forest, whichever crosses less meadow. Empty if walled in.
+func _caravan_cells(v, office: Vector2i, to: String) -> Array[Vector2i]:
+	var best: Array[Vector2i] = []
+	var doors: Array[Vector2i] = v.entrances(office)
+	if doors.is_empty(): return best
+	# Start on a road if one touches the office, otherwise on the side facing the player.
+	var rank := func(c: Vector2i) -> int: return c.x + c.y + (1000 if v.has_road(c) else 0)
+	var start: Vector2i = doors.reduce(func(m, c): return c if rank.call(c) > rank.call(m) else m)
+	var row := office.y + 2 + (to.hash() % 5 - 2) * 2  # every neighbour has its own gap in the forest
+	var west := Vector2i(-1, -1)
+	var goals := {}  # map side -> nearest road cell there
+	for y in range(v.SIZE.y):
+		for x in range(v.SIZE.x):
+			if x > 0 and y > 0 and x < v.SIZE.x - 1 and y < v.SIZE.y - 1: continue
+			var c := Vector2i(x, y)
+			if not Nav.reachable(v, start, c): continue
+			if x == 0 and (west.x < 0 or absi(y - row) < absi(west.y - row)): west = c
+			var side := _edge_side(c)
+			if v.has_road(c) and (not goals.has(side) or start.distance_squared_to(c) < start.distance_squared_to(goals[side])): goals[side] = c
+	if west.x == 0: goals.west = west
+	var best_cost := INF
+	for goal in goals.values():
+		var cells: Array[Vector2i] = [start]
+		cells.append_array(v.route(start, goal))
+		var meadow := cells.filter(func(c): return not v.has_road(c)).size()
+		if meadow * 1000 + cells.size() < best_cost:
+			best_cost = meadow * 1000 + cells.size()
+			best = cells
+	return best
+
+## Way points of a cart, ending beyond the map edge. Roads are followed
+## cell by cell, meadow stretches are cut straight.
+func _caravan_path(v, cells: Array[Vector2i], office: Vector2i) -> Array[Vector2]:
+	# Walled in: straight to the western edge, rather than no cart at all.
+	if cells.is_empty(): return [Vector2(office) + Vector2(0.5, 2.3), Vector2(-CART_BEYOND, office.y + 2.3)]
+	var path: Array[Vector2] = [Vector2(cells[0])]
+	var i := 0
+	while i < cells.size() - 1:
+		var j := i + 1
+		while j < cells.size() - 1 and not v.has_road(cells[i]) and not v.has_road(cells[j]) and Nav.clear(v, cells[i], cells[j + 1]): j += 1
+		path.append(Vector2(cells[j]))
+		i = j
+	var end: Vector2i = cells[-1]
+	path.append(Vector2(end) + _edge_side(end) * CART_BEYOND)
+	return path
+
+## Direction in which a border cell leaves the map.
+func _edge_side(c: Vector2i) -> Vector2:
+	if c.x == 0: return Vector2.LEFT
+	if c.y == 0: return Vector2.UP
+	return Vector2.RIGHT if c.x == Model.SIZE.x - 1 else Vector2.DOWN
+
+## Woodlings handing over goods (or resting) at the same spot stand side by
+## side. Display only: the model keeps them on the exact spot.
+func _spread(view: Node2D, game_delta: float) -> void:
+	var r: Dictionary = view.resident
+	var at := Vector2(r.x, r.y)
+	var standing := true
+	if r.anim in ["walk", "carry_walk"] and not r.path.is_empty():
+		# The last steps already lead to the free place.
+		standing = at.distance_to(r.path[-1]) < 0.7
+		at = r.path[-1]
+	var spot := Vector2i((at * 10.0).round())
+	if not standing or view.place.x != spot.x or view.place.y != spot.y:
+		spread_slots.erase(view.place)
+		view.place = WoodlingView.NO_PLACE
+		if standing:
+			var n := 0
+			while spread_slots.has(Vector3i(spot.x, spot.y, n)): n += 1
+			view.place = Vector3i(spot.x, spot.y, n)
+			spread_slots[view.place] = r.id
+	var goal := Vector2.ZERO
+	if standing:
+		# Work spots are pulled from the cell centre towards their building.
+		var pull := at - at.round()
+		var wall := Vector2(signf(pull.x), 0) if absf(pull.x) > absf(pull.y) else Vector2(0, signf(pull.y) if pull.y != 0.0 else -1.0)
+		var place: Vector2 = SPREAD[view.place.z % SPREAD.size()]
+		goal = Vector2(wall.y, wall.x) * place.x - wall * place.y
+	view.offset = view.offset.move_toward(goal, game_delta * 0.6)
 
 ## Dresses a building up with small pictures that fit its neighbourhood
 ## (water, forest, road, other houses, rocks). Recomputed when the world changes.

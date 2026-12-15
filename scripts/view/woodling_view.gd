@@ -10,6 +10,8 @@ extends Node2D
 const Rig = preload("res://scripts/anim/woodling_rig.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 
+const NO_PLACE := Vector3i(-1, -1, -1)
+
 static var rig = Rig.new()
 
 var resident: Dictionary = {}
@@ -18,6 +20,8 @@ var key := ""
 var selected := false
 var bubble := ""
 var display_dir := 0.0
+var place := NO_PLACE  # standing place at a shared spot (world_view._spread)
+var offset := Vector2.ZERO  # drawn this far from the model position, in cells
 
 func setup(r: Dictionary, w) -> void:
 	resident = r
@@ -41,7 +45,7 @@ func frame_info() -> Array:
 
 func refresh(time: float) -> void:
 	var r := resident
-	position = world.grid_to_screen(Vector2(r.x, r.y))
+	position = world.grid_to_screen(Vector2(r.x, r.y) + offset)
 	display_dir = _quantise(r.facing)
 	var info := frame_info()
 	var b := ""
