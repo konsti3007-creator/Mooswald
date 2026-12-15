@@ -23,6 +23,9 @@ func _ready() -> void:
 	streams.work_press = _make(0.14, func(t, n): return sin(TAU * 90.0 * t) * 0.4 * exp(-t * 25.0))
 	streams.work_bubble = _make(0.12, func(t, n): return sin(TAU * (500.0 + 900.0 * t) * t) * 0.2 * exp(-t * 20.0))
 	streams.work_stir = streams.work_bubble
+	streams.mini_hit = _make(0.3, func(t, _n): return (sin(TAU * 880.0 * t) * exp(-t * 14.0) + (sin(TAU * 1175.0 * t) * exp(-(t - 0.07) * 14.0) if t > 0.07 else 0.0)) * 0.25)
+	streams.mini_miss = _make(0.25, func(t, _n): return sin(TAU * (190.0 - 160.0 * t) * t) * 0.45 * exp(-t * 14.0))
+	streams.mini_done = _make(0.8, func(t, _n): return (sin(TAU * 587.0 * t) * exp(-t * 7.0) + (sin(TAU * 784.0 * t) * exp(-(t - 0.12) * 7.0) if t > 0.12 else 0.0) + (sin(TAU * 1175.0 * t) * exp(-(t - 0.24) * 6.0) if t > 0.24 else 0.0)) * 0.2)
 	for i in range(10):
 		var player := AudioStreamPlayer2D.new()
 		player.bus = "SFX"
@@ -92,3 +95,83 @@ static func ambience() -> AudioStreamWAV:
 		bytes.encode_s16(i * 2, int(clampf(value, -1, 1) * 32767))
 	wave.data = bytes
 	return wave
+
+# ------------------------------------------------------------------ music
+
+const MUSIC_RATE := 16000
+const STEP := 0.5  # seconds per eighth note
+const BAR := 8  # eighth notes
+## Plucked accompaniment, one row per bar: bass and four harp notes (MIDI).
+const CHORDS := {
+	"G": [43, 55, 62, 67, 71], "Em": [40, 52, 59, 64, 67],
+	"C": [48, 55, 60, 64, 67], "D": [38, 57, 62, 64, 69],
+}
+const BARS := ["G", "Em", "C", "D", "G", "Em", "C", "G", "Em", "C", "G", "D", "G", "Em", "C", "D"]
+const HARP := [1, 2, 3, 4, 3, 2]  # chord note per eighth; the bar ends with a rest
+## Own pentatonic melody (G A B D E) for the wooden flute:
+## start in eighths, MIDI pitch, length in eighths.
+const MELODY := [
+	[0, 71, 3], [3, 74, 1], [4, 76, 3], [8, 74, 2], [10, 71, 2], [12, 67, 3],
+	[16, 67, 2], [18, 69, 2], [20, 76, 3], [24, 74, 3], [27, 71, 1], [28, 69, 3],
+	[32, 71, 3], [35, 74, 1], [36, 76, 3], [40, 74, 2], [42, 71, 2], [44, 67, 3],
+	[48, 69, 2], [50, 71, 1], [51, 69, 1], [52, 64, 3], [56, 67, 6],
+	[64, 76, 2], [66, 79, 2], [68, 76, 3], [72, 74, 1], [73, 76, 1], [74, 79, 4],
+	[80, 74, 3], [83, 71, 1], [84, 74, 3], [88, 69, 6],
+	[96, 71, 3], [99, 74, 1], [100, 76, 3], [104, 79, 2], [106, 76, 2], [108, 74, 3],
+	[112, 71, 2], [114, 69, 2], [116, 67, 3], [120, 69, 5],
+]
+
+## Calm background music: harp and wooden flute, 64 s loop. Takes a moment,
+## so the game calls it on a worker thread. Notes that ring past the end
+## continue at the beginning, which makes the loop seamless.
+static func music() -> AudioStreamWAV:
+	var step := int(STEP * MUSIC_RATE)
+	var mix := PackedFloat32Array()
+	mix.resize(BARS.size() * BAR * step)
+	var plucked := {}  # MIDI pitch -> samples
+	for bar in range(BARS.size()):
+		var chord: Array = CHORDS[BARS[bar]]
+		for pitch in chord:
+			if not plucked.has(pitch): plucked[pitch] = _pluck(pitch)
+		_add(mix, plucked[chord[0]], bar * BAR * step, 0.5)
+		for i in range(HARP.size()):
+			_add(mix, plucked[chord[HARP[i]]], (bar * BAR + i) * step, 0.34 if i % 2 == 0 else 0.24)
+	for note in MELODY: _add(mix, _flute(note[1], note[2] * STEP), note[0] * step, 0.3)
+	var peak := 0.001
+	for value in mix: peak = maxf(peak, absf(value))
+	var bytes := PackedByteArray()
+	bytes.resize(mix.size() * 2)
+	for i in range(mix.size()): bytes.encode_s16(i * 2, int(mix[i] / peak * 0.5 * 32767))
+	var wave := AudioStreamWAV.new()
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate = MUSIC_RATE
+	wave.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wave.loop_end = mix.size()
+	wave.data = bytes
+	return wave
+
+static func _add(mix: PackedFloat32Array, tone: PackedFloat32Array, start: int, gain: float) -> void:
+	var count := mix.size()
+	for i in range(tone.size()): mix[(start + i) % count] += tone[i] * gain
+
+static func _pluck(pitch: int) -> PackedFloat32Array:
+	var w := TAU * 440.0 * pow(2.0, (pitch - 69) / 12.0)
+	var tone := PackedFloat32Array()
+	tone.resize(int(2.5 * MUSIC_RATE))
+	for i in range(tone.size()):
+		var t := float(i) / MUSIC_RATE
+		var ring := exp(-t * 2.2)
+		tone[i] = (sin(w * t) * ring + sin(2.0 * w * t) * 0.3 * ring * ring + sin(3.0 * w * t) * 0.12 * ring * ring * ring) * minf(1.0, t / 0.006) * minf(1.0, (2.5 - t) / 0.3)
+	return tone
+
+static func _flute(pitch: int, seconds: float) -> PackedFloat32Array:
+	var w := TAU * 440.0 * pow(2.0, (pitch - 69) / 12.0)
+	var tone := PackedFloat32Array()
+	tone.resize(int((seconds + 0.15) * MUSIC_RATE))
+	for i in range(tone.size()):
+		var t := float(i) / MUSIC_RATE
+		# Soft breath-like start and end, vibrato grows on long notes.
+		var envelope := smoothstep(0.0, 0.09, t) * smoothstep(0.0, 0.25, seconds + 0.15 - t)
+		var phase := w * t + 0.35 * minf(t, 1.0) * sin(TAU * 4.6 * t)
+		tone[i] = (sin(phase) + 0.14 * sin(2.0 * phase) + 0.06 * sin(3.0 * phase)) * envelope
+	return tone

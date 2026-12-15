@@ -70,8 +70,10 @@ var trade_label: Label
 var upgrade_button: Button
 var production_button: Button
 var ambient: AudioStreamPlayer
+var music: AudioStreamPlayer
+var music_task := -1
 var sfx: Node
-var volumes := {"Master": 0.8, "Ambience": 0.6, "SFX": 0.8}
+var volumes := {"Master": 0.8, "Music": 0.5, "Ambience": 0.6, "SFX": 0.8}
 var sound_on := false
 var panels_visible := true
 var layout_panels: Dictionary = {}
@@ -625,7 +627,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 	sound.button_pressed = sound_on
 	sound.toggled.connect(func(on): sound_on = on; _apply_audio(); _save_settings())
 	box.add_child(sound)
-	for bus in [["Master","Gesamtlautstärke"],["Ambience","Waldatmosphäre"],["SFX","Arbeitsgeräusche"]]:
+	for bus in [["Master","Gesamtlautstärke"],["Music","Musik"],["Ambience","Waldatmosphäre"],["SFX","Arbeitsgeräusche"]]:
 		_label(bus[1],box,14)
 		var slider := HSlider.new()
 		slider.min_value = 0
@@ -634,6 +636,8 @@ func _setup_options(layer: CanvasLayer) -> void:
 		slider.value = volumes[bus[0]]
 		slider.custom_minimum_size.x = 420
 		slider.value_changed.connect(func(value): volumes[bus[0]] = value; _apply_audio(); _save_settings())
+		# The settings file is read after this dialog is built.
+		options.about_to_popup.connect(func(): slider.set_value_no_signal(volumes[bus[0]]))
 		box.add_child(slider)
 	var save_row := HBoxContainer.new()
 	box.add_child(save_row)
@@ -1472,7 +1476,7 @@ func _load_settings() -> void:
 # ------------------------------------------------------------------ audio
 
 func _setup_audio() -> void:
-	for bus in ["Ambience","SFX"]:
+	for bus in ["Music","Ambience","SFX"]:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count-1,bus)
@@ -1481,6 +1485,9 @@ func _setup_audio() -> void:
 	ambient.bus = "Ambience"
 	add_child(ambient)
 	ambient.stream = Sfx.ambience()
+	music = AudioStreamPlayer.new()
+	music.bus = "Music"
+	add_child(music)
 	sfx = Sfx.new()
 	add_child(sfx)
 
@@ -1490,9 +1497,26 @@ func _apply_audio() -> void:
 		if index >= 0:
 			AudioServer.set_bus_volume_db(index,linear_to_db(maxf(volumes[bus],0.0001)))
 			AudioServer.set_bus_mute(index,volumes[bus] <= 0.001)
-	if ambient != null:
-		if sound_on and not ambient.playing: ambient.play()
-		elif not sound_on and ambient.playing: ambient.stop()
+	if ambient == null: return
+	# The music takes a moment to generate: in the background, once sound is on.
+	if sound_on and music.stream == null and music_task < 0:
+		music_task = WorkerThreadPool.add_task(func(): _music_ready.call_deferred(Sfx.music()))
+	for player in [ambient, music]:
+		if sound_on and player.stream != null and not player.playing: player.play()
+		elif not sound_on and player.playing: player.stop()
+
+func _music_ready(stream: AudioStreamWAV) -> void:
+	_finish_music_task()
+	music.stream = stream
+	_apply_audio()
+
+## Every worker task has to be waited for, also when the game closes early.
+func _finish_music_task() -> void:
+	if music_task >= 0: WorkerThreadPool.wait_for_task_completion(music_task)
+	music_task = -1
+
+func _exit_tree() -> void:
+	_finish_music_task()
 
 func play_sfx(kind: String, at: Vector2) -> void:
 	if not sound_on or sfx == null: return
@@ -1580,11 +1604,15 @@ func _start_minigame() -> void:
 		village.notice = issue
 		return
 	minigame = Minigame.new()
+	minigame.theme = ui_theme
 	minigame.setup(kind)
+	_button("Doch nicht", minigame.choice, func(): minigame.queue_free(); minigame = null)
+	minigame.sound.connect(func(sound_kind: String): play_sfx(sound_kind, camera.position))
 	ui_layer.add_child(minigame)
 	minigame.position = (get_viewport().get_visible_rect().size - Minigame.SIZE) / 2
 	minigame.finished.connect(func(score: float):
-		Progress.minigame_reward(village, kind, score)
+		Progress.minigame_reward(village, kind, score, minigame.level)
+		play_sfx("mini_done", camera.position)
 		minigame.queue_free()
 		minigame = null
 		_update_ui())

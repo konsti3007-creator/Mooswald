@@ -102,6 +102,91 @@ func check_spread(game) -> void:
 		for b in views: check(a == b or a.position.distance_to(b.position) > 12.0, "Woodlings at one spot do not overlap")
 	game.village = old
 	game.world.rebuild()
+## The music starts with the sound switch; its loop has no click and no clipping.
+func check_music(game) -> void:
+	check(AudioServer.get_bus_index("Music") > 0 and game.volumes.has("Music"), "Music has its own bus and volume")
+	check(game.music.stream == null, "No music is generated while the sound is off")
+	game.sound_on = true
+	game._apply_audio()
+	for i in range(2000):
+		if game.music.stream != null: break
+		OS.delay_msec(10)
+		await process_frame
+	check(game.music.stream != null and game.music.playing, "Music plays once it is generated")
+	if game.music.stream == null: return
+	var data: PackedByteArray = game.music.stream.data
+	var count: int = data.size() / 2
+	check(game.music.stream.get_length() >= 55.0 and game.music.stream.loop_end == count, "Music loops over about a minute")
+	var peak := 0
+	var largest_step := 0
+	for i in range(1, count):
+		var value := data.decode_s16(i * 2)
+		peak = maxi(peak, absi(value))
+		largest_step = maxi(largest_step, absi(value - data.decode_s16(i * 2 - 2)))
+	var seam := absi(data.decode_s16(0) - data.decode_s16(data.size() - 2))
+	check(peak > 8000 and peak < 30000, "Music is audible and does not clip: %d" % peak)
+	check(largest_step < 6000 and seam * 4 < largest_step, "Music has no clicks, seam %d, largest step %d" % [seam, largest_step])
+	print("Music: %.1f s, peak %.2f, seam %.4f, largest step %.4f" % [game.music.stream.get_length(), peak / 32768.0, seam / 32768.0, largest_step / 32768.0])
+	game.sound_on = false
+	game._apply_audio()
+	check(not game.music.playing and not game.ambient.playing, "The sound switch also stops the music")
+	# Settings written before there was music still load.
+	var old := ConfigFile.new()
+	old.set_value("audio", "SFX", 0.3)
+	old.save(game.SETTINGS)
+	game._load_settings()
+	check(is_equal_approx(game.volumes.SFX, 0.3) and is_equal_approx(game.volumes.Music, 0.5), "Old settings load, music keeps its default")
+	game.volumes.Music = 0.25
+	game._save_settings()
+	game.volumes.Music = 0.9
+	game._load_settings()
+	check(is_equal_approx(game.volumes.Music, 0.25), "Music volume is saved")
+	game.options.popup_centered()
+	var shown: Array = []
+	for slider in game.options.find_children("*", "HSlider", true, false): shown.append(snappedf(slider.value, 0.01))
+	check(shown.slice(0, 4) == [0.8, 0.25, 0.6, 0.3], "Sliders show the loaded volumes: %s" % [shown])
+	game.options.hide()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.SETTINGS))
+
+func tap(screen_pos: Vector2) -> void:
+	for pressed in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.position = root.get_final_transform() * screen_pos
+		touch.pressed = pressed
+		Input.parse_input_event(touch)
+		Input.flush_buffered_events()
+		await process_frame
+
+## A whole mini-game by finger: real touch events, no direct calls.
+func check_mini_touch(game) -> void:
+	var cell := Vector2i(30, 14)
+	game.village.insert(cell, "Bergwerk")
+	game.inspected = cell
+	var ore: int = game.village.resources.erz
+	game._start_minigame()
+	await process_frame
+	var mini = game.minigame
+	await tap(mini.choice.get_child(2).get_global_rect().get_center())
+	check(mini.level == "schwer" and mini.picks == 4, "Finger chooses the difficulty")
+	if mini.level == "": mini.start("schwer")
+	for n in mini.nuggets: await tap(mini.position + mini.tile_rect(n).get_center())
+	check(mini.hits == 3 and mini.picks == 1, "Finger digs exactly once per tap: %d hits" % mini.hits)
+	mini.advance(2.0)
+	await process_frame
+	check(game.minigame == null and game.village.resources.erz == ore + 8, "Hard game pays more ore")
+	check(game.touches.is_empty(), "Taps in the mini-game do not reach the world")
+	# The other two games react to a tap anywhere in their window.
+	for kind in ["angeln", "backen"]:
+		mini = game.Minigame.new()
+		mini.setup(kind, 7)
+		game.ui_layer.add_child(mini)
+		mini.position = Vector2(300, 200)
+		mini.start("normal")
+		await tap(mini.position + Vector2(230, 147))
+		check(mini.round_index == 1, "Tap counts once: " + kind)
+		mini.free()
+	game.village.remove(cell, false)
+	game.inspected = Vector2i(-1, -1)
 
 func run() -> void:
 	for path in ["user://village_v1.json", "user://village_v1.json.bak", "user://village_v1.json.tmp"]:
@@ -143,6 +228,8 @@ func run() -> void:
 	for y in range(4): check(game.village.has_road(Vector2i(12, y)), "Drag drawing fills vertical gaps")
 	check(game.ambient.stream.data.size() > 0, "Generated ambient sound contains samples")
 	check(game.sfx.streams.has("chop") and game.sfx.streams.has("pick"), "Action sounds synthesised")
+	await check_music(game)
+	await check_mini_touch(game)
 	check(game.quit_dialog != null and game.quit_dialog.ok_button_text.begins_with("Speichern"), "Quit dialog saves before closing")
 	# Touch: one finger pans, two fingers zoom.
 	game.mode = "Info"

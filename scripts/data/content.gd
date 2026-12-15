@@ -332,3 +332,11 @@ const MINIGAMES := {
 	"schuerfen": {"label": "Schürfen", "building": "Bergwerk", "good": "erz", "max": 6, "bonus": {"gold": 1}},
 	"backen": {"label": "Backen", "building": "Baeckerei", "good": "brot", "max": 6, "bonus": {"nahrung": 3}},
 }
+
+## Difficulty of the mini-games: share of the goods, marker speed, width of
+## the target zone and number of picks for digging. The bonus stays the same.
+const MINI_LEVELS := {
+	"leicht": {"label": "Leicht", "reward": 0.7, "speed": 0.85, "width": 1.3, "picks": 6},
+	"normal": {"label": "Normal", "reward": 1.0, "speed": 1.0, "width": 1.0, "picks": 5},
+	"schwer": {"label": "Schwer", "reward": 1.35, "speed": 1.15, "width": 0.8, "picks": 4},
+}

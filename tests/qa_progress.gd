@@ -58,6 +58,9 @@ func _ready() -> void:
 	for kind in ["schuerfen", "angeln", "backen"]:
 		inspected = {"schuerfen": Vector2i(10,20), "angeln": Vector2i(20,12), "backen": Vector2i(13,20)}[kind]
 		_start_minigame()
+		for k in range(20): await get_tree().process_frame
+		_shot("p5_wahl_" + kind)
+		minigame.start("normal")
 		if kind == "schuerfen":
 			minigame.press(minigame.tile_rect(minigame.nuggets[0]).get_center())
 			for i in range(minigame.tiles.size()):

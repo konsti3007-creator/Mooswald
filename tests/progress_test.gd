@@ -19,7 +19,7 @@ func verify(ok: bool, label: String) -> void:
 func _initialize() -> void:
 	tables()
 	minigame_rewards()
-	minigame_play()
+	for level in Content.MINI_LEVELS: minigame_play(level)
 	mine_finds()
 	content()
 	persistence()
@@ -73,13 +73,28 @@ func minigame_rewards() -> void:
 	w.insert(Vector2i(8,4), "Baeckerei")
 	verify(Progress.minigame_reward(w, "schuerfen", 2.0 / 3.0) == {"erz": 4}, "Partial score pays a share, no bonus")
 	verify(Progress.minigame_reward(w, "backen", 1.0) == {"brot": 6, "nahrung": 3}, "Baking pays bread")
+	# Difficulty: easy pays less and hard pays more at every possible score.
+	for kind in Content.MINIGAMES:
+		for hits in [1, 2, 3]:
+			var paid := {}
+			for level in Content.MINI_LEVELS:
+				w.mini_time = {}
+				if kind == "angeln" and w.count("Angler") == 0: w.insert(Vector2i(12,4), "Angler")
+				paid[level] = Progress.minigame_reward(w, kind, hits / 3.0, level)[Content.MINIGAMES[kind].good]
+			verify(paid.leicht < paid.normal and paid.normal < paid.schwer, "Difficulty scales the reward: %s %s" % [kind, paid])
 
-func minigame_play() -> void:
+func minigame_play(level: String) -> void:
 	for kind in ["angeln", "backen", "schuerfen"]:
 		var results: Array = []
+		var sounds: Array = []
 		# Perfect play: click when the marker is inside the zone / dig the nuggets.
 		var g = Minigame.new()
 		g.setup(kind, 7)
+		g.sound.connect(func(sound_kind): sounds.append(sound_kind))
+		g.advance(5.0)
+		g.press(g.tile_rect(g.nuggets[0]).get_center() if kind == "schuerfen" else Vector2.ZERO)
+		verify(g.time == 0.0 and g.hits == 0 and sounds.is_empty(), "Nothing happens before the difficulty is chosen: " + kind)
+		g.start(level)
 		g.finished.connect(func(score): results.append(score))
 		var guard := 0
 		while results.is_empty() and guard < 5000:
@@ -88,11 +103,15 @@ func minigame_play() -> void:
 				if kind == "schuerfen": g.press(g.tile_rect(g.nuggets[g.hits]).get_center())
 				elif g.marker() >= g.zone.x + 0.02 and g.marker() <= g.zone.y - 0.02: g.press()
 			g.advance(0.01)
-		verify(results == [1.0], "Perfect play wins: " + kind)
+		verify(results == [1.0], "Perfect play wins: %s %s" % [kind, level])
+		verify(sounds == ["mini_hit", "mini_hit", "mini_hit"], "Hits are heard: " + kind)
 		g.free()
 		# Careless play: clicking at once (or only empty tiles) scores nothing.
 		var bad = Minigame.new()
 		bad.setup(kind, 7)
+		bad.start(level)
+		sounds.clear()
+		bad.sound.connect(func(sound_kind): sounds.append(sound_kind))
 		var lost: Array = []
 		bad.finished.connect(func(score): lost.append(score))
 		guard = 0
@@ -107,10 +126,12 @@ func minigame_play() -> void:
 				elif kind == "backen" and bad.time < 0.05: bad.press()
 				elif kind == "angeln" and (bad.marker() < bad.zone.x - 0.03 or bad.marker() > bad.zone.y + 0.03): bad.press()
 			bad.advance(0.01)
-		verify(lost == [0.0], "Careless play scores nothing: " + kind)
+		verify(lost == [0.0], "Careless play scores nothing: %s %s" % [kind, level])
+		verify(not sounds.is_empty() and not "mini_hit" in sounds, "Misses are heard: " + kind)
 		bad.free()
 	var burnt = Minigame.new()
 	burnt.setup("backen", 1)
+	burnt.start(level)
 	var out: Array = []
 	burnt.finished.connect(func(score): out.append(score))
 	for i in range(2000): burnt.advance(0.01)
