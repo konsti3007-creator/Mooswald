@@ -57,6 +57,8 @@ var fireflies: Array = []
 var pen_fronts: Dictionary = {}
 var caravan_nodes: Array = []
 const CART_SPEED := 1.0  # cells per game second
+const CART_ART: Texture2D = preload("res://assets/painted/teile/karawane.png")
+const CART_WIDTH := 68.0  # its donkey is as tall as those in the paddock
 const CART_BEYOND := 3.0  # cells a cart drives on past the map edge
 # Standing places for woodlings sharing one spot: x along the wall, y away from it.
 const SPREAD := [Vector2(0, 0), Vector2(0.38, 0.38), Vector2(-0.45, 0), Vector2(-0.15, 0.5), Vector2(-0.6, 0.3)]
@@ -1122,30 +1124,18 @@ func _prop(node: ObjectNode, kind: String, p: Vector2) -> void:
 			node.draw_colored_polygon(PackedVector2Array([at + Vector2(1, -57), at + Vector2(22, -53 + wave), at + Vector2(1, -44)]), flag)
 			node.draw_circle(at + Vector2(0, -59), 2.2, Color("e8c64a"))
 
-## Caravan cart on its way to or from the neighbours.
+## Caravan cart on its way to or from the neighbours. The picture faces the
+## lower left; mirrored for the right and tilted a little when driving uphill.
 func _caravan(node: ObjectNode) -> void:
-	# Drawn facing left; mirrored and sheared along the driving direction.
 	var heading: Vector2 = node.data.heading
 	var dir := -signf(heading.x)
-	var bob := sin(visual_time * 9.0) * 0.8
-	var line := Color("4b2f1e")
-	node.draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.5))
-	node.draw_circle(Vector2.ZERO, 16.0, Color(0.2, 0.25, 0.15, 0.25))
-	node.draw_set_transform_matrix(Transform2D(Vector2(1.5, 1.5 * heading.y / heading.x), Vector2(0, 1.5), Vector2.ZERO))
-	var body := Vector2(dir * 6.0, -10.0 + bob)
-	node.draw_rect(Rect2(body - Vector2(12, 6), Vector2(24, 9)), Color("9a6a3c"))
-	node.draw_rect(Rect2(body - Vector2(12, 6), Vector2(24, 9)), line, false, 1.2)
-	node.draw_colored_polygon(PackedVector2Array([body + Vector2(-12, -6), body + Vector2(-9, -19), body + Vector2(9, -19), body + Vector2(12, -6)]), Color("f1e6c8"))
-	node.draw_polyline(PackedVector2Array([body + Vector2(-12, -6), body + Vector2(-9, -19), body + Vector2(9, -19), body + Vector2(12, -6)]), line, 1.2, true)
-	for wx in [-7.0, 7.0]:
-		node.draw_circle(body + Vector2(wx, 5 - bob), 4.6, line)
-		node.draw_circle(body + Vector2(wx, 5 - bob), 2.8, Color("c9a26a"))
-	# The woodling who pulls the cart.
-	var puller := Vector2(-dir * 16.0, -2.0)
-	node.draw_line(body + Vector2(-dir * 12.0, 0), puller + Vector2(0, -9), line, 1.4)
-	node.draw_line(puller, puller + Vector2(0, -12), Color("7a9a4a"), 5.0)
-	node.draw_circle(puller + Vector2(0, -16), 4.2, Color("e9c9a0"))
-	node.draw_colored_polygon(PackedVector2Array([puller + Vector2(-5, -17), puller + Vector2(0, -25), puller + Vector2(5, -17)]), Color("8a5a32"))
+	var tex: Texture2D = CART_ART
+	var size := Vector2(CART_WIDTH, CART_WIDTH * tex.get_height() / tex.get_width())
+	node.draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.4))
+	node.draw_circle(Vector2.ZERO, CART_WIDTH * 0.42, Color(0.2, 0.25, 0.15, 0.25))
+	var tilt := 0.3 if heading.y < 0.0 else 0.0
+	node.draw_set_transform_matrix(Transform2D(Vector2(dir, tilt), Vector2(0, 1), Vector2(0, sin(visual_time * 9.0) * 0.6)))
+	node.draw_texture_rect(tex, Rect2(Vector2(-size.x * 0.5, -size.y * 0.86), size), false)
 	node.draw_set_transform(Vector2.ZERO)
 
 ## Carts are seen leaving over the village roads to the map edge and coming

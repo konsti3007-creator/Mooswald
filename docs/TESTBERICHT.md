@@ -6,13 +6,13 @@ Datum: 7. Dezember 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Zusam
 
 | Suite | Ergebnis |
 | --- | --- |
-| `tests/suite.gd` | 211 Prüfungen, 0 Fehler |
+| `tests/suite.gd` | 214 Prüfungen, 0 Fehler |
 | `tests/expansion.gd` | 185 Prüfungen, 0 Fehler |
 | `tests/residents_test.gd` | 96 Prüfungen, 0 Fehler |
 | `tests/endless_test.gd` | 23 Prüfungen, 0 Fehler |
 | `tests/phase2_test.gd` | 51 Prüfungen, 0 Fehler |
 | `tests/phase4_test.gd` | 421 Prüfungen, 0 Fehler |
-| `tests/progress_test.gd` | 440 Prüfungen, 0 Fehler: Minispiele (Belohnung, Abklingzeit, automatisch gespielt), Gold und Edelsteine im Bergwerk samt Bergmann, Forellen und Hechte, neue Sorten, Eselweide, Kristalllaterne, Speichern; Stände aus 0.11 (Schema 9) und 1.0 (Schema 7) laden |
+| `tests/progress_test.gd` | 490 Prüfungen, 0 Fehler: Minispiele (Belohnung, Abklingzeit, automatisch gespielt), Gold und Edelsteine im Bergwerk samt Bergmann, Forellen und Hechte, neue Sorten, Eselweide, Kristalllaterne, Speichern; Stände aus 0.11 (Schema 9) und 1.0 (Schema 7) laden |
 | `tests/society_test.gd` | 233 Prüfungen, 0 Fehler |
 | `tests/umgebung_test.gd` | 133 Prüfungen, 0 Fehler (Tierbögen, Tümpel, Hügel) |
 | `tests/campaign.gd` | 14 Aufträge + 8 Dorfwünsche, 0 Fehler |
@@ -35,7 +35,7 @@ Datum: 29. November 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Alle
 
 | Suite | Ergebnis | Inhalt |
 | --- | --- | --- |
-| `tests/suite.gd` | 211 Prüfungen, 0 Fehler | Wegmasken, Bauen/Kollision/Erstattung, Wachstum, Werkstattkette, Markt, Speichern/fehlerhafte Daten, Wegsuche |
+| `tests/suite.gd` | 214 Prüfungen, 0 Fehler | Wegmasken, Bauen/Kollision/Erstattung, Wachstum, Werkstattkette, Markt, Speichern/fehlerhafte Daten, Wegsuche |
 | `tests/expansion.gd` | 185 Prüfungen, 0 Fehler | Ausbau, Pause, Ketten mit Arbeitern, alle vier Gebietserweiterungen inkl. Hügelland und Moorwiesen (eigene Natur, nie im Wasser), Handel, Migration Schema 1 |
 | `tests/residents_test.gd` | 96 Prüfungen, 0 Fehler | Aufgaben, Ereignisse, Übergabe, Abbruch, Speichern mitten in der Arbeit, echter 0.3-Spielstand |
 | `tests/endless_test.gd` | 23 Prüfungen, 0 Fehler | Endlose Stufenkurve, Jahreszeiten, Dorfwünsche |
@@ -82,7 +82,7 @@ Datum: 28. November 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility, AMD 
 
 | Suite | Ergebnis | Inhalt |
 | --- | --- | --- |
-| `tests/suite.gd` | 211 Prüfungen, 0 Fehler | Alle 16 Wegmasken, Bauen/Kollision/Erstattung, Wachstum, Werkstattkette mit Waldlingen, Markt, Erholung aus leeren Lagern, Speichern/fehlerhafte Daten, 4-Nachbarn-Wegsuche |
+| `tests/suite.gd` | 214 Prüfungen, 0 Fehler | Alle 16 Wegmasken, Bauen/Kollision/Erstattung, Wachstum, Werkstattkette mit Waldlingen, Markt, Erholung aus leeren Lagern, Speichern/fehlerhafte Daten, 4-Nachbarn-Wegsuche |
 | `tests/expansion.gd` | 46 Prüfungen, 0 Fehler | Ausbau, Pause, Beeren/Imkerei/Marmelade/Gasthaus mit Arbeitern, Gebietserweiterungen, Handel, Nahrung, Migration Schema 1 |
 | `tests/residents_test.gd` | 96 Prüfungen, 0 Fehler | siehe unten |
 | `tests/endless_test.gd` | 23 Prüfungen, 0 Fehler | Endlose Stufenkurve (bis Stufe 150 geprüft), Stufenerhalt bei alten Spielständen, Jahreszeitenfolge und Übergang, Winter bremst Wachstum, Speichern der Jahreszeit, Dorfwünsche (Erscheinen, einmalige Belohnung, Abwechslung, Wachstum mit Stufe, Tauschen mit Abklingzeit, Speichern), wartende Waldlinge stehen nicht übereinander |
