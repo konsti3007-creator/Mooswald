@@ -68,6 +68,11 @@ func check_music(game) -> void:
 	game.volumes.Music = 0.9
 	game._load_settings()
 	check(is_equal_approx(game.volumes.Music, 0.25), "Music volume is saved")
+	game.options.popup_centered()
+	var shown: Array = []
+	for slider in game.options.find_children("*", "HSlider", true, false): shown.append(snappedf(slider.value, 0.01))
+	check(shown.slice(0, 4) == [0.8, 0.25, 0.6, 0.3], "Sliders show the loaded volumes: %s" % [shown])
+	game.options.hide()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.SETTINGS))
 
 func tap(screen_pos: Vector2) -> void:

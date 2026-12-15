@@ -582,6 +582,8 @@ func _setup_options(layer: CanvasLayer) -> void:
 		slider.value = volumes[bus[0]]
 		slider.custom_minimum_size.x = 420
 		slider.value_changed.connect(func(value): volumes[bus[0]] = value; _apply_audio(); _save_settings())
+		# The settings file is read after this dialog is built.
+		options.about_to_popup.connect(func(): slider.set_value_no_signal(volumes[bus[0]]))
 		box.add_child(slider)
 	var save_row := HBoxContainer.new()
 	box.add_child(save_row)
