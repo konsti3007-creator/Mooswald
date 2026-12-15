@@ -3,6 +3,7 @@
 ## Nach 1.1.0 (Dezember 2026)
 
 - **Tiere laufen mit echten Schritten**: je Tier zwölf Schrittbilder, passend zum Tempo; Hase und Eichhörnchen hüpfen, Weidetiere senken den Kopf zum Grasen, nachts liegen sie. Erzeugt mit `tools/tier_laufbilder.py` aus je einem gemalten Bild.
+- **Landschaft**: Im Winter liegt Schnee auf Dächern, Moos und Zäunen; die Moorwiesen haben kleine Tümpel, das Hügelland gezeichnete Höhenstufen. Beides ist nur Zeichnung: Bauen, Wege und Klicks bleiben gleich.
 - **Bildschirm**: Die Leisten ragten heraus (links auf jedem Bildschirm, oben bei 16:10-Laptops samt Beenden-Knopf). Sie brechen jetzt um; lange Seiten und Fenster rollen. Der Fenstermodus passt sich dem Bildschirm an, gestartet wird auf dem Bildschirm mit der Maus.
 - **Menü**: beschrifteter Knopf „Beenden“, Esc oder Strg+Q; großes Schild, wenn das Spiel pausiert.
 - **`Spielen.cmd`** startet das Spiel aus dem Git-Ordner und liest vorher neue Bilder ein. Nach `git pull` fehlten sie sonst auf anderen Rechnern. `.gitattributes` verhindert, dass Windows alle `.import`-Dateien als geändert zeigt.

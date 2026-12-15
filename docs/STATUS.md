@@ -33,7 +33,7 @@
 2. Im späten Spiel sammeln sich Münzen an: Der Bot hat nach zehn Spielstunden trotz 71 Dorffesten rund 67 000 Münzen (vor der Korrektur der Handelsaufträge 99 000). Ausgaben gibt es (Ausbauten, Gebiete, Dorffest, Meisterforschung, große Gebäude), die Feinabstimmung braucht menschliche Spieltests.
 3. Tiere haben nur eine Ansicht (schräg von vorn, gespiegelt); laufen sie von der Kamera weg, sieht man sie trotzdem von vorn.
 4. Bergleute, Lehm- und Sandgräber nutzen die Spitzhacken-Animation des Steinsammlers; Lehrkräfte und Schmiede nutzen vorhandene Werkstatt-Animationen.
-5. Im Winter liegt auf Gebäudedächern nur wenig Schnee; die Moorwiesen haben keine eigenen Tümpel, das Hügelland keine Höhenstufen (nur eigene Natur und reichere Erzadern).
+5. Tümpel und Hügelstufen sind nur gezeichnet: Waldlinge und Tiere laufen darüber hinweg. Die Bildrate im Winter und in sehr großen Dörfern ist nicht gemessen. Tiere haben nur eine Ansicht, auch wenn sie vom Betrachter weggehen.
 6. Die Oberfläche ist von 1024 × 768 bis 1920 × 1200 und bis 150 % Größe automatisch geprüft (`tests/display.gd`), kleinere Bildschirme nicht.
 7. Musik und Klänge sind im Code erzeugt und nur gemessen; Geschmack und Lautstärke hat noch kein Mensch beurteilt.
 

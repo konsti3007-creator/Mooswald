@@ -63,6 +63,7 @@ const SPREAD := [Vector2(0, 0), Vector2(0.38, 0.38), Vector2(-0.45, 0), Vector2(
 var spread_slots: Dictionary = {}  # Vector3i(spot, place) -> resident id
 var night := 0.0  # 0 by day, 1 at night; buildings fade into their night picture
 var crop_art: Dictionary = {}
+var hill_banks: Array = []
 var surround_cache: Dictionary = {}  # building id -> picture names around it
 const SURROUND_SLOTS := [Vector2(-62, 40), Vector2(64, 38), Vector2(-34, 54), Vector2(38, 56)]
 const FOLIAGE_TYPES := ["Wildbaum", "Baum", "Scenery", "Strauch", "Blumenbeet", "Beeren", "Feld"]
@@ -405,6 +406,7 @@ func _leaf(at: Vector2) -> void:
 
 func _paint_ground(ci: CanvasItem) -> void:
 	var v = village()
+	var ponds := pond_cells(v)
 	for y in range(-3, Model.SIZE.y + 3):
 		for x in range(-3, Model.SIZE.x + 3):
 			var c := Vector2i(x, y)
@@ -418,10 +420,12 @@ func _paint_ground(ci: CanvasItem) -> void:
 				var variation := terrain.get_noise_2d(vertex.x, vertex.y) * 0.11
 				var base := Color(0.36 + variation * 0.8, 0.56 + variation, 0.22 + variation * 0.6)
 				if not v.unlocked(c): base = base.darkened(0.2)
+				elif v.expansion >= 3 and x >= 40 and y < 30: base = _hill_tint(base, vertex)
+				elif y >= 30: base = base.lerp(Color(0.31, 0.4, 0.18), 0.55 * smoothstep(29.5, 32.0, _to_grid(vertex).y))  # damp moor grass
 				colors.append(base)
 			ci.draw_polygon(poly, colors)
 			if not v.inside(c): continue
-			if not v.occupied.has(c):
+			if not v.occupied.has(c) and not ponds.has(c):
 				if (x * 13 + y * 7) % 9 == 0:
 					for i in range(3):
 						var flower := p + Vector2(i * 7 - 8, i % 2 * 4)
@@ -430,7 +434,7 @@ func _paint_ground(ci: CanvasItem) -> void:
 				if (x * 17 + y * 3) % 7 == 0: ci.draw_line(p + Vector2(-7, 1), p + Vector2(-5, -3), Color("4f7a38"), 1, true)
 				if (x * 5 + y * 11) % 6 == 0:
 					for i in range(4): ci.draw_line(p + Vector2(8 + i * 2, 4), p + Vector2(7 + i * 2.6, -1 - i % 2 * 2), Color("466f33"), 1, true)
-				if (x * 19 + y * 11) % 23 == 0:
+				if (x * 19 + y * 11) % 23 == 0 and (v.expansion < 3 or hill_height(Vector2(c)) < 0.1) and not (ponds.has(c + Vector2i.UP) or ponds.has(c + Vector2i.LEFT) or ponds.has(c - Vector2i.ONE)):
 					ci.draw_texture_rect(game.art["Blumenbeet"], Rect2(p - Vector2(24, 31), Vector2(48, 54)), false, Color(0.9, 1, 0.85, 0.7))
 				if (x * 11 + y * 7) % 47 == 0:
 					ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 1), p + Vector2(-6, -7), p + Vector2(2, -10), p + Vector2(10, -2), p + Vector2(6, 5)]), Color("7c7d70"))
@@ -460,6 +464,8 @@ func _paint_ground(ci: CanvasItem) -> void:
 			ci.draw_set_transform(cell_pos(c) + Vector2(h * 5 - 40, (h % 3) * 4 - 4), 0, Vector2(1, 0.5))
 			ci.draw_circle(Vector2.ZERO, (30.0 + h * 4) if dark else (20.0 + h), Color(0.13, 0.33, 0.14, 0.13) if dark else Color(0.78, 0.86, 0.38, 0.09))
 			ci.draw_set_transform(Vector2.ZERO)
+	if v.expansion >= 3: _paint_hills(ci, v)
+	_paint_ponds(ci, ponds)
 	# Water bed with soft rounded banks.
 	for y in range(Model.SIZE.y):
 		for x in range(Model.SIZE.x):
@@ -496,6 +502,117 @@ func _paint_ground(ci: CanvasItem) -> void:
 	for c in v.buildings:
 		var b: Dictionary = v.buildings[c]
 		if b.type == "Feld": _field_bed(ci, c)
+
+## Small ponds of the moor meadows: groups of free cells. Only a drawing, a
+## pond gives way wherever something stands on the cell.
+static func pond_cells(v) -> Dictionary:
+	var cells := {}
+	if v.expansion < 4: return cells
+	for y in range(30, Model.SIZE.y):
+		for x in range(Model.SIZE.x):
+			var c := Vector2i(x, y)
+			if sin(x * 0.9 + sin(y * 1.7) * 1.3) * sin(y * 1.25 + sin(x * 0.55) * 1.6) > 0.4 and not v.occupied.has(c): cells[c] = true
+	return cells
+
+## Every shape stays inside its own cells: one ellipse per cell, joined by
+## ellipses on the way to neighbouring pond cells.
+func _paint_ponds(ci: CanvasItem, ponds: Dictionary) -> void:
+	var spots: Array = []
+	for c in ponds:
+		spots.append(cell_pos(c))
+		for d in [Vector2i.RIGHT, Vector2i.DOWN]:
+			if ponds.has(c + d):
+				for t in [0.25, 0.5, 0.75]: spots.append(cell_pos(c).lerp(cell_pos(c + d), t))
+		if ponds.has(c + Vector2i.RIGHT) and ponds.has(c + Vector2i.DOWN) and ponds.has(c + Vector2i.ONE): spots.append((cell_pos(c) + cell_pos(c + Vector2i.ONE)) * 0.5)
+	# Wet earth, muddy rim, shallow and deep water.
+	for ring in [[25.0, 0.0, Color("4a5a2b")], [23.0, 0.4, Color("5d5133")], [20.5, 0.7, Color("3f7276")], [16.0, 1.4, Color("2f5d68")]]:
+		for p in spots:
+			var wobble := 0.94 + 0.06 * sin(p.x * 0.13 + p.y * 0.31)
+			ci.draw_colored_polygon(_blob(p + Vector2(0, ring[1]), ring[0] * wobble, ring[0] * 0.5 * wobble), ring[2])
+	for c in ponds:
+		var p := cell_pos(c)
+		var h: int = (c.x * 31 + c.y * 17) % 7
+		# Sky reflection, lily pads and reeds on the far bank.
+		ci.draw_line(p + Vector2(-9 + h, -2), p + Vector2(3 + h, -2), Color("8fc4c4aa"), 1.2, true)
+		ci.draw_line(p + Vector2(-3 + h, 1), p + Vector2(5 + h, 1), Color("8fc4c466"), 1.0, true)
+		if h % 3 == 0:
+			for i in range(2): ci.draw_colored_polygon(_blob(p + Vector2(-8 + i * 7, 4 - i * 2), 3.4, 1.7), Color("6f9a44"))
+			ci.draw_circle(p + Vector2(-1, 1), 1.3, Color("f0d3dc"))
+		if h % 2 == 0 and not ponds.has(c + Vector2i.UP):
+			for i in range(4):
+				var reed := p + Vector2(8 + i * 3, -6 + i * 1.5)
+				ci.draw_line(reed, reed + Vector2(i - 1.5, -9 - i % 2 * 4), Color("566b34"), 1.4, true)
+				if i % 2: ci.draw_line(reed + Vector2(i - 1.5, -10), reed + Vector2(i - 1.5, -14), Color("7a5636"), 2.4, true)
+
+## Drawn height (0..1) of the hill country at a grid position. The ground
+## stays flat for clicks, paths and building; it runs out towards the borders.
+static func hill_height(g: Vector2) -> float:
+	var h := 0.5 + 0.32 * sin(g.x * 0.78 + sin(g.y * 0.6) * 1.1) + 0.3 * sin(g.y * 0.85 + sin(g.x * 0.5) * 1.5) + 0.05 * sin(g.x * 2.3 + g.y * 1.9)
+	return clampf(h, 0.0, 1.0) * smoothstep(39.5, 42.0, g.x) * (1.0 - smoothstep(49.5, 51.5, g.x)) * smoothstep(10.5, 13.5, g.y) * (1.0 - smoothstep(26.5, 29.5, g.y))
+
+static func _hill_slope(g: Vector2) -> Vector2:
+	return Vector2(hill_height(g + Vector2(0.2, 0)) - hill_height(g - Vector2(0.2, 0)), hill_height(g + Vector2(0, 0.2)) - hill_height(g - Vector2(0, 0.2))) / 0.4
+
+static func _to_grid(p: Vector2) -> Vector2:
+	return Vector2(p.x / TILE.x + p.y / TILE.y, p.y / TILE.y - p.x / TILE.x)
+
+## Higher meadows are lighter; light from the upper left shades the slopes.
+func _hill_tint(base: Color, at: Vector2) -> Color:
+	var g := _to_grid(at)
+	var slope := _hill_slope(g)
+	var light := clampf(slope.x * 0.5 + slope.y * 0.2, -0.17, 0.14) + (hill_height(g) - 0.35) * 0.14
+	return Color(base.r + light, base.g + light, base.b + light * 0.5)
+
+## Contour lines as slope edges (marching squares over quarter cells): towards
+## the viewer an earthy bank with a shadow, away from the viewer only a lit rim.
+## They never change, so they are worked out once: [[point, depth], [point, depth]].
+func _hill_banks(v) -> Array:
+	const STEP := 0.25
+	var lines: Array = []
+	for level in [0.25, 0.5, 0.75]:
+		for iy in range(42, 118):
+			for ix in range(158, 206):
+				var g := Vector2(ix, iy) * STEP
+				if v.water(Vector2i(g.round())): continue
+				var corners := [g, g + Vector2(STEP, 0), g + Vector2(STEP, STEP), g + Vector2(0, STEP)]
+				var cuts: Array = []
+				for i in range(4):
+					var a: float = hill_height(corners[i]) - level
+					var b: float = hill_height(corners[(i + 1) % 4]) - level
+					if (a < 0.0) != (b < 0.0): cuts.append(corners[i].lerp(corners[(i + 1) % 4], a / (a - b)))
+				for i in range(0, cuts.size() - 1, 2): lines.append([cuts[i], cuts[i + 1]])
+	var banks: Array = []
+	for line in lines:
+		var bank := []
+		for g in line:
+			var slope := _hill_slope(g)
+			var down := grid_to_screen(-slope).normalized()
+			bank.append([grid_to_screen(g), maxf(0.0, down.y) * 13.0])
+		if bank[0][0].x > bank[1][0].x: bank.reverse()
+		banks.append(bank)
+	return banks
+
+func _paint_hills(ci: CanvasItem, v) -> void:
+	if hill_banks.is_empty(): hill_banks = _hill_banks(v)
+	var banks := hill_banks
+	var drop := func(bank: Array, from: float, to: float, top: Color, bottom: Color) -> void:
+		var a: Vector2 = bank[0][0]
+		var b: Vector2 = bank[1][0]
+		if minf(bank[0][1], bank[1][1]) < 0.5 or b.x - a.x < 0.2: return
+		ci.draw_polygon(PackedVector2Array([a + Vector2(0, bank[0][1] * from), b + Vector2(0, bank[1][1] * from), b + Vector2(0, bank[1][1] * to), a + Vector2(0, bank[0][1] * to)]), PackedColorArray([top, top, bottom, bottom]))
+	for bank in banks: drop.call(bank, 0.9, 2.3, Color(0.1, 0.2, 0.08, 0.4), Color(0.1, 0.2, 0.08, 0.0))
+	for bank in banks: drop.call(bank, 0.0, 1.0, Color("75643f"), Color("4f4a2c"))
+	for i in range(banks.size()):
+		var a: Vector2 = banks[i][0][0]
+		var b: Vector2 = banks[i][1][0]
+		ci.draw_line(a, b, Color("9fb95c"), 1.8, true)
+		# Stones in the bank and grass hanging over its rim, irregular.
+		var h := absi(int(a.x * 7.3 + a.y * 13.7)) % 11
+		var deep: float = banks[i][0][1]
+		if deep < 5.0 or i % 2: continue
+		if h < 4: ci.draw_colored_polygon(_blob(a + Vector2(h, deep * (0.5 + h * 0.1)), 2.6 + h * 0.5, 2.0 + h * 0.3), Color("9a937c") if h % 2 else Color("847d68"))
+		elif h < 8:
+			for k in range(3): ci.draw_line(a + Vector2(k * 2.2, -0.5), a + Vector2(k * 2.6 - 0.6, 2.5 + (h + k) % 3), Color("7f9f48"), 1.3, true)
 
 func _road(ci: CanvasItem, c: Vector2i, border: bool) -> void:
 	var v = village()

@@ -74,5 +74,20 @@ func _initialize() -> void:
 		animal.refresh()
 		verify(animal.cell().y == 1 and animal.cell().x >= 4, "%s lowers its head to graze" % species)
 		animal.free()
+	# Ponds of the moor are only a drawing on free cells of the bought area.
+	var moor = Model.new()
+	verify(View.pond_cells(moor).is_empty(), "No ponds before the moor meadows are bought")
+	moor.expansion = 4
+	moor.add_area_nature(4)
+	var before := JSON.stringify(moor.serialize())
+	var ponds: Dictionary = View.pond_cells(moor)
+	verify(ponds.size() > 20 and ponds.keys().all(func(c): return c.y >= 30 and moor.unlocked(c) and not moor.occupied.has(c)), "Ponds lie on free cells of the moor")
+	verify(JSON.stringify(moor.serialize()) == before, "Ponds do not change the village")
+	var pond: Vector2i = ponds.keys()[0]
+	verify(moor.can_place(pond, "Weg"), "A pond cell can be built on")
+	moor.insert(pond, "Weg")
+	verify(not View.pond_cells(moor).has(pond) and View.pond_cells(moor).size() == ponds.size() - 1, "A pond gives way where something is built")
+	# The hills run out before the borders of their area.
+	verify(View.hill_height(Vector2(39.5, 20)) == 0.0 and View.hill_height(Vector2(45, 29.5)) == 0.0 and View.hill_height(Vector2(45, 10.5)) == 0.0 and View.hill_height(Vector2(51.5, 20)) == 0.0, "Hills end at the borders of the hill country")
 	print("MOOSWINKEL UMGEBUNG: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
