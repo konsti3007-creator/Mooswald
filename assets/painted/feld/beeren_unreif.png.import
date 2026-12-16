@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bse0lvoqd3yj2"
-path="res://.godot/imported/Beeren.png-fdf3b19498e1d52d543f710f2bcc7f2b.ctex"
+uid="uid://dgtp2f6av77ep"
+path="res://.godot/imported/beeren_unreif.png-ae3f0ea58aa29c5c7159b758ddb62321.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/painted/haus/Beeren.png"
-dest_files=["res://.godot/imported/Beeren.png-fdf3b19498e1d52d543f710f2bcc7f2b.ctex"]
+source_file="res://assets/painted/feld/beeren_unreif.png"
+dest_files=["res://.godot/imported/beeren_unreif.png-ae3f0ea58aa29c5c7159b758ddb62321.ctex"]
 
 [params]
 

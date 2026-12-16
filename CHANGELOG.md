@@ -2,6 +2,10 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Felder**: Beete nebeneinander verbinden sich zu einem Feld mit einem gemeinsamen Holzrahmen. Beerengärten sind jetzt Beete mit Beerensträuchern statt eines Haus-Bildes auf einem einzigen Feld. Teile aus `tools/beet_teile.py`.
+- **Wartezeit sichtbar**: Beete und Beerengärten zeigen die Restzeit bis zur Ernte in echten Minuten und Sekunden (am angeklickten Beet, im Info-Modus auch unter der Maus); die Sortenliste nennt die Wachstumszeit.
+- **Ernte, behobene Fehler**: Beete in der Mitte eines Feldes (ab 3 × 3) wurden nie gesät und geerntet. Waldlinge schnitten ausgebaute Beete auch dann, wenn nur ein Teil ins Lager passte. Nach dem Ernten von Hand wuchs neue Saat kostenlos, und die Meldung nannte die falsche Sorte. Der Ernteknopf wirft bei vollem Lager nichts mehr weg.
+- **Ernte, neu**: „Diese Sorte für alle Beete“; reife Beete behalten mindestens eine Minute den vollen Ertrag; lange wartende Beete kommen zuerst dran; eine Meldung fasst die ganze Ernte zusammen.
 - **Tiere laufen mit echten Schritten**: je Tier zwölf Schrittbilder, passend zum Tempo; Hase und Eichhörnchen hüpfen, Weidetiere, Reh und Huhn fressen mit dem Kopf am Boden (eigene gemalte Bilder), nachts liegen sie. Erzeugt mit `tools/tier_laufbilder.py` aus gemalten Einzelbildern.
 - **Landschaft**: Im Winter liegt Schnee auf Dächern, Moos und Zäunen; die Moorwiesen haben kleine Tümpel, das Hügelland gezeichnete Höhenstufen. Beides ist nur Zeichnung: Bauen, Wege und Klicks bleiben gleich.
 - **Bildschirm**: Die Leisten ragten heraus (links auf jedem Bildschirm, oben bei 16:10-Laptops samt Beenden-Knopf). Sie brechen jetzt um; lange Seiten und Fenster rollen. Der Fenstermodus passt sich dem Bildschirm an, gestartet wird auf dem Bildschirm mit der Maus.

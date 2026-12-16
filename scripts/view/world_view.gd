@@ -58,6 +58,7 @@ var pen_fronts: Dictionary = {}
 var caravan_nodes: Array = []
 const CART_SPEED := 1.0  # cells per game second
 const CART_ART: Texture2D = preload("res://assets/painted/teile/karawane.png")
+const FIELD_ART: Texture2D = preload("res://assets/painted/feld/beet_teile.png")
 const CART_WIDTH := 68.0  # its donkey is as tall as those in the paddock
 const CART_BEYOND := 3.0  # cells a cart drives on past the map edge
 # Standing places for woodlings sharing one spot: x along the wall, y away from it.
@@ -501,9 +502,7 @@ func _paint_ground(ci: CanvasItem) -> void:
 			ci.draw_colored_polygon(PackedVector2Array([cell_pos(c), cell_pos(c + Vector2i.RIGHT), cell_pos(c + Vector2i.ONE), cell_pos(c + Vector2i.DOWN)]), Color("7d6a4f"))
 	for c in v.road_masks: _road(ci, c, false)
 	# Flat crop beds belong to the ground (characters always stand on top).
-	for c in v.buildings:
-		var b: Dictionary = v.buildings[c]
-		if b.type == "Feld": _field_bed(ci, c)
+	_paint_fields(ci, v)
 
 ## Small ponds of the moor meadows: groups of free cells. Only a drawing, a
 ## pond gives way wherever something stands on the cell.
@@ -638,11 +637,37 @@ func _road(ci: CanvasItem, c: Vector2i, border: bool) -> void:
 				ci.draw_circle(Vector2(-0.4, -0.5), 3.0, Color("a29a86") if (i + j + c.x) % 3 else Color("8f8774"))
 				ci.draw_set_transform(Vector2.ZERO)
 
-func _field_bed(ci: CanvasItem, c: Vector2i) -> void:
-	var tex: Texture2D = game.art.Feld
-	var w := TILE.x * 1.02
-	var dims := Vector2(w, w * tex.get_height() / tex.get_width())
-	ci.draw_texture_rect(tex, Rect2(cell_pos(c) - dims * Vector2(0.5, 0.56), dims), false)
+## Neighbouring beds (and neighbouring berry gardens) form one field: soil
+## without gaps and the wooden frame only around the outside.
+## Sheet: soil, four frame sides, corner post (tools/beet_teile.py).
+func _paint_fields(ci: CanvasItem, v) -> void:
+	var parts: Array = []  # [screen y, part, position], painted back to front
+	var corners := {}
+	for c in v.buildings:
+		var kind: String = v.buildings[c].type
+		if not kind in Model.FIELD_TYPES: continue
+		_field_part(ci, 0, cell_pos(c))
+		for side in [[Vector2i.LEFT, 1, -9.0], [Vector2i.UP, 2, -9.0], [Vector2i.DOWN, 3, 9.0], [Vector2i.RIGHT, 4, 9.0]]:
+			if not _same_field(v, c + side[0], kind): parts.append([cell_pos(c).y + side[2], side[1], cell_pos(c)])
+		for corner in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]: corners[[c + corner, kind]] = true
+	for key in corners:
+		# The four cells around this corner; a post stands where the frame turns.
+		var c: Vector2i = key[0]
+		var above := _same_field(v, c - Vector2i.ONE, key[1])
+		var below := _same_field(v, c, key[1])
+		var left := _same_field(v, c + Vector2i.LEFT, key[1])
+		var right := _same_field(v, c + Vector2i.UP, key[1])
+		if above == left and below == right or above == right and below == left: continue
+		var at := (cell_pos(c) + cell_pos(c - Vector2i.ONE)) * 0.5
+		parts.append([at.y + 0.5, 5, at + Vector2(0, 0.0 if above else 2.0)])
+	parts.sort_custom(func(p, q): return p[0] < q[0])
+	for part in parts: _field_part(ci, part[1], part[2])
+
+func _same_field(v, c: Vector2i, kind: String) -> bool:
+	return v.buildings.has(c) and v.buildings[c].type == kind
+
+func _field_part(ci: CanvasItem, part: int, at: Vector2) -> void:
+	ci.draw_texture_rect_region(FIELD_ART, Rect2(at - Vector2(36, 34), Vector2(72, 60)), Rect2(part * 288, 0, 288, 240))
 
 ## Painted crop pictures (assets/painted/feld), loaded on first use.
 func _crop_tex(crop: String) -> Texture2D:
@@ -701,12 +726,10 @@ func draw_object(node: ObjectNode) -> void:
 	var c := node.cell
 	var p := cell_pos(c) + shift
 	var big: bool = Model.DEFS[kind].size.x > 1
-	if kind == "Feld":
+	if kind in Model.FIELD_TYPES:
 		_field_crop(node, b, p)
 	else:
-		var wobble := Vector2.ZERO
-		if shakes.has(b.id) and kind == "Beeren": wobble = Vector2(sin(visual_time * 60.0) * 1.5, 0)
-		_sprite_at(node, c, kind, shift + wobble, Color.WHITE if game.own_art.has(kind) else Content.TINTS.get(kind, Color.WHITE))
+		_sprite_at(node, c, kind, shift, Color.WHITE if game.own_art.has(kind) else Content.TINTS.get(kind, Color.WHITE))
 	if not game.own_art.has(kind):
 		# Buildings that borrow a picture are told apart by a sign and a small prop.
 		if Model.DEFS[kind].has("special"): _emblem(node, p, Model.SPECIALISTS[Model.DEFS[kind].special].sign)
@@ -716,15 +739,8 @@ func draw_object(node: ObjectNode) -> void:
 	if b.tier > 1:
 		for i in range(b.tier):
 			node.draw_circle(p + Vector2(i * 7 - 4, -112 if big else -60), 2.3, Color("ffe49b"))
-	if kind == "Beeren":
-		if b.progress < 1.0:
-			# Bushes visibly lose their berries after picking and refill.
-			var hide: float = 1.0 - b.progress
-			node.draw_colored_polygon(_blob(p + Vector2(0, -26), 30, 18), Color(0.32, 0.5, 0.25, 0.55 * hide))
-		else:
-			node.draw_circle(p + Vector2(0, -60 + sin(visual_time * 3) * 2), 5, Color("ffedab"))
 	var d: Dictionary = Model.DEFS[kind]
-	if d.has("duration") and kind != "Feld":
+	if d.has("duration") and not kind in Model.FIELD_TYPES:
 		var at := p + Vector2(-18, 25 if big else 14)
 		node.draw_line(at, at + Vector2(36, 0), Color("506749"), 4)
 		node.draw_line(at, at + Vector2(36 * b.progress, 0), Color("e9d58a"), 3)
@@ -774,6 +790,10 @@ func _status_icon(node: ObjectNode, b: Dictionary, p: Vector2, big: bool) -> voi
 		"full": icon = "voll"; col = Color("8a5a2a")
 		"trapped": icon = "!"; col = Color("c0563f")
 	if icon == "": return
+	if state == "full" and b.type in Model.FIELD_TYPES:
+		# One sign per row of full beds is enough.
+		for d in [Vector2i.LEFT, Vector2i.UP]:
+			if _same_field(v, node.cell + d, b.type) and game.building_state(v.buildings[node.cell + d]) == "full": return
 	var at := p + Vector2(28 if big else 14, -128 if big else -64)
 	var wide := 16.0 if icon.length() > 2 else 10.0
 	node.draw_rect(Rect2(at - Vector2(wide, 10), Vector2(wide * 2, 20)), Color("fff4d9"))
@@ -1319,6 +1339,7 @@ func _sprite_size(kind: String) -> Vector2:
 	var big: bool = Model.DEFS[kind].size.x > 1
 	var size := Vector2(176, 176) if big else Vector2(95, 95)
 	if kind == "Baum": size = Vector2(140, 163)
+	if kind in Model.FIELD_TYPES: size = Vector2(73, 73.0 * game.art[kind].get_height() / game.art[kind].get_width())
 	if Model.DEFS.has(kind) and Model.DEFS[kind].has("file"):
 		var tex: Texture2D = game.art[kind]
 		size = Vector2(54.0 * tex.get_width() / tex.get_height(), 54.0)
@@ -1407,19 +1428,22 @@ func _boulder(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	var v = village()
 	node.rect = Rect2(p - Vector2(36, 34) + node.position, Vector2(72, 44))
-	if not b.sown:
+	if not b.get("sown", true):
 		for i in range(5):
 			node.draw_circle(p + Vector2(-14 + i * 7, -2 + (i % 2) * 3), 1.2, Color("a98256"))
 		return
+	var bush: bool = b.type == "Beeren"
 	var crop: String = b.get("crop", "korn")
+	# Berry bushes keep their size; their berries are green until they are ripe.
+	if bush: crop = "beeren" if b.progress >= 1.0 else "beeren_unreif"
 	var stage := mini(3, int(b.progress * 4))
-	var old: bool = v.overripe(b)
+	var old: bool = v.overripe(b) and not bush
 	var sway := sin(visual_time * 1.6 + node.cell.x) * 0.03
 	if shakes.has(b.id): sway += sin(visual_time * 45.0) * 0.06
 	# Four painted plants, back to front; young ones small and green, overripe ones wilted.
 	var tex := _crop_tex(crop)
-	var grow: float = [0.38, 0.58, 0.8, 1.0][stage]
-	var tint := Color(0.72, 1.0, 0.62) if stage < 2 else Color.WHITE
+	var grow: float = [0.38, 0.58, 0.8, 1.0][stage] if not bush else lerpf(0.75, 0.9, b.progress)
+	var tint := Color(0.72, 1.0, 0.62) if stage < 2 and not bush else Color.WHITE
 	if old: tint = Color(0.9, 0.78, 0.5)
 	var h := 34.0 * grow
 	var dims := Vector2(h * tex.get_width() / tex.get_height(), h)
@@ -1454,6 +1478,16 @@ func _paint_overlay(ci: CanvasItem) -> void:
 			var size := _sprite_size(kind)
 			var p := cell_pos(hover) + Vector2(0, 24 if big else 3)
 			ci.draw_texture_rect(game.art[kind], Rect2(p - Vector2(size.x / 2, size.y - 17), size), false, Color(1, 1, 1, 0.55))
+	# How long until the harvest: at the mouse and at the selected bed.
+	var signs := [game.inspected]
+	if hover != game.inspected and not game.mode in ["Bauen", "Bewegen"]: signs.append(hover)
+	for c in signs:
+		if not v.buildings.has(c) or not v.buildings[c].type in Model.FIELD_TYPES: continue
+		var info: String = game.harvest_text(v.buildings[c])
+		var wide: float = ThemeDB.fallback_font.get_string_size(info, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0
+		var corner := cell_pos(c) + Vector2(-wide * 0.5, 20)
+		ci.draw_rect(Rect2(corner, Vector2(wide, 20)), Color(1, 0.96, 0.85, 0.92))
+		ci.draw_string(ThemeDB.fallback_font, corner + Vector2(6, 15), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("4b3a24"))
 	if v.buildings.has(game.inspected):
 		var poly := diamond(game.inspected, Model.DEFS[v.buildings[game.inspected].type].size)
 		ci.draw_polyline(poly + PackedVector2Array([poly[0]]), Color("fff1b2"), 2, true)
@@ -1540,7 +1574,7 @@ func building_at(world_pos: Vector2) -> Vector2i:
 		if node.rect.size.x <= 0 or not node.rect.has_point(world_pos) or node.position.y <= best_y: continue
 		if node.pick_tex != null and not _opaque(node.pick_tex, node.rect, world_pos): continue
 		# A flat bed is hit on its own ground cell only (the boxes of neighbouring beds overlap).
-		if node.data.type == "Feld" and game.world_cell(world_pos) != node.cell: continue
+		if node.data.type in Model.FIELD_TYPES and game.world_cell(world_pos) != node.cell: continue
 		best_y = node.position.y
 		best = node.cell
 	return best

@@ -16,6 +16,7 @@ const DIRS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const INITIAL := Content.INITIAL
 const SCHEMA := 10
 const CROPS := Content.CROPS
+const FIELD_TYPES := ["Feld", "Beeren"]
 const PRICES := Content.PRICES
 const BASE_STORAGE := 120
 const TOOL_BONUS := 1.2
@@ -278,8 +279,20 @@ func crop_of(b: Dictionary) -> Dictionary:
 func grow_time(b: Dictionary) -> float:
 	return float(crop_of(b).duration) if b.type == "Feld" else float(DEFS[b.type].duration)
 
+## Seconds a ripe bed keeps its full harvest: its own growing time, at least a minute.
+func ripe_window(b: Dictionary) -> float:
+	return maxf(60.0, grow_time(b))
+
 func overripe(b: Dictionary) -> bool:
-	return b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > grow_time(b)
+	return b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > ripe_window(b)
+
+func growth_rate(b: Dictionary) -> float:
+	var rate: float = (1 + 0.15*(b.tier-1)) * (1.2 if has_special("garten") else 1.0) * season_factor("growth") * Society.growth(self)
+	return rate * 1.35 if b.get("tended", false) else rate
+
+## Seconds at normal speed until a bed or berry garden is ripe.
+func time_left(b: Dictionary) -> float:
+	return (1.0 - float(b.progress)) * grow_time(b) / growth_rate(b)
 
 func has_special(key: String) -> bool:
 	_refresh_cache()
@@ -360,6 +373,23 @@ func entrances(c: Vector2i) -> Array[Vector2i]:
 		for direction in DIRS:
 			var next: Vector2i = tile+direction
 			if walkable(next) and not result.has(next): result.append(next)
+	return result
+
+## Cells from which a building is worked on. Beds and berry gardens inside a
+## larger field have no free neighbour: they are reached from the field's edge.
+func work_cells(c: Vector2i) -> Array[Vector2i]:
+	var result := entrances(c)
+	if not result.is_empty() or not buildings.has(c) or not buildings[c].type in FIELD_TYPES: return result
+	var field: Array[Vector2i] = [c]
+	var head := 0
+	while head < field.size():
+		for direction in DIRS:
+			var next: Vector2i = field[head] + direction
+			if buildings.has(next) and buildings[next].type in FIELD_TYPES and not field.has(next):
+				field.append(next)
+				for cell in entrances(next):
+					if not result.has(cell): result.append(cell)
+		head += 1
 	return result
 
 func water(c: Vector2i) -> bool:
@@ -603,6 +633,45 @@ func receive(goods: Dictionary, returning := false) -> void:
 		xp += 2
 		check_quests()
 
+## Pays the seed of the chosen crop and sows it; false without the coins.
+func sow(b: Dictionary) -> bool:
+	var crop: String = b.get("next_crop", "korn")
+	var cost := {"muenzen": CROPS[crop].seed}
+	if not afford(cost): return false
+	exchange(cost, -1)
+	b.crop = crop
+	b.sown = true
+	b.tended = false
+	b.progress = 0.0
+	b.ripe_time = 0.0
+	return true
+
+## Every ripe bed and berry garden at once. Those whose harvest does not fit
+## into the store stay as they are, so nothing is lost.
+func harvest_all() -> bool:
+	var before := produced.duplicate()
+	var done := 0
+	var full: Array[String] = []
+	for c in buildings.keys():
+		var b: Dictionary = buildings[c]
+		if not DEFS[b.type].has("harvest") or b.progress < 1.0 or not b.get("sown", true): continue
+		var goods := harvest_yield(b)
+		var main_good: String = goods.keys()[0]
+		if not has_space(main_good, int(goods[main_good])):
+			if not full.has(NAMES[main_good]): full.append(NAMES[main_good])
+			continue
+		if harvest(c): done += 1
+	if done == 0 and full.is_empty():
+		notice = "Gerade ist kein Beet und kein Beerengarten reif."
+		return false
+	var summary: Array[String] = []
+	for k in produced:
+		var got: int = int(produced[k]) - int(before.get(k, 0))
+		if got > 0: summary.append("%d %s" % [got, NAMES[k]])
+	notice = "%d geerntet: %s." % [done, ", ".join(summary)] if done > 0 else "Nichts geerntet."
+	if not full.is_empty(): notice += " Kein Platz im Lager für %s: Verkaufe Waren oder baue eine Vorratsscheune." % ", ".join(full)
+	return done > 0
+
 ## Manual harvest by the player (right click). Instant; an unsown bed is
 ## sown by hand. A resident who had reserved the field gives the job up.
 func harvest(c: Vector2i) -> bool:
@@ -611,22 +680,17 @@ func harvest(c: Vector2i) -> bool:
 	var b: Dictionary = buildings[a]
 	if not DEFS[b.type].has("harvest"): return false
 	if b.type == "Feld" and not b.sown:
-		var crop: Dictionary = CROPS.get(b.get("next_crop", "korn"), CROPS.korn)
-		if not afford({"muenzen": crop.seed}):
+		if not sow(b):
 			notice = "Für das Saatgut fehlen Münzen."
 			return false
-		exchange({"muenzen": crop.seed}, -1)
-		b.crop = b.get("next_crop", "korn")
-		b.sown = true
-		b.progress = 0.0
-		b.ripe_time = 0.0
 		_release_field(b.id)
-		notice = "%s von Hand gesät." % crop.label
+		notice = "%s von Hand gesät." % crop_of(b).label
 		return true
 	if b.progress < 1.0:
 		notice = "%s ist noch nicht reif (%d %%)." % [crop_of(b).label if b.type == "Feld" else DEFS[b.type].label, int(b.progress * 100)]
 		return false
 	_release_field(b.id)
+	var label: String = crop_of(b).label if b.type == "Feld" else DEFS[b.type].label
 	var yield_items := harvest_yield(b)
 	b.progress = 0.0
 	b.ripe_time = 0.0
@@ -636,14 +700,15 @@ func harvest(c: Vector2i) -> bool:
 		yield_items[k] = _add(k, wanted)
 		produced[k] = produced.get(k,0)+yield_items[k]
 		if yield_items[k] < wanted: lost.append("%d %s" % [wanted - yield_items[k], NAMES[k]])
-	if b.type == "Feld":
-		# The player re-sows by hand with the chosen crop.
-		b.tended = false
-		b.crop = b.get("next_crop", b.get("crop", "korn"))
 	xp += 3*b.tier
 	var summary: Array[String] = []
 	for k in yield_items: summary.append("%d %s" % [yield_items[k],NAMES[k]])
-	notice = "%s geerntet: %s." % [crop_of(b).label if b.type == "Feld" else DEFS[b.type].label,", ".join(summary)]
+	notice = "%s geerntet: %s." % [label,", ".join(summary)]
+	if b.type == "Feld":
+		# The player sows the chosen crop again right away, if the seed can be paid.
+		b.sown = false
+		if sow(b): notice += " Neu gesät: %s (%d Münzen)." % [crop_of(b).label, crop_of(b).seed]
+		else: notice += " Für neues Saatgut fehlen Münzen."
 	if not lost.is_empty(): notice += " Lager voll: %s gingen verloren. Baue eine Vorratsscheune oder verkaufe Waren." % ", ".join(lost)
 	check_quests()
 	return true
@@ -736,13 +801,11 @@ func _step(delta: float) -> void:
 			continue
 		if b.paused: continue
 		if d.has("harvest"):
-			if b.type == "Feld" and not b.sown: continue
-			if b.progress >= 1.0:
+			# Ripe or empty: ripe_time counts how long it has been waiting.
+			if b.progress >= 1.0 or not b.get("sown", true):
 				b.ripe_time = float(b.get("ripe_time", 0.0)) + delta
 				continue
-			var growth: float = (1 + 0.15*(b.tier-1)) * (1.2 if has_special("garten") else 1.0) * season_factor("growth") * Society.growth(self)
-			if b.get("tended", false): growth *= 1.35
-			b.progress = minf(1,b.progress + delta*growth/grow_time(b))
+			b.progress = minf(1,b.progress + delta*growth_rate(b)/grow_time(b))
 			if b.progress > 0.999999: b.progress = 1.0
 		elif d.has("output"):
 			# Production needs a woodling at the workplace. Inputs were

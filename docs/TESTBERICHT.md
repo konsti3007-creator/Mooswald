@@ -14,7 +14,8 @@ Datum: 7. Dezember 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Zusam
 | `tests/phase4_test.gd` | 421 Prüfungen, 0 Fehler |
 | `tests/progress_test.gd` | 490 Prüfungen, 0 Fehler: Minispiele (Belohnung, Abklingzeit, automatisch gespielt), Gold und Edelsteine im Bergwerk samt Bergmann, Forellen und Hechte, neue Sorten, Eselweide, Kristalllaterne, Speichern; Stände aus 0.11 (Schema 9) und 1.0 (Schema 7) laden |
 | `tests/society_test.gd` | 233 Prüfungen, 0 Fehler |
-| `tests/umgebung_test.gd` | 133 Prüfungen, 0 Fehler (Tierbögen, Tümpel, Hügel) |
+| `tests/umgebung_test.gd` | 132 Prüfungen, 0 Fehler (Tierbögen, Tümpel, Hügel) |
+| `tests/ernte_test.gd` | 199 Prüfungen, 0 Fehler: alle 11 Sorten vom Säen bis ins Lager (Hand und Waldling), Felder 3 × 3 und 5 × 5, volles Lager, Speichern im Wachstum, Wartezeit auf der echten Uhr |
 | `tests/campaign.gd` | 14 Aufträge + 8 Dorfwünsche, 0 Fehler |
 | `tests/runtime.gd` | 0 Fehler |
 | `tests/perf.gd` | 732 Gebäude, 179 Waldlinge: 24,9 ms je Spielsekunde (Budget 82,5 ms) |

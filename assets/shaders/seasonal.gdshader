@@ -60,7 +60,8 @@ void fragment() {
 		vec3 cold = mix(vec3(lum), vec3(0.42, 0.52, 0.48) * (0.55 + lum), 0.55);
 		col.rgb = mix(col.rgb, cold, green * winter * 0.75);
 		// Spring blossoms.
-		float blossom = step(0.93, hash(floor(world_pos / 4.0))) * green;
+		vec2 petal = world_pos / 4.0;
+		float blossom = step(0.93, hash(floor(petal))) * (1.0 - smoothstep(0.28, 0.42, length(fract(petal) - 0.5))) * green;
 		col.rgb = mix(col.rgb, mix(vec3(1.0, 0.80, 0.87), vec3(1.0, 0.97, 0.93), n), blossom * spring);
 		// Snow, only on painted pictures: not on lines and shapes (tiny white
 		// texture) and not on the dark coloured lettering of the status signs.

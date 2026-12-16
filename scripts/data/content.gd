@@ -300,7 +300,7 @@ const EVENTS := [
 const ACHIEVEMENTS := [
 	{"key": "brot50", "key_of": "brot", "label": "Duft von frischem Brot", "text": "50 Brote gebacken", "type": "produced", "goal": 50, "coins": 60},
 	{"key": "holz500", "key_of": "holz", "label": "Ein Wald voller Arbeit", "text": "500 Holz geschlagen", "type": "produced", "goal": 500, "coins": 60},
-	{"key": "sorten", "label": "Bunter Garten", "text": "Alle 8 Feldsorten geerntet", "type": "crops", "goal": 8, "coins": 120},
+	{"key": "sorten", "label": "Bunter Garten", "text": "8 verschiedene Feldsorten geerntet", "type": "crops", "goal": 8, "coins": 120},
 	{"key": "fisch100", "key_of": "fisch", "label": "Petri Heil", "text": "100 Fische gefangen", "type": "produced", "goal": 100, "coins": 80},
 	{"key": "kaese30", "key_of": "kaese", "label": "Käseglocke", "text": "30 Käse gereift", "type": "produced", "goal": 30, "coins": 100},
 	{"key": "werkzeug20", "key_of": "werkzeug", "label": "Heißes Eisen", "text": "20 Werkzeuge geschmiedet", "type": "produced", "goal": 20, "coins": 150},

@@ -59,3 +59,5 @@ Tier_ziege_gras	tier_ziege.png	1,2	The same small brown and white goat, same art
 Tier_huhn_gras	tier_huhn.png	1,2	The same brown hen, same art style, same colours, same size, same three-quarter side view facing left, same plain dark background, standing on the same two legs, but now it is pecking at the ground, body tilted forward, head and beak lowered all the way down to the floor in front of its feet. No grass, no ground, only the animal.
 # 9. Karren der Karawane
 Karawane	-	1,2	One single small rustic covered wooden merchant cart with a cream canvas roof, loaded with sacks and crates, pulled by one cute small grey donkey in harness, the donkey in front on the left, the cart behind on the right, travelling diagonally towards the lower left, full view, no driver, no ground, no grass. {STIL}
+# 10. Beerenstrauch fuer den Beerengarten (bisher stand dort ein ganzes Haus-Bild)
+Pflanze_beeren	-	1,2	A small low round berry bush with fresh green leaves and many ripe red and dark blue berries, growing out of a little mound of dark soil, as a single game sprite for a garden bed. {STIL}

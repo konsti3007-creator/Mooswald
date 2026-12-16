@@ -284,13 +284,16 @@ static func work_spot(v, r: Dictionary, anchor: Vector2i, others_ok := false) ->
 	var options: Array = []
 	var size: Vector2i = v.DEFS[b.type].size
 	var center := Vector2(anchor) + Vector2(size - Vector2i.ONE) * 0.5
-	for cell in v.entrances(anchor):
+	for cell in v.work_cells(anchor):
 		if not Nav.reachable(v, here, cell): continue
 		var key := "c%d,%d" % [cell.x, cell.y]
 		if v.reserved.has(key) and v.reserved[key] != r.id and not others_ok: continue
 		# Prefer spots on the camera side so the work stays visible.
 		var front: float = (cell.x + cell.y) - (center.x + center.y)
 		var score: float = _dist2(r, cell) * 0.05 - front * 2.0
+		# Inside a field: the nearest edge counts, whatever side it is on.
+		var away := Vector2(cell).distance_to(Vector2(anchor))
+		if size == Vector2i.ONE and away > 1.01: score = away * 10.0 + _dist2(r, cell) * 0.05
 		options.append([score, cell])
 	if options.is_empty(): return []
 	options.sort_custom(func(p, q): return p[0] < q[0])
@@ -301,7 +304,7 @@ static func work_spot(v, r: Dictionary, anchor: Vector2i, others_ok := false) ->
 		if Vector2(fp).distance_squared_to(Vector2(cell)) < Vector2(nearest).distance_squared_to(Vector2(cell)): nearest = fp
 	var pull := 0.40 if size == Vector2i.ONE else 0.30
 	if v.DEFS[b.type].get("pen", false): pull = 0.0  # stay outside the fence
-	var pos := Vector2(cell) + (Vector2(nearest) - Vector2(cell)) * pull
+	var pos := Vector2(cell) + (Vector2(nearest) - Vector2(cell)).limit_length() * pull
 	return [cell, pos]
 
 static func _reserve_spot(v, r: Dictionary, task: Dictionary, spot: Array) -> void:
@@ -476,24 +479,29 @@ static func _job_workshop(v, r: Dictionary, a: Vector2i, b: Dictionary) -> bool:
 		task.src_y = spot[1].y
 	return _start(v, r, task)
 
+## Upgraded beds give more: ask for the real amount.
+static func _harvest_fits(v, b: Dictionary) -> bool:
+	var goods: Dictionary = v.harvest_yield(b)
+	var main_good: String = goods.keys()[0]
+	return v.has_space(main_good, int(goods[main_good]))
+
 static func _job_fields(v, r: Dictionary) -> bool:
 	var best: Array = []
 	for c in v.buildings:
 		var b: Dictionary = v.buildings[c]
 		var kind := ""
 		if b.type == "Feld":
-			var crop: Dictionary = v.crop_of(b)
-			var main_good: String = crop.harvest.keys()[0]
 			if b.progress >= 1.0 and b.sown:
-				if v.has_space(main_good, int(crop.harvest[main_good])): kind = "reap"
+				if _harvest_fits(v, b): kind = "reap"
 			elif not b.sown:
 				if v.afford({"muenzen": v.CROPS.get(b.get("next_crop", "korn"), v.CROPS.korn).seed}): kind = "sow"
 			elif not b.get("tended", false) and b.progress < 0.7: kind = "tend"
-		elif b.type == "Beeren" and b.progress >= 1.0 and v.has_space("beeren", 5):
+		elif b.type == "Beeren" and b.progress >= 1.0 and _harvest_fits(v, b):
 			kind = "berries"
 		if kind == "" or b.paused or v.reserved.has("b%d" % b.id): continue
 		var priority: float = {"reap": 0.0, "berries": 0.0, "sow": 6.0, "tend": 14.0}[kind]
-		var score := sqrt(_dist2(r, c)) + priority
+		# Who waits long gets its turn, or the middle of a large field is forgotten.
+		var score := sqrt(_dist2(r, c)) + priority - minf(20.0, float(b.get("ripe_time", 0.0)) * 0.1)
 		if not best.is_empty() and score >= best[0]: continue
 		var spot := work_spot(v, r, c)
 		if spot.is_empty(): continue
@@ -504,7 +512,6 @@ static func _job_fields(v, r: Dictionary) -> bool:
 	if best[3] == "reap":
 		task.anim = "reap" if v.crop_of(field).anim == "reap" else "plant"
 		task.tool = "sickle" if task.anim == "reap" else "trowel"
-	if best[3] == "sow": task.crop = field.get("next_crop", "korn")
 	if best[3] == "tend": task.tool = "can"
 	v.reserved["b%d" % field.id] = r.id
 	_reserve_spot(v, r, task, best[2])
@@ -903,14 +910,7 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 			_emit(v, "sow", r, {"tx": fx.x, "ty": fx.y})
 			if last:
 				var b: Dictionary = v.building_by_id(t.target)
-				if not b.is_empty():
-					var crop: Dictionary = v.CROPS.get(t.get("crop", "korn"), v.CROPS.korn)
-					if v.afford({"muenzen": crop.seed}):
-						v.exchange({"muenzen": crop.seed}, -1)
-						b.crop = t.get("crop", "korn")
-						b.sown = true
-						b.progress = 0.0
-						b.ripe_time = 0.0
+				if not b.is_empty() and not b.sown: v.sow(b)
 				v.reserved.erase("b%d" % t.target)
 		"water":
 			var fx := _focus(v, r)
@@ -1033,7 +1033,7 @@ static func _revalidate(v, r: Dictionary) -> void:
 	if t.has("spot_cell") and t.has("target"):
 		var cell := Vector2i(t.spot_cell[0], t.spot_cell[1])
 		var a: Vector2i = v.anchor_of(t.target)
-		if not v.walkable(cell) or not v.entrances(a).has(cell):
+		if not v.walkable(cell) or not v.work_cells(a).has(cell):
 			v.reserved.erase("c%d,%d" % [cell.x, cell.y])
 			var spot := work_spot(v, r, a)
 			if spot.is_empty():

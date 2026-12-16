@@ -53,6 +53,7 @@ var quit_dialog: ConfirmationDialog
 var wish_button: Button
 var stock_label: Label
 var crop_selector: OptionButton
+var crop_all_button: Button
 var catalog_info: Label
 var sell_rows: Dictionary = {}
 var crop_keys: Array = []
@@ -131,6 +132,8 @@ func _ready() -> void:
 		texture.filter_clip = true
 		art[ordering[index]] = texture
 	art.Feld = load("res://assets/painted/feld/beet.png")
+	art.Beeren = load("res://assets/painted/feld/beerengarten.png")
+	own_art.Beeren = true
 	for season in Content.TREE_SEASONS: trees.append(load("res://assets/painted/baum/baum_%s.png" % season))
 	for file in Content.NATURE_FILES: nature[file] = load("res://assets/painted/natur/%s.png" % file)
 	art.Baum = trees[1]
@@ -425,12 +428,7 @@ func _setup_ui() -> void:
 	for cat in CATEGORIES:
 		cat_buttons[cat] = _icon_button(CATEGORY_ICONS[cat], "Baumenü: " + cat, left, func(): open_drawer(cat))
 	left.add_child(HSeparator.new())
-	_icon_button("ernten", "Alle reifen Beete sofort ernten", left, func():
-		var any := false
-		for c in village.buildings.keys():
-			if village.buildings.has(c) and village.buildings[c].get("progress",0.0) >= 1.0 and village.harvest(c): any = true
-		if not any: village.notice = "Gerade ist kein Beet und kein Beerengarten reif."
-		_update_ui())
+	_icon_button("ernten", "Alle reifen Beete und Beerengärten sofort ernten", left, func(): village.harvest_all(); _update_ui())
 	_icon_button("sammeln", "Waldspaziergang: Holz, Stein, Nahrung und Münzen sammeln", left, func(): village.gather(); _update_ui())
 	_icon_button("verkaufen", "Händler: die vollste Ware verkaufen", left, func(): village.sell(); _update_ui())
 	# --- fold-out build menu
@@ -516,10 +514,17 @@ func _setup_ui() -> void:
 				var bed: Dictionary = village.buildings[inspected]
 				if bed.type != "Feld": return
 				bed.next_crop = crop_keys[index]
-				if not bed.sown: bed.crop = crop_keys[index]
 				village.notice = "Nächste Aussaat: %s." % Model.CROPS[crop_keys[index]].label
 				_update_ui())
 			content.add_child(crop_selector)
+			crop_all_button = _button("Diese Sorte für alle Beete", content, func():
+				if not village.buildings.has(inspected) or not village.buildings[inspected].has("next_crop"): return
+				var crop: String = village.buildings[inspected].next_crop
+				for b in village.buildings.values():
+					if b.type == "Feld": b.next_crop = crop
+				village.notice = "Nächste Aussaat auf allen Beeten: %s." % Model.CROPS[crop].label
+				_update_ui())
+			crop_all_button.add_theme_font_size_override("font_size",12)
 		elif page == "Bewohner":
 			people_label = _label("",content,14)
 			people_label.custom_minimum_size = Vector2(209,260)
@@ -741,7 +746,7 @@ func _summary(kind: String) -> String:
 		return "Bringt %s, %s" % [sp.name, sp.role]
 	match kind:
 		"Haus": return "2 Waldlinge je Ausbaustufe"
-		"Feld": return "8 Sorten: Korn, Gemüse, Flachs …"
+		"Feld": return "%d Sorten: Korn, Gemüse, Flachs …" % Model.CROPS.size()
 		"Beeren": return "→ 5 Beeren, 2 Nahrung"
 		"Forsthaus": return "Holzfäller: 8 Holz je Gang"
 		"Steinbruch": return "Steinsammler: 5 Stein je Gang"
@@ -770,7 +775,7 @@ func _describe(kind: String) -> String:
 		return text + "\nBringt %s, %s, ins Dorf.\n%s\nNur einmal baubar." % [sp.name,sp.role,sp.effect]
 	match kind:
 		"Haus": text += "\nPlatz für 2 Waldlinge pro Ausbaustufe."
-		"Feld": text += "\nFreie Waldlinge säen, gießen und ernten. Sorte im Info-Feld wählbar: Korn, Karotten, Kohl, Kartoffeln, Zwiebeln, Kürbisse, Flachs, Sonnenblumen."
+		"Feld": text += "\nFreie Waldlinge säen, gießen und ernten. Sorte im Info-Feld wählbar: %s. Beete nebeneinander wachsen zu einem Feld zusammen." % ", ".join(Model.CROPS.values().map(func(crop): return crop.label))
 		"Angler": text += "\nAngler fangen Fische am Ufer (im Sommer schneller, im Winter langsamer). Nur in Wassernähe baubar."
 		"Lager": text += "\nJede Ausbaustufe schafft Platz für 150 weitere Stück jeder Ware."
 		"Rathaus": text += "\nGemeindekasse: Abgaben der Waldlinge, Unterhalt der Betriebe und Kredite der Waldsparkasse (Dorfbuch). Nur einmal baubar."
@@ -934,11 +939,12 @@ func _update_building_panel() -> void:
 			elif not village.afford(uc): upgrade_button.text = village.missing_text(uc)
 	var is_bed: bool = village.buildings.has(inspected) and village.buildings[inspected].type == "Feld"
 	crop_selector.visible = is_bed
+	crop_all_button.visible = is_bed and village.count("Feld") > 1
 	if is_bed and (crop_for != inspected or crop_keys.size() != _unlocked_crops().size()):
 		crop_for = inspected
 		crop_keys = _unlocked_crops()
 		crop_selector.clear()
-		for k in crop_keys: crop_selector.add_item("Säen: %s (%d Münzen)" % [Model.CROPS[k].label, Model.CROPS[k].seed])
+		for k in crop_keys: crop_selector.add_item("%s (%d Münzen, %s)" % [Model.CROPS[k].label, Model.CROPS[k].seed, _clock(Model.CROPS[k].duration)])
 		crop_selector.select(maxi(0, crop_keys.find(village.buildings[inspected].get("next_crop","korn"))))
 	production_button.disabled = not village.buildings.has(inspected) or not village.is_workplace(village.buildings[inspected].type)
 	if not village.buildings.has(inspected):
@@ -954,12 +960,13 @@ func _update_building_panel() -> void:
 			text += "Sorte: %s\n" % crop.label
 			if not b.sown: text += "Wartet auf Aussaat (Saatgut %d Münzen)." % Model.CROPS[b.get("next_crop","korn")].seed
 			elif village.overripe(b): text += "Überreif! Nur noch halber Ertrag."
-			elif b.progress >= 1.0: text += "Reif! Ein freier Waldling erntet es, oder Rechtsklick."
-			else: text += "Wachstum: %d%%%s" % [int(b.progress*100), " · gegossen" if b.get("tended",false) else ""]
-			text += "\nErtrag: %s" % _cost(crop.harvest)
+			elif b.progress >= 1.0: text += "Reif! Ein freier Waldling erntet es, oder Rechtsklick.\nÜberreif in %s (dann halber Ertrag)." % _real_time(village.ripe_window(b) - float(b.ripe_time))
+			else: text += "Reif in %s%s" % [_real_time(village.time_left(b)), " · gegossen" if b.get("tended",false) else ""]
+			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 			text += "\nNächste Aussaat: %s" % Model.CROPS[b.get("next_crop","korn")].label
 		"Beeren":
-			text += "Reif zum Pflücken." if b.progress >= 1.0 else "Beeren reifen: %d%%" % int(b.progress*100)
+			text += "Reif zum Pflücken, oder Rechtsklick." if b.progress >= 1.0 else "Reif in %s" % _real_time(village.time_left(b))
+			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 		"Wildbaum":
 			text = "Waldbaum\n" + ("Holz für %d Gänge." % b.stock if b.stock > 0 else "Wächst nach: %d%%" % int(b.progress*100))
 		"Felsen":
@@ -997,7 +1004,27 @@ func _update_building_panel() -> void:
 				text += "Ein schöner Ort für deine Waldlinge."
 	if b.tier < 3 and not b.type in Model.DECORATIONS: text += "\n\nNächster Ausbau: %s" % _cost(village.upgrade_cost(inspected))
 	if state == "full": text += "\nLager voll: Baue oder erweitere eine Vorratsscheune oder verkaufe Waren."
+	if state == "full" and b.type in Model.FIELD_TYPES: text += " Rechtsklick erntet trotzdem, der Überschuss geht verloren."
 	detail.text = text
+
+## Minutes and seconds, e.g. 0:24.
+func _clock(seconds: float) -> String:
+	var s := ceili(maxf(0.0, seconds - 0.05))
+	return "%d:%02d" % [s / 60, s % 60]
+
+## Village seconds as the player's clock counts them at the chosen speed.
+func _real_time(seconds: float) -> String:
+	if village.speed == 0: return _clock(seconds) + " (Pause)"
+	return _clock(seconds / village.speed)
+
+## Short state of a bed or berry garden for the sign at the mouse.
+func harvest_text(b: Dictionary) -> String:
+	var label: String = village.crop_of(b).label if b.type == "Feld" else "Beeren"
+	if not b.get("sown", true): return "Wartet auf Aussaat"
+	if b.progress < 1.0: return "%s: reif in %s" % [label, _real_time(village.time_left(b))]
+	if building_state(b) == "full": return "%s: reif, aber Lager voll" % label
+	if b.type == "Feld" and village.overripe(b): return "%s: überreif" % label
+	return "%s: reif!" % label
 
 func _unlocked_crops() -> Array:
 	var list: Array = []
