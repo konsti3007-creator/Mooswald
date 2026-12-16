@@ -141,7 +141,7 @@ const TINTS := {
 
 ## Small pictures that dress a building up according to what lies around
 ## it (see village.surroundings): two per kind of neighbourhood.
-const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "road": ["trittsteine"], "neighbour": ["blumenkuebel", "zaun"], "rock": ["steine_klein"]}
+const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "neighbour": ["blumenkuebel"], "rock": ["steine_klein"]}
 const NATURE_FILES := ["leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
 	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
 const TREE_SEASONS := ["fruehling", "sommer", "herbst", "winter"]
@@ -195,16 +195,16 @@ const WISH_TEXTS := {
 ## level, harvest animation ("reap" = sickle, "dig" = kneel and pull).
 const CROPS := {
 	"korn": {"label": "Korn", "duration": 24.0, "harvest": {"getreide": 6, "nahrung": 2, "muenzen": 3}, "seed": 0, "level": 1, "anim": "reap", "color": Color("e7c169")},
-	"karotten": {"label": "Karotten", "duration": 36.0, "harvest": {"karotten": 5, "nahrung": 3}, "seed": 2, "level": 2, "anim": "dig", "color": Color("e98a2e")},
-	"kohl": {"label": "Kohl", "duration": 48.0, "harvest": {"kohl": 4, "nahrung": 4}, "seed": 3, "level": 3, "anim": "reap", "color": Color("8fb38a")},
-	"kartoffeln": {"label": "Kartoffeln", "duration": 56.0, "harvest": {"kartoffeln": 6, "nahrung": 5}, "seed": 3, "level": 3, "anim": "dig", "color": Color("c9a46a")},
-	"zwiebeln": {"label": "Zwiebeln", "duration": 32.0, "harvest": {"zwiebeln": 5, "nahrung": 2}, "seed": 2, "level": 4, "anim": "dig", "color": Color("d9a35a")},
-	"kuerbis": {"label": "Kürbisse", "duration": 84.0, "harvest": {"kuerbis": 3, "nahrung": 5, "muenzen": 6}, "seed": 5, "level": 5, "anim": "dig", "color": Color("e5782a")},
-	"flachs": {"label": "Flachs", "duration": 44.0, "harvest": {"flachs": 5}, "seed": 3, "level": 6, "anim": "reap", "color": Color("7f9fd8")},
-	"sonnenblumen": {"label": "Sonnenblumen", "duration": 66.0, "harvest": {"sonnenblumen": 4, "muenzen": 4}, "seed": 4, "level": 6, "anim": "reap", "color": Color("f2c330")},
-	"tomaten": {"label": "Tomaten", "duration": 52.0, "harvest": {"tomaten": 5, "nahrung": 3}, "seed": 3, "level": 7, "anim": "reap", "color": Color("d8473a")},
-	"erdbeeren": {"label": "Erdbeeren", "duration": 40.0, "harvest": {"erdbeeren": 5, "nahrung": 2, "muenzen": 2}, "seed": 3, "level": 8, "anim": "dig", "color": Color("e0405a")},
-	"kraeuter": {"label": "Kräuter", "duration": 36.0, "harvest": {"kraeuter": 4, "nahrung": 1}, "seed": 2, "level": 9, "anim": "reap", "color": Color("6fae6a")},
+	"karotten": {"label": "Karotten", "duration": 120.0, "harvest": {"karotten": 12, "nahrung": 8}, "seed": 2, "level": 2, "anim": "dig", "color": Color("e98a2e")},
+	"kohl": {"label": "Kohl", "duration": 180.0, "harvest": {"kohl": 12, "nahrung": 12}, "seed": 3, "level": 3, "anim": "reap", "color": Color("8fb38a")},
+	"kartoffeln": {"label": "Kartoffeln", "duration": 300.0, "harvest": {"kartoffeln": 24, "nahrung": 18}, "seed": 3, "level": 3, "anim": "dig", "color": Color("c9a46a")},
+	"zwiebeln": {"label": "Zwiebeln", "duration": 120.0, "harvest": {"zwiebeln": 12, "nahrung": 6}, "seed": 2, "level": 4, "anim": "dig", "color": Color("d9a35a")},
+	"kuerbis": {"label": "Kürbisse", "duration": 3600.0, "harvest": {"kuerbis": 36, "nahrung": 60, "muenzen": 140}, "seed": 5, "level": 5, "anim": "dig", "color": Color("e5782a")},
+	"flachs": {"label": "Flachs", "duration": 300.0, "harvest": {"flachs": 22}, "seed": 3, "level": 6, "anim": "reap", "color": Color("7f9fd8")},
+	"sonnenblumen": {"label": "Sonnenblumen", "duration": 1800.0, "harvest": {"sonnenblumen": 32, "muenzen": 70}, "seed": 4, "level": 6, "anim": "reap", "color": Color("f2c330")},
+	"tomaten": {"label": "Tomaten", "duration": 600.0, "harvest": {"tomaten": 28, "nahrung": 20, "muenzen": 10}, "seed": 3, "level": 7, "anim": "reap", "color": Color("d8473a")},
+	"erdbeeren": {"label": "Erdbeeren", "duration": 240.0, "harvest": {"erdbeeren": 20, "nahrung": 8, "muenzen": 10}, "seed": 3, "level": 8, "anim": "dig", "color": Color("e0405a")},
+	"kraeuter": {"label": "Kräuter", "duration": 180.0, "harvest": {"kraeuter": 12, "nahrung": 3}, "seed": 2, "level": 9, "anim": "reap", "color": Color("6fae6a")},
 }
 
 ## Lit windows, lanterns and ovens per painted picture (position inside

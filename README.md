@@ -90,7 +90,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 | --- | --- |
 | Bauen | Kategorie und Motiv links wählen, freien Bauplatz anklicken |
 | Infos | Modus „Info“, Gebäude (auch Dach/Krone) oder Waldling anklicken; Rechtsklick geht immer |
-| Ernten / Säen von Hand | Rechtsklick auf reifes bzw. leeres Beet |
+| Ernten / Säen von Hand | Reifes Beet anklicken; leeres Beet ein zweites Mal anklicken (oder Rechtsklick) |
 | Wege zeichnen | Waldweg wählen, linke Maustaste halten und ziehen |
 | Verschieben / Abriss | Modus wählen, Gebäude anklicken (beim Verschieben danach Zielplatz) |
 | Ausbau / Pause | Gebäude anklicken, Reiter „Gebäude“ |

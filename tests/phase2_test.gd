@@ -88,7 +88,7 @@ func crops() -> void:
 			if r.anim == "plant" and r.task.get("type", "") == "reap": dug = true
 		if m.resources.karotten > start: break
 	verify(dug, "Carrots are dug out kneeling, not cut with the sickle")
-	verify(m.resources.karotten == start + 5, "Carrot harvest delivered once")
+	verify(m.resources.karotten == start + int(Model.CROPS.karotten.harvest.karotten), "Carrot harvest delivered once")
 	# Overripe: half yield, never nothing.
 	var o = Model.new()
 	o.insert(Vector2i(8,6), "Feld", 1.0)
@@ -97,8 +97,8 @@ func crops() -> void:
 	o.tick(Model.CROPS.kuerbis.duration + 1.0)
 	verify(o.overripe(b2), "Bed becomes overripe after its growing time")
 	var y: Dictionary = o.harvest_yield(b2)
-	verify(y.kuerbis == 2 and y.nahrung == 3, "Overripe gives half, rounded up")
-	verify(o.harvest(Vector2i(8,6)) and o.resources.kuerbis == 2, "Overripe harvest pays half once")
+	verify(y.kuerbis == 18 and y.nahrung == 30, "Overripe gives half, rounded up")
+	verify(o.harvest(Vector2i(8,6)) and o.resources.kuerbis == 18, "Overripe harvest pays half once")
 	# Growth time per crop.
 	var g = Model.new()
 	g.elapsed = Model.SEASON_LENGTH + 1.0

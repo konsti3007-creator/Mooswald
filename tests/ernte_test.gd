@@ -26,6 +26,9 @@ func _initialize() -> void:
 	stores()
 	by_hand()
 	saving()
+	offline()
+	await click_harvest()
+	await free_roads()
 	await real_clock()
 	print("MOOSWINKEL ERNTE: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
@@ -45,13 +48,16 @@ func crops() -> void:
 		verify(v.resources.muenzen == coins - int(crop.seed), "%s: seed is paid once" % key)
 		verify(is_equal_approx(v.time_left(bed), crop.duration), "%s: the sign shows the growing time" % key)
 		var waited := 0.0
-		while bed.progress < 1.0 and waited < 200.0:
-			if absf(waited - crop.duration * 0.5) < 0.04:
+		var noon: float = v.elapsed  # the season stays, an hour would pass several
+		var step := maxf(0.1, crop.duration / 1200.0)
+		while bed.progress < 1.0 and waited < crop.duration * 2.0:
+			v.elapsed = noon
+			if absf(waited - crop.duration * 0.5) < step * 0.4:
 				verify(absf(v.time_left(bed) - (crop.duration - waited)) < 0.2, "%s: remaining time counts down evenly" % key)
 				verify(not v.harvest(at) and bed.progress > 0.0, "%s: no harvest before it is ripe" % key)
-			v.tick(0.1)
-			waited += 0.1
-		verify(absf(waited - crop.duration) < 0.25, "%s: ripe after %d s (%.1f)" % [key, crop.duration, waited])
+			v.tick(step)
+			waited += step
+		verify(absf(waited - crop.duration) < step * 2.5, "%s: ripe after %d s (%.1f)" % [key, crop.duration, waited])
 		var before: Dictionary = v.resources.duplicate()
 		verify(v.harvest(at), "%s: ripe bed can be harvested" % key)
 		verify(v.notice.begins_with(crop.label + " geerntet"), "%s: message names the crop" % key)
@@ -66,6 +72,8 @@ func crops() -> void:
 		var main_good: String = crop.harvest.keys()[0]
 		var start: int = w.resources[main_good]
 		for i in range(2500):
+			# Nobody waits an hour here: the second half of the growing is skipped.
+			if w.buildings[at].sown and w.buildings[at].progress < 1.0 and i > 1200: w.buildings[at].progress = 1.0
 			w.tick(0.1)
 			if w.resources[main_good] > start: break
 		verify(w.resources[main_good] == start + int(crop.harvest[main_good]), "%s: a woodling sows, harvests and delivers" % key)
@@ -143,6 +151,100 @@ func saving() -> void:
 	var again = Model.new()
 	verify(again.restore(JSON.parse_string(JSON.stringify(v.serialize()))), "A growing bed can be saved")
 	verify(absf(again.time_left(again.buildings[Vector2i(8, 6)]) - v.time_left(v.buildings[Vector2i(8, 6)])) < 0.01, "The remaining time survives saving")
+
+## Closed game: beds catch up on real time, nothing spoils, broken stamps do no harm.
+func offline() -> void:
+	var v = village()
+	for x in [8, 9, 10]: v.insert(Vector2i(x, 6), "Feld")
+	v.insert(Vector2i(11, 6), "Beeren")
+	v.buildings[Vector2i(9, 6)].crop = "kuerbis"
+	v.buildings[Vector2i(10, 6)].sown = false
+	verify(v.grow_offline(1200.0) == 2, "Corn and berries ripen in 20 minutes")
+	var pumpkin: float = v.buildings[Vector2i(9, 6)].progress
+	verify(pumpkin > 0.2 and pumpkin < 0.6, "Pumpkins are still growing (%.2f)" % pumpkin)
+	verify(v.buildings[Vector2i(10, 6)].progress == 0.0, "An empty bed stays empty")
+	v.grow_offline(86400.0 * 20.0)
+	verify(v.buildings[Vector2i(9, 6)].progress == 1.0 and not v.overripe(v.buildings[Vector2i(8, 6)]), "Nothing is overripe after weeks")
+	verify(v.grow_offline(-500.0) == 0, "Negative time changes nothing")
+	for k in Model.CROPS:
+		v.buildings[Vector2i(8, 6)].crop = k
+		v.buildings[Vector2i(8, 6)].tier = 3
+		verify(v.harvest_yield(v.buildings[Vector2i(8, 6)]).values()[0] <= Model.BASE_STORAGE, "A full-grown bed of %s fits into an empty store" % k)
+
+## Left click in the running game, through the real input handler.
+func click_harvest() -> void:
+	var game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	var v = village()
+	v.insert(Vector2i(8, 6), "Feld")
+	v.insert(Vector2i(12, 6), "Feld")
+	v.speed = 0
+	game.village = v
+	game.world.rebuild()
+	game.mode = "Info"
+	var bed: Dictionary = v.buildings[Vector2i(8, 6)]
+	var other: Dictionary = v.buildings[Vector2i(12, 6)]
+	bed.progress = 0.5
+	var grain: int = v.resources.getreide
+	await _click(game, Vector2i(8, 6))
+	verify(game.inspected == Vector2i(8, 6) and bed.progress == 0.5, "A growing bed only shows its information")
+	bed.progress = 1.0
+	await _click(game, Vector2i(8, 6))
+	verify(v.resources.getreide > grain and bed.progress == 0.0 and bed.sown, "One click harvests the ripe bed")
+	other.sown = false
+	await _click(game, Vector2i(12, 6))
+	verify(not other.sown, "First click on an empty bed lets you choose the crop")
+	await _click(game, Vector2i(12, 6))
+	verify(other.sown, "Second click sows")
+	bed.progress = 1.0
+	v.resources.getreide = v.capacity("getreide")
+	await _click(game, Vector2i(8, 6))
+	verify(bed.progress == 1.0 and v.notice.contains("Platz"), "A full store: nothing is lost by a click")
+	# Saving and returning half an hour later.
+	v.resources.getreide = 0
+	bed.progress = 0.0
+	game.village.notice = ""
+	game._welcome_back(Time.get_unix_time_from_system() - 1800.0)
+	verify(bed.progress == 1.0 and v.notice.contains("30 Min."), "Back after 30 minutes: " + v.notice)
+	for broken in [null, "x", -5, Time.get_unix_time_from_system() + 9999.0]: game._welcome_back(broken)
+	verify(game._clock(3600.0) == "1:00 Std." and game._clock(59.0) == "0:59", "Long waits are shown in hours")
+	game.queue_free()
+
+func _click(game, c: Vector2i) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = game.get_canvas_transform() * game.cell_pos(c)
+	game._unhandled_input(event)
+	await process_frame
+
+## Nothing painted around a building stands on or reaches over a road.
+func free_roads() -> void:
+	var game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	var v = village()
+	v.insert(Vector2i(8, 6), "Haus")
+	v.insert(Vector2i(8, 9), "Haus")
+	for x in range(7, 13): v.insert(Vector2i(x, 8), "Weg")
+	game.village = v
+	game.world.rebuild()
+	for id in range(4):
+		for c in game.world.front_cells(Vector2i(8, 6), id): verify(not v.occupied.has(c), "Props only on free cells")
+	for kind in Model.DEFS:
+		if not ResourceLoader.exists("res://assets/painted/haus/%s.png" % kind) or Model.DEFS[kind].get("pen", false) or kind in ["Laterne", "Kristalllaterne"]: continue
+		# Ellipse of the stone base against the edge of the road on the next cell.
+		var cells: int = Model.DEFS[kind].size.x
+		var rx: float = game.world.BASE_WIDTH[cells] / 2
+		var center := Vector2(0, (cells - 1) * 18.0)
+		for i in range(48):
+			var a := TAU * i / 48.0
+			var q := (Vector2(cos(a) * rx, sin(a) * rx * 0.47)).abs()
+			verify(q.x / 2.0 + q.y <= (cells + 1) * 18.0 - 13.0 * 1.12, "%s leaves the road free" % kind)
+		var rect: Rect2 = game.world.sprite_rect(kind)
+		verify(rect.end.y > center.y and rect.position.x < -rx + 1.0, "%s is drawn around its plot" % kind)
+	game.queue_free()
 
 ## The running game at normal speed: one second on the sign is one second.
 func real_clock() -> void:

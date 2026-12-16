@@ -68,7 +68,9 @@ var night := 0.0  # 0 by day, 1 at night; buildings fade into their night pictur
 var crop_art: Dictionary = {}
 var hill_banks: Array = []
 var surround_cache: Dictionary = {}  # building id -> picture names around it
-const SURROUND_SLOTS := [Vector2(-62, 40), Vector2(64, 38), Vector2(-34, 54), Vector2(38, 56)]
+var surround_taken: Dictionary = {}  # free cell -> building id whose picture stands there
+## Width of the painted stone base: it ends before the road on the next cell.
+const BASE_WIDTH := {1: 62.0, 2: 114.0}
 const FOLIAGE_TYPES := ["Wildbaum", "Baum", "Scenery", "Strauch", "Blumenbeet", "Beeren", "Feld"]
 
 func setup(owner_game) -> void:
@@ -216,6 +218,7 @@ func sync() -> void:
 	if ground_revision != v.revision:
 		ground_revision = v.revision
 		surround_cache.clear()
+		surround_taken.clear()
 		ground.queue_redraw()
 
 ## Dense forest edge beyond the purchasable land (purely decorative).
@@ -438,7 +441,7 @@ func _paint_ground(ci: CanvasItem) -> void:
 				if (x * 5 + y * 11) % 6 == 0:
 					for i in range(4): ci.draw_line(p + Vector2(8 + i * 2, 4), p + Vector2(7 + i * 2.6, -1 - i % 2 * 2), Color("466f33"), 1, true)
 				if (x * 19 + y * 11) % 23 == 0 and (v.expansion < 3 or hill_height(Vector2(c)) < 0.1) and not (ponds.has(c + Vector2i.UP) or ponds.has(c + Vector2i.LEFT) or ponds.has(c - Vector2i.ONE)):
-					ci.draw_texture_rect(game.art["Blumenbeet"], Rect2(p - Vector2(24, 31), Vector2(48, 54)), false, Color(0.9, 1, 0.85, 0.7))
+					ci.draw_texture_rect(game.art["Blumenbeet"], Rect2(p - Vector2(24, 39), Vector2(48, 54)), false, Color(0.9, 1, 0.85, 0.7))
 				if (x * 11 + y * 7) % 47 == 0:
 					ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 1), p + Vector2(-6, -7), p + Vector2(2, -10), p + Vector2(10, -2), p + Vector2(6, 5)]), Color("7c7d70"))
 					ci.draw_line(p + Vector2(-5, -6), p + Vector2(2, -8), Color("a3a392"), 2, true)
@@ -738,10 +741,10 @@ func draw_object(node: ObjectNode) -> void:
 	if big and not Model.DEFS[kind].get("pen", false): _surround(node, b, p)
 	if b.tier > 1:
 		for i in range(b.tier):
-			node.draw_circle(p + Vector2(i * 7 - 4, -112 if big else -60), 2.3, Color("ffe49b"))
+			node.draw_circle(p + Vector2(i * 7 - 4, -74 if big else -54), 2.3, Color("ffe49b"))
 	var d: Dictionary = Model.DEFS[kind]
 	if d.has("duration") and not kind in Model.FIELD_TYPES:
-		var at := p + Vector2(-18, 25 if big else 14)
+		var at := p + Vector2(-18, 49 if big else 16)
 		node.draw_line(at, at + Vector2(36, 0), Color("506749"), 4)
 		node.draw_line(at, at + Vector2(36 * b.progress, 0), Color("e9d58a"), 3)
 	if kind == "Angler" and not game.own_art.has(kind):
@@ -761,7 +764,7 @@ func draw_object(node: ObjectNode) -> void:
 	if kind in ["Baeckerei", "Kochhaus", "Gasthaus", "Raeucherei", "Koehlerei", "Schmelze", "Schmiede", "Glashuette", "Toepferei"] and b.working and b.crew > 0:
 		for i in range(3):
 			var phase := fmod(visual_time * 0.5 + i * 0.3, 1)
-			node.draw_circle(p + Vector2(34 + sin(phase * 4) * 5, -100 - phase * 35), 4 + phase * 5, Color(0.95, 0.94, 0.85, (1 - phase) * 0.35))
+			node.draw_circle(p + Vector2(26 + sin(phase * 4) * 5, -60 - phase * 35), 4 + phase * 5, Color(0.95, 0.94, 0.85, (1 - phase) * 0.35))
 	if kind == "Muehle" and not game.own_art.has(kind):
 		var hub := p + Vector2(-5, -78)
 		var turning: bool = b.working and b.crew > 0 and not b.paused
@@ -772,8 +775,8 @@ func draw_object(node: ObjectNode) -> void:
 		node.draw_circle(hub, 4, Color("c7a16e"))
 	if pulses.has(b.id):
 		var a: float = pulses[b.id]
-		node.draw_circle(p + Vector2(0, -60 - (1.0 - a) * 30), 6 + (1.0 - a) * 6, Color(1, 0.92, 0.55, a * 0.6))
-	if game.show_status: _status_icon(node, b, p, big)
+		node.draw_circle(p + Vector2(0, -40 - (1.0 - a) * 30), 6 + (1.0 - a) * 6, Color(1, 0.92, 0.55, a * 0.6))
+	if game.show_status: _status_icon(node, b, p + Vector2(0, 42 if big else 6), big)
 
 ## In-world state markers: waiting for goods, no worker, paused, working.
 func _status_icon(node: ObjectNode, b: Dictionary, p: Vector2, big: bool) -> void:
@@ -920,8 +923,8 @@ func _emblem(node: ObjectNode, p: Vector2, sign: String) -> void:
 ## Painted paddocks (assets/painted/gehege, no animals in the picture): the
 ## herd walks on the round yard of radius PEN_YARD cells and keeps out of the
 ## back (grid x + y below PEN_BACK), where the shelter stands.
-const PEN_YARD := 1.25
-const PEN_BACK := -0.9
+const PEN_YARD := 1.0
+const PEN_BACK := -0.72
 var pen_art: Dictionary = {}
 
 func pen_tex(kind: String) -> Texture2D:
@@ -930,13 +933,13 @@ func pen_tex(kind: String) -> Texture2D:
 		pen_art[kind] = load(path) if ResourceLoader.exists(path) else null
 	return pen_art[kind]
 
-## World rectangle of the paddock picture: the island covers the footprint.
+## World rectangle of the paddock picture: the island ends before a road beside it.
 func _pen_rect(c: Vector2i, kind: String) -> Rect2:
 	var d := diamond(c, Model.DEFS[kind].size)
 	var tex := pen_tex(kind)
-	var w := (d[1].x - d[3].x) * 0.93
+	var w := (d[1].x - d[3].x) * 0.75
 	var h := w * tex.get_height() / tex.get_width()
-	return Rect2((d[1].x + d[3].x) * 0.5 - w * 0.5, d[2].y + 25.0 - h, w, h)
+	return Rect2((d[1].x + d[3].x) * 0.5 - w * 0.5, d[2].y - 4.0 - h, w, h)
 
 ## Lower rim of the picture (front fence and rocks), drawn over the herd.
 func _pen_front_pic(node: ObjectNode, kind: String, shift: Vector2) -> void:
@@ -944,7 +947,7 @@ func _pen_front_pic(node: ObjectNode, kind: String, shift: Vector2) -> void:
 	var r := _pen_rect(node.cell, kind)
 	var d := diamond(node.cell, Model.DEFS[kind].size)
 	var mid := (d[0] + d[2]) * 0.5 + Vector2(0, -4)
-	var radius := Vector2(r.size.x * 0.5, (d[2].y - d[0].y) * 0.5)
+	var radius := Vector2(r.size.x * 0.5, (d[2].y - d[0].y) * 0.4)
 	var pts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	for i in range(17):
@@ -1303,20 +1306,36 @@ func _surround(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 			var files: Array = Content.SURROUND_PROPS[tag]
 			first.append(files[0])
 			if files.size() > 1: second.append(files[1])
-		surround_cache[b.id] = (first + second).slice(0, SURROUND_SLOTS.size())
-	var files: Array = surround_cache[b.id]
-	for i in range(files.size()):
-		var tex: Texture2D = game.nature[files[i]]
-		# Slots alternate left/right of the door; the building's id varies the order.
-		var slot: Vector2 = SURROUND_SLOTS[(i + int(b.id)) % SURROUND_SLOTS.size()]
-		var height := 24.0 if files[i] in ["trittsteine", "steg"] else 32.0
+		# Only free cells in front of the house, never a road, bed or other building.
+		var cells := front_cells(node.cell, int(b.id))
+		var list: Array = []
+		for file in first + second:
+			if list.size() >= cells.size(): break
+			var cell: Vector2i = cells[list.size()]
+			surround_taken[cell] = b.id
+			list.append([file, cell])
+		surround_cache[b.id] = list
+	for prop in surround_cache[b.id]:
+		var tex: Texture2D = game.nature[prop[0]]
+		var height := 24.0 if prop[0] in ["steg", "blumenkuebel", "steine_klein"] else 30.0
 		var size := Vector2(height * tex.get_width() / tex.get_height(), height)
-		node.draw_texture_rect(tex, Rect2(p + slot - Vector2(size.x / 2, size.y), size), false)
+		var foot: Vector2 = p + cell_pos(prop[1] - node.cell) + Vector2(0, 10)
+		node.draw_texture_rect(tex, Rect2(foot - Vector2(size.x / 2, size.y), size), false)
+
+## Free cells along the two front sides of a 2x2 building; the id varies the order.
+func front_cells(c: Vector2i, id: int) -> Array[Vector2i]:
+	var v = village()
+	var result: Array[Vector2i] = []
+	var all := [Vector2i(0, 2), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 0)]
+	for i in range(all.size()):
+		var cell: Vector2i = c + all[(i + id) % all.size()]
+		if v.inside(cell) and not v.water(cell) and not v.occupied.has(cell) and surround_taken.get(cell, id) == id: result.append(cell)
+	return result
 
 ## Tree picture of the current season; the next season fades in over it.
 func _tree(node: CanvasItem, rect: Rect2, tint: Color) -> void:
-	# Deeper, slightly cooler green like the moss of the painted houses.
-	tint *= Color(0.8, 0.88, 0.8)
+	# Lifted a little, so the dark crowns match the bright painted houses.
+	tint *= Color(1.12, 1.12, 1.0)
 	# At night the trees sink back like the houses do into their night picture.
 	tint = tint.darkened(0.3 * night)
 	# The green cast that varies the trees must not colour the snow.
@@ -1335,22 +1354,35 @@ func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
 	return pts
 
-func _sprite_size(kind: String) -> Vector2:
-	var big: bool = Model.DEFS[kind].size.x > 1
-	var size := Vector2(176, 176) if big else Vector2(95, 95)
-	if kind == "Baum": size = Vector2(140, 163)
-	if kind in Model.FIELD_TYPES: size = Vector2(73, 73.0 * game.art[kind].get_height() / game.art[kind].get_width())
-	if Model.DEFS.has(kind) and Model.DEFS[kind].has("file"):
-		var tex: Texture2D = game.art[kind]
-		size = Vector2(54.0 * tex.get_width() / tex.get_height(), 54.0)
-	if art_key(kind) == "Laterne": size = Vector2(76, 100)
-	return size
+## Where a picture is drawn, relative to the centre of its first cell.
+func sprite_rect(kind: String, tree_scale := 1.0) -> Rect2:
+	var tex: Texture2D = game.art[kind]
+	var size := Vector2(140, 163) * tree_scale
+	if kind == "Baum": return Rect2(Vector2(-size.x / 2, 20.0 - size.y), size)
+	if kind in Model.FIELD_TYPES: size = Vector2(73, 73.0 * tex.get_height() / tex.get_width())
+	elif Model.DEFS[kind].has("file"): size = Vector2(54.0 * tex.get_width() / tex.get_height(), 54.0)
+	elif art_key(kind) == "Laterne": size = Vector2(76, 100)
+	else:
+		# Painted buildings: the stone base lies centred on the plot. Pictures of
+		# 384 pixels keep a wider empty margin than those of 256.
+		var cells: int = Model.DEFS[kind].size.x
+		var base: float = BASE_WIDTH[cells]
+		var part := Vector2(0.794, 0.9) if tex.get_width() > 300 else Vector2(0.91, 0.93)
+		var side := base / part.x
+		return Rect2(-side / 2, (cells - 1) * TILE.y / 2 + base * 0.235 - side * part.y, side, side)
+	return Rect2(Vector2(-size.x / 2, 20.0 - size.y), size)
 
-func _sprite_at(node: ObjectNode, c: Vector2i, kind: String, shift: Vector2, tint := Color.WHITE, scale := 1.0) -> void:
-	var big: bool = Model.DEFS[kind].size.x > 1
-	var size := _sprite_size(kind) * scale
-	var p := cell_pos(c) + Vector2(0, 24 if big else 3) + shift
-	var rect := Rect2(p - Vector2(size.x / 2, size.y - 17 * scale), size)
+## Trees beside a road stay small enough to leave it free.
+func _tree_scale(c: Vector2i) -> float:
+	var v = village()
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			if v.has_road(c + Vector2i(x, y)): return 0.68
+	return 1.0
+
+func _sprite_at(node: ObjectNode, c: Vector2i, kind: String, shift: Vector2, tint := Color.WHITE) -> void:
+	var rect := sprite_rect(kind, _tree_scale(c) if kind == "Baum" else 1.0)
+	rect.position += cell_pos(c) + shift
 	if kind == "Baum": _tree(node, rect, tint)
 	else:
 		node.draw_texture_rect(game.art[kind], rect, false, tint)
@@ -1364,8 +1396,8 @@ static func night_weight(hour: float) -> float:
 	return 1.0 - smoothstep(5.0, 6.5, hour)
 
 func _sprite(node: ObjectNode, at: Vector2, kind: String, tint: Color, scale: float) -> void:
-	var size := _sprite_size(kind) * scale
-	var rect := Rect2(at - Vector2(size.x / 2, size.y - 17 * scale), size)
+	var rect := sprite_rect(kind, scale)
+	rect.position += at
 	if kind == "Baum": _tree(node, rect, tint)
 	else: node.draw_texture_rect(game.art[kind], rect, false, tint)
 	node.rect = Rect2(rect.position + node.position, rect.size)
@@ -1389,7 +1421,7 @@ func _wild_tree(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 		node.rect = Rect2(node.position + s - Vector2(8, 20), Vector2(16, 20))
 		return
 	var scale := 1.0 if grown else lerpf(0.32, 0.85, (growth - 0.15) / 0.85)
-	var size := Vector2(140, 163) * scale * (0.92 + variant * 0.04)
+	var size := Vector2(140, 163) * scale * (0.92 + variant * 0.04) * _tree_scale(node.cell)
 	var rect := Rect2(p - Vector2(size.x / 2, size.y - 17 * scale), size)
 	if shake != 0.0:
 		node.draw_set_transform(p, shake * 0.01, Vector2.ONE)
@@ -1407,7 +1439,7 @@ func _prop_pic(node: CanvasItem, file: String, foot: Vector2, width: float) -> v
 	node.draw_texture_rect(tex, Rect2(foot - Vector2(dims.x / 2, dims.y), dims), false)
 
 func _boulder(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
-	var p := cell_pos(node.cell) + shift + Vector2(0, 4)
+	var p := cell_pos(node.cell) + shift + Vector2(0, 8)
 	var amount: float = float(b.stock) / 6.0
 	var size: float = lerpf(0.45, 1.0, amount)
 	var off := Vector2.ZERO
@@ -1416,7 +1448,7 @@ func _boulder(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	# Painted boulder (every third one a rocky outcrop); nearly used up it is a few loose stones.
 	var file := "steine_klein" if amount <= 0.34 else ("felsnase" if b.id % 3 == 0 else "felsen")
 	var tex: Texture2D = game.nature[file]
-	var w := 74.0 * (1.0 if amount <= 0.34 else size)
+	var w := 66.0 * (1.0 if amount <= 0.34 else size)
 	var dims := Vector2(w, w * tex.get_height() / tex.get_width())
 	var rect := Rect2(p - Vector2(dims.x / 2, dims.y - 8), dims)
 	node.draw_texture_rect(tex, rect, false)
@@ -1474,10 +1506,9 @@ func _paint_overlay(ci: CanvasItem) -> void:
 				ci.draw_rect(Rect2(at - Vector2(4, 15), Vector2(188, 21)), Color(1, 0.96, 0.85, 0.92))
 				ci.draw_string(ThemeDB.fallback_font, at, why, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("8a2f25"))
 		if kind != "Weg" and game.art.has(kind):
-			var big: bool = Model.DEFS[kind].size.x > 1
-			var size := _sprite_size(kind)
-			var p := cell_pos(hover) + Vector2(0, 24 if big else 3)
-			ci.draw_texture_rect(game.art[kind], Rect2(p - Vector2(size.x / 2, size.y - 17), size), false, Color(1, 1, 1, 0.55))
+			var rect := sprite_rect(kind)
+			rect.position += cell_pos(hover)
+			ci.draw_texture_rect(game.art[kind], rect, false, Color(1, 1, 1, 0.55))
 	# How long until the harvest: at the mouse and at the selected bed.
 	var signs := [game.inspected]
 	if hover != game.inspected and not game.mode in ["Bauen", "Bewegen"]: signs.append(hover)

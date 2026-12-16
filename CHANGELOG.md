@@ -2,6 +2,11 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Weiterwachsen**: Beete und Beerengärten wachsen in echter Zeit weiter, auch wenn das Spiel geschlossen ist. Beim Öffnen steht da, wie lange du weg warst und was reif ist. In der Abwesenheit wird nichts überreif.
+- **Längere Wartezeiten**: Korn bleibt die schnelle Sorte (24 Sekunden); die anderen brauchen 2 Minuten (Karotten, Zwiebeln) bis 30 Minuten (Sonnenblumen) und 1 Stunde (Kürbisse) und bringen je Ernte entsprechend mehr.
+- **Ernten per Klick**: Ein reifes Beet anklicken erntet es sofort; sonst kommt wie bisher ein Waldling. Leere Beete sät der zweite Klick, damit man vorher die Sorte wählen kann. Passt die Ernte nicht ins Lager, bleibt sie stehen.
+- **Freie Wege**: Häuser, Gehege, Bäume und Felsen stehen mittig auf ihrer Grundfläche und enden vor dem Weg. Kleine Deko steht nur noch auf freien Feldern vor dem Haus, die Trittsteine quer über den Wegen sind weg.
+- **Heller und freundlicher**: Ein Rechenfehler dunkelte alle Bilder stark ab (durchschnittliche Helligkeit 0,25 statt 0,46). Blasse Hintergrundreste an Häusern sind entfernt, Winterbäume nicht mehr grellblau.
 - **Felder**: Beete nebeneinander verbinden sich zu einem Feld mit einem gemeinsamen Holzrahmen. Beerengärten sind jetzt Beete mit Beerensträuchern statt eines Haus-Bildes auf einem einzigen Feld. Teile aus `tools/beet_teile.py`.
 - **Wartezeit sichtbar**: Beete und Beerengärten zeigen die Restzeit bis zur Ernte in echten Minuten und Sekunden (am angeklickten Beet, im Info-Modus auch unter der Maus); die Sortenliste nennt die Wachstumszeit.
 - **Ernte, behobene Fehler**: Beete in der Mitte eines Feldes (ab 3 × 3) wurden nie gesät und geerntet. Waldlinge schnitten ausgebaute Beete auch dann, wenn nur ein Teil ins Lager passte. Nach dem Ernten von Hand wuchs neue Saat kostenlos, und die Meldung nannte die falsche Sorte. Der Ernteknopf wirft bei vollem Lager nichts mehr weg.

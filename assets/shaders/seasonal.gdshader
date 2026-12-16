@@ -43,7 +43,7 @@ vec3 rgb2hsv(vec3 c) {
 }
 
 void fragment() {
-	vec4 col = texture(TEXTURE, UV) * COLOR;
+	vec4 col = COLOR;  // already holds the picture times the tint
 	if (col.a > 0.01) {
 		vec3 hsv = rgb2hsv(col.rgb);
 		// Hue 0.15 (yellow-green) .. 0.45 (teal-green), saturation > 0.2.

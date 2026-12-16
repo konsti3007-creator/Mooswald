@@ -24,7 +24,7 @@ float noise(vec2 p) {
 }
 
 void fragment() {
-	vec4 col = texture(TEXTURE, UV) * COLOR;
+	vec4 col = COLOR;  // already holds the picture times the tint
 	float green = clamp((col.g - max(col.r, col.b)) * 4.0, 0.0, 1.0);
 	float water = clamp((col.b - col.r) * 6.0, 0.0, 1.0) * step(col.r, 0.5);
 	float lum = dot(col.rgb, vec3(0.3, 0.55, 0.15));

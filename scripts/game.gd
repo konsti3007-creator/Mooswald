@@ -605,7 +605,7 @@ func _setup_ui() -> void:
 	tips.theme = ui_theme
 	tips.title = "Willkommen in Mooswinkel"
 	tips.ok_button_text = "Los geht's"
-	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Freie Waldlinge säen, gießen und ernten die Beete und bringen\ndie Körbe nach Hause. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. Rechtsklick erntet reife Beete sofort.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
+	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Freie Waldlinge säen, gießen und ernten die Beete und bringen\ndie Körbe nach Hause. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. Ein Klick erntet reife Beete sofort.\nBeete wachsen weiter, auch wenn das Spiel geschlossen ist.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
 	var tips_scroll := ScrollContainer.new()
 	tips_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tips.add_child(tips_scroll)
@@ -960,12 +960,12 @@ func _update_building_panel() -> void:
 			text += "Sorte: %s\n" % crop.label
 			if not b.sown: text += "Wartet auf Aussaat (Saatgut %d Münzen)." % Model.CROPS[b.get("next_crop","korn")].seed
 			elif village.overripe(b): text += "Überreif! Nur noch halber Ertrag."
-			elif b.progress >= 1.0: text += "Reif! Ein freier Waldling erntet es, oder Rechtsklick.\nÜberreif in %s (dann halber Ertrag)." % _real_time(village.ripe_window(b) - float(b.ripe_time))
+			elif b.progress >= 1.0: text += "Reif! Anklicken erntet sofort, sonst kommt ein freier Waldling.\nÜberreif in %s (dann halber Ertrag)." % _real_time(village.ripe_window(b) - float(b.ripe_time))
 			else: text += "Reif in %s%s" % [_real_time(village.time_left(b)), " · gegossen" if b.get("tended",false) else ""]
 			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 			text += "\nNächste Aussaat: %s" % Model.CROPS[b.get("next_crop","korn")].label
 		"Beeren":
-			text += "Reif zum Pflücken, oder Rechtsklick." if b.progress >= 1.0 else "Reif in %s" % _real_time(village.time_left(b))
+			text += "Reif! Anklicken erntet sofort, sonst kommt ein freier Waldling." if b.progress >= 1.0 else "Reif in %s" % _real_time(village.time_left(b))
 			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 		"Wildbaum":
 			text = "Waldbaum\n" + ("Holz für %d Gänge." % b.stock if b.stock > 0 else "Wächst nach: %d%%" % int(b.progress*100))
@@ -1010,6 +1010,7 @@ func _update_building_panel() -> void:
 ## Minutes and seconds, e.g. 0:24.
 func _clock(seconds: float) -> String:
 	var s := ceili(maxf(0.0, seconds - 0.05))
+	if s >= 3600: return "%d:%02d Std." % [s / 3600, s % 3600 / 60]
 	return "%d:%02d" % [s / 60, s % 60]
 
 ## Village seconds as the player's clock counts them at the chosen speed.
@@ -1365,7 +1366,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					if village.place(c,selected):
 						if selected == "Weg": last_road = c
 						_catalog()
-				"Info": _inspect(c)
+				"Info": _click_info(c)
 				"Abriss":
 					village.remove(c)
 				"Bewegen":
@@ -1374,6 +1375,19 @@ func _unhandled_input(event: InputEvent) -> void:
 						if moving.x >= 0: village.notice = "Neuen Bauplatz für %s wählen. Esc bricht ab." % Model.DEFS[village.buildings[moving].type].label
 					elif village.move_building(moving,c): moving = Vector2i(-1,-1)
 		_update_ui()
+
+## Left click: a ripe bed or berry garden is harvested by hand, everything
+## else shows its information. An empty bed is sown by the second click, so
+## the crop can be chosen first.
+func _click_info(c: Vector2i) -> void:
+	var before := inspected
+	_inspect(c)
+	var b: Dictionary = village.buildings.get(inspected, {})
+	if b.is_empty() or not b.type in Model.FIELD_TYPES: return
+	if b.get("sown", true) and b.progress >= 1.0:
+		if building_state(b) == "full": village.notice = "Kein Platz im Lager für die ganze Ernte. Verkaufe Waren oder baue eine Vorratsscheune (Rechtsklick erntet trotzdem)."
+		else: village.harvest(inspected)
+	elif not b.get("sown", true) and before == inspected: village.harvest(inspected)
 
 func _inspect(c: Vector2i) -> void:
 	inspected = village.anchor(c)
@@ -1423,6 +1437,7 @@ func _save() -> void:
 	if file == null: village.notice = "Speichern fehlgeschlagen: Datei nicht beschreibbar."; return
 	var saved_data: Dictionary = village.serialize()
 	saved_data.settings = {"nightlight":dark,"grid":grid,"sound":sound_on,"zoom":camera.zoom.x,"camera_x":camera.position.x,"camera_y":camera.position.y}
+	saved_data.saved_at = Time.get_unix_time_from_system()
 	file.store_string(JSON.stringify(saved_data,"  "))
 	file.close()
 	var temp := FileAccess.open(SAVE+".tmp",FileAccess.READ)
@@ -1461,6 +1476,7 @@ func _load(manual: bool) -> bool:
 			village.notice = "Gespeichertes Dorf geladen." if path == SAVE else "Sicherung geladen: Der Hauptspielstand war beschädigt."
 			if old_version < Model.SCHEMA:
 				village.notice = "Dorf aus einer früheren Fassung übernommen. Neu: Waldlinge fällen Bäume, sammeln Stein und arbeiten in den Werkstätten."
+			_welcome_back(data.get("saved_at"))
 			inspected = Vector2i(-1,-1)
 			inspected_resident = -1
 			moving = inspected
@@ -1468,6 +1484,20 @@ func _load(manual: bool) -> bool:
 			return true
 	if manual: village.notice = "Kein gültiger Spielstand gefunden. Das aktuelle Dorf bleibt erhalten."
 	return false
+
+## Lets the beds catch up on the real time since the last save (older saves
+## have no time stamp; a clock set back counts as no time).
+func _welcome_back(saved_at: Variant) -> void:
+	if not (saved_at is float or saved_at is int): return
+	var away := clampf(Time.get_unix_time_from_system() - float(saved_at), 0.0, 30.0 * 86400.0)
+	var ripened: int = village.grow_offline(away)
+	if away >= 60.0: village.notice = "Willkommen zurück! Du warst %s weg. %s" % [_span(away), "%d Beete und Beerengärten sind inzwischen reif." % ripened if ripened > 1 else "Ein Beet ist inzwischen reif." if ripened == 1 else "Die Beete sind weitergewachsen."]
+
+func _span(seconds: float) -> String:
+	var minutes := int(seconds / 60.0)
+	if minutes >= 2880: return "%d Tage" % (minutes / 1440)
+	if minutes >= 60: return "%d Std. %d Min." % [minutes / 60, minutes % 60]
+	return "%d Min." % minutes
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

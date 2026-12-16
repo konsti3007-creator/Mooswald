@@ -375,6 +375,18 @@ func entrances(c: Vector2i) -> Array[Vector2i]:
 			if walkable(next) and not result.has(next): result.append(next)
 	return result
 
+## Beds and berry gardens keep growing while the game is closed. Nothing gets
+## overripe meanwhile. Returns how many became ripe.
+func grow_offline(seconds: float) -> int:
+	var ripened := 0
+	for b in buildings.values():
+		if not b.type in FIELD_TYPES or b.paused or not b.get("sown", true) or b.progress >= 1.0: continue
+		b.progress = minf(1.0, b.progress + maxf(0.0, seconds) * growth_rate(b) / grow_time(b))
+		if b.progress > 0.999999:
+			b.progress = 1.0
+			ripened += 1
+	return ripened
+
 ## Cells from which a building is worked on. Beds and berry gardens inside a
 ## larger field have no free neighbour: they are reached from the field's edge.
 func work_cells(c: Vector2i) -> Array[Vector2i]:
