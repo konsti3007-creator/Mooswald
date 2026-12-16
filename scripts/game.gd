@@ -9,8 +9,14 @@ const Icons = preload("res://scripts/ui/icons.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Content = preload("res://scripts/data/content.gd")
-const Minigame = preload("res://scripts/ui/minigame.gd")
-const FishingStage = preload("res://scripts/ui/fishing_stage.gd")
+const STAGES := {
+	"angeln": preload("res://scripts/ui/fishing_stage.gd"),
+	"schuerfen": preload("res://scripts/ui/mining_stage.gd"),
+	"backen": preload("res://scripts/ui/baking_stage.gd"),
+	"schmieden": preload("res://scripts/ui/smithing_stage.gd"),
+	"hueten": preload("res://scripts/ui/herding_stage.gd"),
+	"dorffest": preload("res://scripts/ui/festival_stage.gd"),
+}
 const TOP_GOODS := ["muenzen","nahrung","holz","stein","bretter","getreide","mehl","brot"]
 const CATEGORY_ICONS := {"Wohnen":"wohnen","Bewohner":"bewohner","Ernte":"ernte","Tiere":"tiere","Handwerk":"handwerk","Bergbau":"bergbau","Gemeinde":"gemeinde","Wege":"wege","Natur":"natur"}
 const TOOL_ICONS := {"Bauen":"bauen","Info":"info","Bewegen":"bewegen","Abriss":"abriss"}
@@ -1027,9 +1033,9 @@ func _update_building_panel() -> void:
 				text += "Arbeitsplätze: %d/%d%s\n" % [crew.size(),b.tier,(" (" + ", ".join(names) + ")") if not names.is_empty() else ""]
 				if d.has("gather"):
 					text += "Liefert %s durch Arbeitsgänge.\n" % Model.NAMES[d.gather]
-					if Progress.boost(village, b.type) > 1.0: text += "Tatendrang: 25 %% schneller, noch %s.\n" % _real_time(village.mini_boost[b.type])
 				else:
 					text += "%s → %s · %d s\nVorrat: %d Zyklen · %d%%\n" % [_input_text(d),_cost(d.output),int(d.duration),b.supply,int(b.progress*100)]
+				if Progress.boost(village, b.type) > 1.0: text += "Tatendrang: 25 %% schneller, noch %s.\n" % _real_time(village.mini_boost[b.type])
 				text += {"paused":"Pausiert.","no_worker":"Kein Waldling frei – baue ein weiteres Haus.","blocked":"Kein Weg zum Arbeitsort!","waiting":"Wartet auf Rohstoffe.","working":"Arbeitet.","":"Bereit."}.get(state,"")
 			else:
 				text += "Ein schöner Ort für deine Waldlinge."
@@ -1337,8 +1343,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if minigame != null:
 		# The village keys rest while a mini-game is open; Esc leaves it.
 		if event.is_action_pressed("ui_cancel"):
-			if minigame is FishingStage: minigame.close()
-			else: _close_minigame()
+			minigame.close()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and not drawer_open and moving.x < 0 and mode == "Info": _open_menu()
@@ -1717,10 +1722,7 @@ func _layout_ui() -> void:
 
 ## Mini-game that belongs to the inspected building ("" = none).
 func _minigame_kind() -> String:
-	if not village.buildings.has(inspected): return ""
-	for kind in Content.MINIGAMES:
-		if Content.MINIGAMES[kind].building == village.buildings[inspected].type: return kind
-	return ""
+	return Progress.game_of(village.buildings[inspected].type) if village.buildings.has(inspected) else ""
 
 func _close_minigame() -> void:
 	if minigame != null: minigame.queue_free()
@@ -1734,24 +1736,11 @@ func _start_minigame() -> void:
 	if issue != "":
 		village.notice = issue
 		return
-	if kind == "angeln":
-		var hut: Dictionary = village.buildings[inspected]
-		var crew := _workers_of(hut.id)
-		minigame = FishingStage.new()
-		minigame.theme = ui_theme
-		minigame.setup(village, int(hut.tier), crew[0] if not crew.is_empty() else {})
-		minigame.sound.connect(func(sound_kind: String): play_sfx(sound_kind, camera.position))
-		minigame.closed.connect(_close_minigame)
-		ui_layer.add_child(minigame)
-		return
-	minigame = Minigame.new()
+	var hut: Dictionary = village.buildings[inspected]
+	var crew := _workers_of(hut.id)
+	minigame = STAGES[kind].new()
 	minigame.theme = ui_theme
-	minigame.setup(kind)
-	_button("Doch nicht", minigame.choice, _close_minigame)
+	minigame.setup(village, kind, hut, crew[0] if not crew.is_empty() else {})
 	minigame.sound.connect(func(sound_kind: String): play_sfx(sound_kind, camera.position))
+	minigame.closed.connect(_close_minigame)
 	ui_layer.add_child(minigame)
-	minigame.position = (get_viewport().get_visible_rect().size - Minigame.SIZE) / 2
-	minigame.finished.connect(func(score: float):
-		Progress.minigame_reward(village, kind, score, minigame.level)
-		play_sfx("mini_done", camera.position)
-		_close_minigame())

@@ -151,30 +151,30 @@ func rewards() -> void:
 	verify(Progress.fish_goods(v, large, "normal", 1).fisch < Progress.fish_goods(v, large, "normal", 3).fisch, "A larger hut pays more")
 	verify(Progress.fish_goods(v, large, "normal", 1).fisch * 2 < Progress.fish_goods(village(30), large, "normal", 1).fisch, "A large village earns more")
 	var pay: Dictionary = Progress.fishing_catch(v, large, "normal", 1)
-	verify(pay.first and pay.record and pay.stored > 0 and v.resources.fisch == pay.stored and v.fish_book.barsch == [1, 45], "Catch is stored and entered: %s" % [pay])
+	verify(pay.first and pay.record and pay.stored.fisch > 0 and v.resources.fisch == pay.stored.fisch and v.fish_book.barsch == [1, 45], "Catch is stored and entered: %s" % [pay])
 	pay = Progress.fishing_catch(v, small, "normal", 1)
 	verify(not pay.first and not pay.record and v.fish_book.barsch == [2, 45], "A smaller fish is no record")
 	v.resources.fisch = v.capacity("fisch")
 	var coins: int = v.resources.muenzen
 	pay = Progress.fishing_catch(v, large, "normal", 1)
-	verify(pay.stored == 0 and pay.coins > 0 and v.resources.muenzen == coins + pay.coins, "With a full store the fish is sold")
+	verify(pay.stored.fisch == 0 and pay.coins > 0 and v.resources.muenzen == coins + pay.coins, "With a full store the fish is sold")
 	verify(Progress.fishing_bait(v, "wurm"), "Worms are free")
 	v.resources.brot = 0
 	verify(not Progress.fishing_bait(v, "brot"), "No bread, no bread bait")
 	v.resources.brot = 1
 	verify(Progress.fishing_bait(v, "brot") and v.resources.brot == 0, "Bread bait costs one bread")
-	Progress.fishing_end(v, 2)
+	Progress.game_end(v, "angeln", "Angler", 2, 2)
 	verify(Progress.boost(v, "Angler") == 1.0 and v.minigames == 1, "Two stars give no zeal")
-	Progress.fishing_end(v, 3)
+	Progress.game_end(v, "angeln", "Angler", 3, 3)
 	verify(Progress.boost(v, "Angler") == 1.25 and Progress.boost(v, "Bergwerk") == 1.0, "Three stars speed up the huts")
 	Progress.step(v, 3601.0)
 	verify(Progress.boost(v, "Angler") == 1.0, "Zeal ends after an hour")
-	verify(Progress.minigame_issue(v, "angeln") == "" and Progress.minigame_reward(v, "angeln", 1.0).is_empty(), "Fishing has no pause and no second reward")
+	verify(Progress.minigame_issue(v, "angeln") == "", "Fishing has no pause")
 
 func persistence() -> void:
 	var v = village(8)
 	Progress.fishing_catch(v, {"kind": "karpfen", "cm": 70, "part": 0.5}, "normal", 1)
-	Progress.fishing_end(v, 3)
+	Progress.game_end(v, "angeln", "Angler", 3, 3)
 	var data: Dictionary = JSON.parse_string(JSON.stringify(v.serialize()))
 	var w = Model.new()
 	verify(w.restore(data) and w.fish_book == {"karpfen": [1, 70]} and w.mini_boost.Angler == 3600.0, "Fish book and zeal are saved")
@@ -199,7 +199,7 @@ func touch(at: Vector2, pressed: bool) -> void:
 func stage() -> void:
 	var v = village(6)
 	var s = Stage.new()
-	s.setup(v, 2, {})
+	s.setup(v, "angeln", {"tier": 2}, {})
 	root.add_child(s)
 	s.set_process(false)
 	await process_frame

@@ -1,12 +1,12 @@
 extends SceneTree
-## What 0.11 brought into the merged game: mini-games, gold and gems from
+## What 0.11 brought into the merged game: gold and gems from
 ## the mine, trout and pike, new crops, donkeys, the crystal lantern and the
-## miner. Research, events and the chronicle are tested in society_test.
+## miner. Research, events and the chronicle are tested in society_test,
+## mini-games in minispiele_test and angel_test.
 const Model = preload("res://scripts/village.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Content = preload("res://scripts/data/content.gd")
-const Minigame = preload("res://scripts/ui/minigame.gd")
 var checks := 0
 var failures := 0
 
@@ -18,8 +18,6 @@ func verify(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	tables()
-	minigame_rewards()
-	for level in Content.MINI_LEVELS: minigame_play(level)
 	mine_finds()
 	content()
 	persistence()
@@ -51,92 +49,6 @@ func tables() -> void:
 		verify(grouped and Model.NAMES.has(k), "Good is shown in the store view: " + k)
 	for k in ["gold", "edelstein", "tomaten", "erdbeeren", "kraeuter", "forelle", "hecht"]:
 		verify(Model.PRICES.has(k) and Model.INITIAL.has(k), "Good from 0.11 can be sold: " + k)
-	for kind in Content.MINIGAMES:
-		var m: Dictionary = Content.MINIGAMES[kind]
-		verify(Model.DEFS.has(m.building), "Mini-game has its building: " + kind)
-		if not m.has("good"): continue  # fishing pays every fish: angel_test
-		verify(Model.INITIAL.has(m.good) and Minigame.TITLES.has(kind), "Mini-game is complete: " + kind)
-		for k in m.bonus: verify(Model.INITIAL.has(k), "Mini-game bonus is a good: " + k)
-
-func minigame_rewards() -> void:
-	var v = village(5)
-	verify(Progress.minigame_issue(v, "schuerfen") == "Braucht: Bergwerk.", "Mini-game needs its building")
-	verify(Progress.minigame_reward(v, "schuerfen", 1.0).is_empty() and v.resources.erz == 0, "No reward without the building")
-	v.insert(Vector2i(20,12), "Bergwerk")
-	verify(Progress.minigame_reward(v, "schuerfen", 1.0) == {"erz": 6, "gold": 1}, "Perfect game pays everything and the bonus")
-	verify(v.resources.erz == 6 and v.resources.gold == 1 and v.minigames == 1, "Reward arrives in the store")
-	verify(Progress.minigame_issue(v, "schuerfen").begins_with("Wieder möglich") and Progress.minigame_reward(v, "schuerfen", 1.0).is_empty(), "Mini-game has a cooldown")
-	run(v, 91.0)
-	verify(Progress.minigame_issue(v, "schuerfen") == "", "Cooldown ends")
-	var ore: int = v.resources.erz
-	verify(Progress.minigame_reward(v, "schuerfen", 0.0).is_empty() and v.resources.erz == ore, "A lost game pays nothing")
-	var w = village(12)
-	w.insert(Vector2i(4,4), "Bergwerk")
-	w.insert(Vector2i(8,4), "Baeckerei")
-	verify(Progress.minigame_reward(w, "schuerfen", 2.0 / 3.0) == {"erz": 4}, "Partial score pays a share, no bonus")
-	verify(Progress.minigame_reward(w, "backen", 1.0) == {"brot": 6, "nahrung": 3}, "Baking pays bread")
-	# Difficulty: easy pays less and hard pays more at every possible score.
-	for kind in ["schuerfen", "backen"]:
-		for hits in [1, 2, 3]:
-			var paid := {}
-			for level in Content.MINI_LEVELS:
-				w.mini_time = {}
-				paid[level] = Progress.minigame_reward(w, kind, hits / 3.0, level)[Content.MINIGAMES[kind].good]
-			verify(paid.leicht < paid.normal and paid.normal < paid.schwer, "Difficulty scales the reward: %s %s" % [kind, paid])
-
-func minigame_play(level: String) -> void:
-	for kind in ["backen", "schuerfen"]:
-		var results: Array = []
-		var sounds: Array = []
-		# Perfect play: click when the marker is inside the zone / dig the nuggets.
-		var g = Minigame.new()
-		g.setup(kind, 7)
-		g.sound.connect(func(sound_kind): sounds.append(sound_kind))
-		g.advance(5.0)
-		g.press(g.tile_rect(g.nuggets[0]).get_center() if kind == "schuerfen" else Vector2.ZERO)
-		verify(g.time == 0.0 and g.hits == 0 and sounds.is_empty(), "Nothing happens before the difficulty is chosen: " + kind)
-		g.start(level)
-		g.finished.connect(func(score): results.append(score))
-		var guard := 0
-		while results.is_empty() and guard < 5000:
-			guard += 1
-			if g.over < 0.0 and not g.done:
-				if kind == "schuerfen": g.press(g.tile_rect(g.nuggets[g.hits]).get_center())
-				elif g.marker() >= g.zone.x + 0.02 and g.marker() <= g.zone.y - 0.02: g.press()
-			g.advance(0.01)
-		verify(results == [1.0], "Perfect play wins: %s %s" % [kind, level])
-		verify(sounds == ["mini_hit", "mini_hit", "mini_hit"], "Hits are heard: " + kind)
-		g.free()
-		# Careless play: clicking at once (or only empty tiles) scores nothing.
-		var bad = Minigame.new()
-		bad.setup(kind, 7)
-		bad.start(level)
-		sounds.clear()
-		bad.sound.connect(func(sound_kind): sounds.append(sound_kind))
-		var lost: Array = []
-		bad.finished.connect(func(score): lost.append(score))
-		guard = 0
-		while lost.is_empty() and guard < 5000:
-			guard += 1
-			if bad.over < 0.0 and not bad.done:
-				if kind == "schuerfen":
-					for i in range(bad.tiles.size()):
-						if bad.tiles[i] == 0 and not i in bad.nuggets:
-							bad.press(bad.tile_rect(i).get_center())
-							break
-				elif kind == "backen" and bad.time < 0.05: bad.press()
-			bad.advance(0.01)
-		verify(lost == [0.0], "Careless play scores nothing: %s %s" % [kind, level])
-		verify(not sounds.is_empty() and not "mini_hit" in sounds, "Misses are heard: " + kind)
-		bad.free()
-	var burnt = Minigame.new()
-	burnt.setup("backen", 1)
-	burnt.start(level)
-	var out: Array = []
-	burnt.finished.connect(func(score): out.append(score))
-	for i in range(2000): burnt.advance(0.01)
-	verify(out == [0.0], "Bread left in the oven burns")
-	burnt.free()
 
 ## Miners now and then bring gold, more rarely a gem; the miner Stollo
 ## finds more often. The counter is saved, so loading changes nothing.

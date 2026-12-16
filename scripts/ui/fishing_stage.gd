@@ -1,39 +1,16 @@
-extends Control
-## The fishing game on a large painted stage: choice of bait and difficulty,
-## casting by pulling, the bite, the fight and the result with stars. The
-## rules live in sim/fishing.gd, rewards in sim/progress.gd. One stage pixel
-## is one pixel of the 1344 x 768 pond picture; the stage is scaled to fit.
+extends "res://scripts/ui/mini_stage.gd"
+## The fishing game on the painted pond: choice of bait, casting by pulling,
+## the bite, the fight and the catch. Rules: sim/fishing.gd.
 
-signal closed
-signal sound(kind: String)
-
-const Content = preload("res://scripts/data/content.gd")
 const Fishing = preload("res://scripts/sim/fishing.gd")
-const Progress = preload("res://scripts/sim/progress.gd")
-const Rig = preload("res://scripts/anim/woodling_rig.gd")
-const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
-const WorldView = preload("res://scripts/view/world_view.gd")
 
-const SIZE := Vector2(1344, 768)
 const FEET := Vector2(596, 748)
 const FIGURE := 4.6
 const SEASON_NAMES := ["Frühling", "Sommer", "Herbst", "Winter"]
-const INK := Color("4b2f1e")
-const PAPER := Color("fff4d9")
 const SOUNDS := {"cast": "swish", "splash": "splash", "nibble": "work_bubble", "bite": "mini_hit", "early": "mini_miss", "warn": "rustle", "landed": "done", "snap": "mini_miss", "shaken": "mini_miss", "gone": "mini_miss"}
 const TROUBLE := {"snap": "Die Schnur ist gerissen!", "shaken": "Er hat sich losgeschüttelt. Die Schnur war zu locker.", "gone": "Zu spät: Fisch und Köder sind weg."}
 
-var village
-var tier := 1
-var worker: Dictionary = {}
-var game = null              # sim/fishing.gd while a round is played
-var level := "normal"
 var bait := "wurm"
-var season := 1
-var night := false
-var time := 0.0
-var message := ""
-var message_left := 0.0
 var pulling := false
 var pull_from := Vector2.ZERO
 var pull_to := Vector2.ZERO
@@ -44,242 +21,108 @@ var grip := Vector2(640, 640)
 var since_reel := 0.0
 var pond: Texture2D
 var pictures: Dictionary = {}
-var rig = Rig.new()
-var figure := Node2D.new()
-var overlay := Node2D.new()
-var panel := PanelContainer.new()
-var leave := Button.new()
-var level_buttons: Dictionary = {}
 var bait_buttons: Dictionary = {}
 
-func setup(model, hut_tier := 1, resident := {}) -> void:
-	village = model
-	tier = hut_tier
-	worker = resident
-	size = SIZE
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	clip_contents = false
-	# Darkens the village and keeps clicks away from it: they go to the stage.
-	var dim := ColorRect.new()
-	dim.mouse_filter = Control.MOUSE_FILTER_PASS
-	dim.color = Color(0.05, 0.08, 0.06, 0.72)
-	dim.position = -SIZE * 3
-	dim.size = SIZE * 7
-	dim.show_behind_parent = true
-	add_child(dim)
+func _prepare() -> void:
 	figure.position = FEET
-	figure.draw.connect(_draw_figure)
-	add_child(figure)
-	overlay.draw.connect(_draw_overlay)
-	add_child(overlay)
-	add_child(panel)
-	panel.resized.connect(_centre_panel)
-	leave.text = "Aufhören"
-	leave.position = Vector2(SIZE.x - 140, 18)
-	leave.size = Vector2(120, 40)
-	leave.pressed.connect(close)
-	add_child(leave)
-	for kind in Content.FISH:
-		var path := "res://assets/painted/mini/fisch_%s.png" % kind
-		if ResourceLoader.exists(path): pictures[kind] = load(path)
-	_look()
-	show_choice()
+	for species in Content.FISH: pictures[species] = picture("fisch_" + species)
 
-func _ready() -> void:
-	get_viewport().size_changed.connect(fit)
-	fit()
+func look() -> void:
+	super.look()
+	pond = picture("teich_" + Content.TREE_SEASONS[season])
 
-## Fills the window as far as the shape of the picture allows.
-func fit() -> void:
-	var room := get_viewport_rect().size
-	scale = Vector2.ONE * minf(room.x * 0.97 / SIZE.x, room.y * 0.97 / SIZE.y)
-	position = (room - SIZE * scale) / 2
-
-## Season and time of day come from the village.
-func _look() -> void:
-	season = village.season()
-	night = WorldView.night_factor(fmod(village.elapsed / 240.0 * 24.0 + 7.0, 24.0)) > 0.5
-	pond = load("res://assets/painted/mini/teich_%s.png" % Content.TREE_SEASONS[season])
-
-func close() -> void:
-	if game != null and game.phase != "end" and not haul.is_empty(): Progress.fishing_end(village, haul.size())
-	game = null
-	closed.emit()
+func _leave_early() -> void:
+	if game.phase != "end" and not haul.is_empty(): Progress.game_end(village, kind, "Angler", haul.size(), haul.size())
 
 # ------------------------------------------------------------------ panels
-
-func _label(text_value: String, parent: Node, font_size := 17) -> Label:
-	var l := Label.new()
-	l.text = text_value
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", font_size)
-	parent.add_child(l)
-	return l
-
-func _fresh_panel() -> VBoxContainer:
-	for child in panel.get_children():
-		panel.remove_child(child)
-		child.queue_free()
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-	panel.show()
-	panel.size = Vector2.ZERO
-	_centre_panel.call_deferred()
-	return box
-
-func _centre_panel() -> void:
-	panel.position = (SIZE - panel.size) / 2
-
-func _row(parent: Node) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 10)
-	parent.add_child(row)
-	return row
 
 func _names(kinds: Array) -> String:
 	return ", ".join(kinds.map(func(k): return Content.FISH[k].label))
 
-func show_choice() -> void:
-	game = null
+func _title() -> String: return "Angeln"
+func _notes() -> Dictionary: return {"leicht": "Ohne Zeitdruck", "normal": "Zügig anschlagen", "schwer": "Dünne Schnur"}
+
+func _intro(box: VBoxContainer) -> void:
 	haul = []
-	_look()
-	var box := _fresh_panel()
-	_label("Angeln", box, 30)
-	_label("%s, %s. Jetzt beißen: %s." % [SEASON_NAMES[season], "Nacht" if night else "Tag", _names(Fishing.present(season, night))], box, 15)
-	_label("Welcher Köder? Er reicht für drei Würfe.", box)
-	var row := _row(box)
+	label("%s, %s. Jetzt beißen: %s." % [SEASON_NAMES[season], "Nacht" if night else "Tag", _names(Fishing.present(season, night))], box, 15)
+	label("Welcher Köder? Er reicht für drei Würfe.", box)
+	var baits := row(box)
 	bait_buttons = {}
 	for key in Content.BAITS:
 		var d: Dictionary = Content.BAITS[key]
-		var button := Button.new()
 		var price := "kostenlos"
 		for good in d.cost: price = "%d %s (Lager: %d)" % [d.cost[good], village.NAMES[good], village.resources[good]]
-		button.text = "%s\n%s\nlockt %s" % [d.label, price, _names(d.likes)]
-		button.toggle_mode = true
-		button.disabled = not village.afford(d.cost)
-		if button.disabled and bait == key: bait = "wurm"
-		button.custom_minimum_size = Vector2(290, 84)
-		button.add_theme_font_size_override("font_size", 14)
-		button.pressed.connect(func(): bait = key; _mark_bait())
-		row.add_child(button)
-		bait_buttons[key] = button
+		var choice := button("%s\n%s\nlockt %s" % [d.label, price, _names(d.likes)], baits, Vector2(290, 84), func(): bait = key; _mark_bait())
+		choice.toggle_mode = true
+		choice.disabled = not village.afford(d.cost)
+		if choice.disabled and bait == key: bait = "wurm"
+		bait_buttons[key] = choice
 	_mark_bait()
-	_label("Wie schwer soll es sein?", box)
-	row = _row(box)
-	level_buttons = {}
-	var notes := {"leicht": "Ohne Zeitdruck", "normal": "Zügig anschlagen", "schwer": "Dünne Schnur"}
-	for key in Content.MINI_LEVELS:
-		var button := Button.new()
-		button.text = "%s\n%s\nBelohnung %d %%" % [Content.MINI_LEVELS[key].label, notes[key], roundi(Content.MINI_LEVELS[key].reward * 100)]
-		button.custom_minimum_size = Vector2(210, 84)
-		button.add_theme_font_size_override("font_size", 15)
-		button.pressed.connect(start.bind(key))
-		row.add_child(button)
-		level_buttons[key] = button
-	_label("Fischbuch: %d von %d Arten" % [village.fish_book.size(), Content.FISH.size()], box)
-	row = _row(box)
-	row.add_theme_constant_override("separation", 4)
-	for kind in Content.FISH:
-		var entry: Array = village.fish_book.get(kind, [])
-		var card := VBoxContainer.new()
-		card.add_theme_constant_override("separation", 0)
-		row.add_child(card)
-		var picture := TextureRect.new()
-		picture.texture = pictures.get(kind)
-		picture.custom_minimum_size = Vector2(112, 52)
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if entry.is_empty(): picture.modulate = Color(0.1, 0.08, 0.05, 0.45)
-		card.add_child(picture)
-		_label("???\n" if entry.is_empty() else "%s\n%d cm" % [Content.FISH[kind].label, entry[1]], card, 13)
-	_label("Drei gefangene Fische: Die Anglerhütten arbeiten eine Stunde lang 25 % schneller.", box, 14)
-	leave.text = "Doch nicht"
+
+func _outro(box: VBoxContainer) -> void:
+	label("Fischbuch: %d von %d Arten" % [village.fish_book.size(), Content.FISH.size()], box)
+	var book := row(box)
+	book.add_theme_constant_override("separation", 4)
+	for species in Content.FISH:
+		var entry: Array = village.fish_book.get(species, [])
+		var entry_box := VBoxContainer.new()
+		entry_box.add_theme_constant_override("separation", 0)
+		book.add_child(entry_box)
+		var shown := TextureRect.new()
+		shown.texture = pictures.get(species)
+		shown.custom_minimum_size = Vector2(112, 52)
+		shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if entry.is_empty(): shown.modulate = Color(0.1, 0.08, 0.05, 0.45)
+		entry_box.add_child(shown)
+		label("???\n" if entry.is_empty() else "%s\n%d cm" % [Content.FISH[species].label, entry[1]], entry_box, 13)
+	label("Drei gefangene Fische: Die Anglerhütten arbeiten eine Stunde lang 25 % schneller.", box, 14)
 
 func _mark_bait() -> void:
 	for key in bait_buttons: bait_buttons[key].set_pressed_no_signal(key == bait)
 
-func start(level_key: String, seed_value := -1) -> void:
-	if not Progress.fishing_bait(village, bait): return
-	level = level_key
+func _begin(seed_value: int) -> bool:
+	if not Progress.fishing_bait(village, bait): return false
 	haul = []
 	game = Fishing.new()
 	game.event.connect(_on_event)
 	game.setup(level, bait, season, night, seed_value)
-	panel.hide()
 	pulling = false
-	leave.text = "Aufhören"
+	return true
 
 func _show_result() -> void:
 	var stars := haul.size()
-	Progress.fishing_end(village, stars)
-	sound.emit("mini_done")
-	var box := _fresh_panel()
-	_label("★".repeat(stars) + "☆".repeat(3 - stars), box, 54).add_theme_color_override("font_color", Color("d99a1c"))
-	_label(["Heute war nichts dabei.", "Ein Fisch ist im Korb!", "Zwei Fische sind im Korb!", "Drei von drei. Ein Meisterstück!"][stars], box, 24)
+	Progress.game_end(village, kind, "Angler", stars, stars)
+	var lines: Array = []
 	for i in range(stars):
 		var f: Dictionary = game.catches[i]
-		_label("%s, %d cm: %s%s" % [Content.FISH[f.kind].label, f.cm, _pay_text(haul[i]), "  (neuer Rekord)" if haul[i].record else ""], box)
-	if stars == 3: _label("Die Anglerhütten arbeiten jetzt eine Stunde lang 25 % schneller.", box, 15)
-	var row := _row(box)
-	for entry in [["Noch einmal", show_choice], ["Fertig", close]]:
-		var button := Button.new()
-		button.text = entry[0]
-		button.custom_minimum_size = Vector2(190, 56)
-		button.pressed.connect(entry[1])
-		row.add_child(button)
-	leave.text = "Fertig"
-
-func _pay_text(pay: Dictionary) -> String:
-	var parts: Array[String] = []
-	if pay.stored > 0: parts.append("+%d %s" % [pay.stored, village.NAMES[pay.good]])
-	if pay.coins > 0: parts.append("+%d Münzen (Lager voll, Rest verkauft)" % pay.coins)
-	return ", ".join(parts)
+		lines.append("%s, %d cm: %s%s" % [Content.FISH[f.kind].label, f.cm, pay_text(haul[i]), "  (neuer Rekord)" if haul[i].record else ""])
+	show_result(stars, ["Heute war nichts dabei.", "Ein Fisch ist im Korb!", "Zwei Fische sind im Korb!", "Drei von drei. Ein Meisterstück!"][stars], lines)
 
 # ------------------------------------------------------------------- play
 
-func _on_event(kind: String) -> void:
-	if SOUNDS.has(kind): sound.emit(SOUNDS[kind])
-	match kind:
+func _on_event(what: String) -> void:
+	if SOUNDS.has(what): sound.emit(SOUNDS[what])
+	match what:
 		"splash", "nibble", "bite": rings.append([float_position(), 0.0])
-		"early": _say("Zu früh! Er hat nur geknabbert.")
+		"early": say("Zu früh! Er hat nur geknabbert.")
 		"landed":
 			rings.append([Fishing.DOCK, 0.0])
 			haul.append(Progress.fishing_catch(village, game.catches[-1], level, tier))
-	if TROUBLE.has(kind): _say(TROUBLE[kind])
+	if TROUBLE.has(what): say(TROUBLE[what])
 
-func _say(text_value: String) -> void:
-	message = text_value
-	message_left = 2.2
-
-func _process(delta: float) -> void:
-	advance(minf(delta, 0.1))
-
-func advance(delta: float) -> void:
-	time += delta
-	message_left -= delta
+func _step(delta: float) -> void:
 	for ring in rings: ring[1] += delta
 	rings = rings.filter(func(ring): return ring[1] < 1.4)
-	if game != null and not panel.visible:
-		game.advance(delta)
-		since_reel += delta
-		if game.phase == "fight" and game.holding and since_reel > 0.22:
-			since_reel = 0.0
-			sound.emit("work_press")
-		if game.phase == "end": _show_result()
-	queue_redraw()
-	figure.queue_redraw()
-	overlay.queue_redraw()
+	game.advance(delta)
+	since_reel += delta
+	if game.phase == "fight" and game.holding and since_reel > 0.22:
+		since_reel = 0.0
+		sound.emit("work_press")
+	if game.phase == "end": _show_result()
 
-func _gui_input(event: InputEvent) -> void:
-	if game == null or panel.visible: return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed: press(event.position)
-		else: release(event.position)
-		accept_event()
-	elif event is InputEventMouseMotion and pulling:
-		pull_to = event.position
+func drag(at: Vector2) -> void:
+	if pulling: pull_to = at
 
 func press(at: Vector2) -> void:
 	if game.phase == "aim":
@@ -294,7 +137,7 @@ func release(at: Vector2) -> void:
 	pulling = false
 	pull_to = at
 	if game.phase != "aim": return
-	if _pull().length() < 24.0: _say("Drücken, ziehen und dann loslassen.")
+	if _pull().length() < 24.0: say("Drücken, ziehen und dann loslassen.")
 	else: game.cast(aim())
 
 ## Pulling back works like a sling, pulling towards the water like pointing.
@@ -312,12 +155,8 @@ func float_position() -> Vector2:
 
 # ---------------------------------------------------------------- drawing
 
-func _tint() -> Color:
-	return Color(0.42, 0.5, 0.74) if night else Color.WHITE
-
 func _draw() -> void:
-	draw_rect(Rect2(Vector2(-7, -7), SIZE + Vector2(14, 14)), INK)
-	draw_texture_rect(pond, Rect2(Vector2.ZERO, SIZE), false, _tint())
+	draw_backdrop(pond, tint())
 	if game != null:
 		for f in game.fish: _draw_shadow(f, 0.5)
 		if game.phase == "fight": _draw_shadow(game.hooked, 0.62)
@@ -389,7 +228,7 @@ func _draw_figure() -> void:
 		pose.tool = ""
 		pose.hr = Vector3(7.6, 3.0, 6.5 + (0.5 * sin(time * 9.0) if game.phase == "fight" and game.holding else 0.0))
 		pose.hl = Vector3(5.6, 4.6, 4.4) if game.phase == "fight" else Vector3(-5.9, 1.0, 3.2)
-	figure.modulate = _tint().lerp(Color.WHITE, 0.35)
+	figure.modulate = tint().lerp(Color.WHITE, 0.35)
 	rig.draw(figure, pose, atan2(look.x, look.y), FIGURE, int(worker.get("variant", 0)))
 	if game == null: return
 	grip = FEET + rig.P(rig.T(pose.hr))
@@ -401,7 +240,6 @@ func _draw_figure() -> void:
 	tip = tip.lerp(grip + lift, 0.35)
 
 func _draw_overlay() -> void:
-	if game == null or panel.visible: return
 	var font := get_theme_default_font()
 	var in_water: bool = game.phase in ["wait", "bite"]
 	_draw_rod()
@@ -434,7 +272,6 @@ func _draw_overlay() -> void:
 		if game.phase == "bite":
 			overlay.draw_string_outline(font, game.target + Vector2(-60, -34 - absf(sin(time * 9.0)) * 10), "!", HORIZONTAL_ALIGNMENT_CENTER, 120, 64, 12, PAPER)
 			overlay.draw_string(font, game.target + Vector2(-60, -34 - absf(sin(time * 9.0)) * 10), "!", HORIZONTAL_ALIGNMENT_CENTER, 120, 64, Color("c8402f"))
-	_draw_banner(font)
 	overlay.draw_string_outline(font, Vector2(28, 62), "Köder", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 8, INK)
 	overlay.draw_string(font, Vector2(28, 62), "Köder", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PAPER)
 	for i in range(Fishing.BAITS):
@@ -500,22 +337,21 @@ func _draw_catch(font: Font) -> void:
 	var box := Rect2(392, lerpf(330, 170, rise), 560, 330)
 	overlay.draw_rect(box, PAPER)
 	overlay.draw_rect(box, INK, false, 4.0)
-	if pictures.has(f.kind):
-		var picture: Texture2D = pictures[f.kind]
+	if pictures[f.kind] != null:
+		var portrait: Texture2D = pictures[f.kind]
 		# Large fish fill the card, small ones look small.
 		var room := Vector2(500, 190) * lerpf(0.62, 1.0, f.part)
-		var k := minf(room.x / picture.get_width(), room.y / picture.get_height())
-		var extent := picture.get_size() * k
+		var k := minf(room.x / portrait.get_width(), room.y / portrait.get_height())
+		var extent := portrait.get_size() * k
 		overlay.draw_set_transform(box.position + Vector2(280, 115), sin(time * 5.0) * 0.05)
-		overlay.draw_texture_rect(picture, Rect2(-extent / 2, extent), false)
+		overlay.draw_texture_rect(portrait, Rect2(-extent / 2, extent), false)
 		overlay.draw_set_transform(Vector2.ZERO)
 	overlay.draw_string(font, box.position + Vector2(0, 244), "%s, %d cm" % [Content.FISH[f.kind].label, f.cm], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 30, INK)
 	var note := "Neue Art im Fischbuch! " if pay.first else ("Neuer Rekord! " if pay.record else "")
-	overlay.draw_string(font, box.position + Vector2(0, 278), note + _pay_text(pay), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 19, Color("2b6b3b"))
+	overlay.draw_string(font, box.position + Vector2(0, 278), note + pay_text(pay), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 19, Color("2b6b3b"))
 	overlay.draw_string(font, box.position + Vector2(0, 312), "Klicken zum Weiterangeln" if game.baits > 0 else "Klicken für das Ergebnis", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 16, INK)
 
 func hint() -> String:
-	if message_left > 0.0: return message
 	match game.phase:
 		"aim": return "Drücken, zurückziehen und loslassen. Wirf neben einen Schatten, nicht auf ihn."
 		"fly": return "Und weg damit …"
@@ -524,12 +360,5 @@ func hint() -> String:
 		"fight": return "Er zieht! Loslassen!" if game.running else "Achtung, gleich zieht er!" if game.warns() else "Festhalten holt ihn heran. Wird die Schnur rot: loslassen."
 	return ""
 
-func _draw_banner(font: Font) -> void:
-	var text_value := hint()
-	if text_value == "": return
-	var width := font.get_string_size(text_value, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 48
-	var box := Rect2((SIZE.x - width) / 2, 18, width, 48)
-	var alarm: bool = game.phase == "bite" or (game.phase == "fight" and (game.running or game.warns()))
-	overlay.draw_rect(box, Color("ffd98a") if alarm else PAPER)
-	overlay.draw_rect(box, INK, false, 3.0)
-	overlay.draw_string(font, box.position + Vector2(0, 33), text_value, HORIZONTAL_ALIGNMENT_CENTER, width, 24, INK)
+func alarm() -> bool:
+	return game.phase == "bite" or (game.phase == "fight" and (game.running or game.warns()))

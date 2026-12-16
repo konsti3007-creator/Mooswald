@@ -55,29 +55,6 @@ func _ready() -> void:
 	_update_ui()
 	for k in range(20): await get_tree().process_frame
 	_shot("p5_panel")
-	for kind in ["schuerfen", "backen"]:
-		inspected = {"schuerfen": Vector2i(10,20), "backen": Vector2i(13,20)}[kind]
-		_start_minigame()
-		for k in range(20): await get_tree().process_frame
-		_shot("p5_wahl_" + kind)
-		minigame.start("normal")
-		if kind == "schuerfen":
-			minigame.press(minigame.tile_rect(minigame.nuggets[0]).get_center())
-			for i in range(minigame.tiles.size()):
-				if not i in minigame.nuggets:
-					minigame.press(minigame.tile_rect(i).get_center())
-					break
-		for k in range(50): await get_tree().process_frame
-		_shot("p5_mini_" + kind)
-		var g = minigame
-		for k in range(40):
-			if minigame == null: break
-			g.press(g.tile_rect(k % 12).get_center())
-			for f in range(12): await get_tree().process_frame
-		for k in range(200):
-			if minigame == null: break
-			await get_tree().process_frame
-		print(kind, " finished: ", minigame == null, " · ", village.notice)
 	right_tabs.current_tab = 0
 	_update_ui()
 	book.popup_centered(Vector2i(760,620))

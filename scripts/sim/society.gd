@@ -154,6 +154,13 @@ static func hold_festival(v) -> bool:
 	v.notice = "Dorffest! Musik und Lichter auf dem Dorfplatz: +%d Erfahrung, einen Tag lang wächst und werkelt alles schneller." % (cost / 3)
 	return true
 
+## The same festival as a prize for three stars in the planning game.
+static func free_festival(v) -> bool:
+	if not v.event.is_empty() and float(v.event.get("until", 0.0)) > v.elapsed: return false
+	v.event = {"key": "dorffest", "until": v.elapsed + DAY}
+	v.notice = "Dorffest! Einen Tag lang wächst und werkelt alles schneller."
+	return true
+
 static func tax_income(v) -> int:
 	if v.count("Rathaus") == 0: return 0
 	var tax: float = v.population() * 2.0 * (0.5 if v.hungry else 1.0)

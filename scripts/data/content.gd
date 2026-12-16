@@ -349,20 +349,23 @@ const PRICES := {"schmuck": 45, "werkzeug": 16, "glas": 14, "barren": 11, "stoff
 
 const WISH_BUILD := ["Huehnerhof", "Haus", "Feld", "Beeren", "Laterne", "Blumenbeet", "Bank", "Brunnen", "Strauch", "Wildbaum", "Lager"]
 
-## Mini-games: where they are started, what a full score pays and the
-## bonus for a perfect game. Fishing pays every single fish (FISH) instead.
+## Mini-games: buildings they are started from, who works faster after three
+## stars (crew) and a pause in game seconds before the next round.
 const MINIGAMES := {
-	"angeln": {"label": "Angeln", "building": "Angler"},
-	"schuerfen": {"label": "Schürfen", "building": "Bergwerk", "good": "erz", "max": 6, "bonus": {"gold": 1}},
-	"backen": {"label": "Backen", "building": "Baeckerei", "good": "brot", "max": 6, "bonus": {"nahrung": 3}},
+	"angeln": {"label": "Angeln", "buildings": ["Angler"], "crew": "Die Anglerhütten"},
+	"schuerfen": {"label": "Schürfen", "buildings": ["Bergwerk"], "crew": "Die Bergwerke"},
+	"backen": {"label": "Backen", "buildings": ["Baeckerei"], "crew": "Die Ofenstuben"},
+	"schmieden": {"label": "Schmieden", "buildings": ["Schmiede"], "crew": "Die Schmieden"},
+	"hueten": {"label": "Hüten", "buildings": ["Schafweide", "Ziegenstall", "Huehnerhof"], "crew": "Diese Gehege"},
+	"dorffest": {"label": "Dorffest planen", "buildings": ["Rathaus"], "pause": 480.0},
 }
 
-## Difficulty of the mini-games: share of the goods, marker speed, width of
-## the target zone and number of picks for digging. The bonus stays the same.
+## Difficulty of the mini-games and its share of the reward; what else it
+## changes stands in the rules of each game.
 const MINI_LEVELS := {
-	"leicht": {"label": "Leicht", "reward": 0.7, "speed": 0.85, "width": 1.3, "picks": 6},
-	"normal": {"label": "Normal", "reward": 1.0, "speed": 1.0, "width": 1.0, "picks": 5},
-	"schwer": {"label": "Schwer", "reward": 1.35, "speed": 1.15, "width": 0.8, "picks": 4},
+	"leicht": {"label": "Leicht", "reward": 0.7},
+	"normal": {"label": "Normal", "reward": 1.0},
+	"schwer": {"label": "Schwer", "reward": 1.35},
 }
 
 ## Fish of the fishing game. cm: smallest and largest, seasons: 0 spring to

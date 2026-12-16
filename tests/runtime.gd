@@ -157,34 +157,22 @@ func tap(screen_pos: Vector2) -> void:
 		Input.flush_buffered_events()
 		await process_frame
 
-## A whole mini-game by finger: real touch events, no direct calls.
+## Mini-games open from their buildings, taps stay on the stage.
 func check_mini_touch(game) -> void:
 	var cell := Vector2i(30, 14)
 	game.village.insert(cell, "Bergwerk")
 	game.inspected = cell
-	var ore: int = game.village.resources.erz
 	game._start_minigame()
 	await process_frame
-	var mini = game.minigame
-	await tap(mini.choice.get_child(2).get_global_rect().get_center())
-	check(mini.level == "schwer" and mini.picks == 4, "Finger chooses the difficulty")
-	if mini.level == "": mini.start("schwer")
-	for n in mini.nuggets: await tap(mini.position + mini.tile_rect(n).get_center())
-	check(mini.hits == 3 and mini.picks == 1, "Finger digs exactly once per tap: %d hits" % mini.hits)
-	mini.advance(2.0)
 	await process_frame
-	check(game.minigame == null and game.village.resources.erz == ore + 8, "Hard game pays more ore")
+	var mini = game.minigame
+	var b: Button = mini.level_buttons.schwer
+	await tap(b.get_global_transform() * (b.size / 2))
+	check(mini.level == "schwer" and mini.game != null and not mini.panel.visible, "Finger chooses the difficulty")
 	check(game.touches.is_empty(), "Taps in the mini-game do not reach the world")
-	# Baking reacts to a tap anywhere in its window.
-	for kind in ["backen"]:
-		mini = game.Minigame.new()
-		mini.setup(kind, 7)
-		game.ui_layer.add_child(mini)
-		mini.position = Vector2(300, 200)
-		mini.start("normal")
-		await tap(mini.position + Vector2(230, 147))
-		check(mini.round_index == 1, "Tap counts once: " + kind)
-		mini.free()
+	mini.close()
+	await process_frame
+	check(game.minigame == null, "Mini-game closes")
 	game.village.remove(cell, false)
 	# The fishing stage opens from its hut and Esc leaves it, not the village.
 	game.village.insert(cell, "Angler")

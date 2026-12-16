@@ -90,6 +90,7 @@ var society_time := 0.0
 # Mini-games and the trip counter for rare finds: sim/progress.gd.
 var minigames := 0
 var fish_book: Dictionary = {}  # species -> [caught, longest in cm]
+var mini_best: Dictionary = {}  # game -> best score, "rezepte" -> recipes learned
 var mini_boost: Dictionary = {}  # building -> seconds of faster work left
 var mini_time: Dictionary = {}
 var trips: Dictionary = {}
@@ -889,7 +890,7 @@ func _step(delta: float) -> void:
 					b.supply -= 1
 					b.working = true
 			if b.working:
-				var pace: float = (1+0.2*(b.tier-1)) * (0.75 if hungry else 1.0) * (1.0 + 0.25 * (mini(b.crew, b.tier) - 1)) * (TOOL_BONUS if int(resources.werkzeug) > 0 else 1.0) * Society.pace(self)
+				var pace: float = (1+0.2*(b.tier-1)) * (0.75 if hungry else 1.0) * (1.0 + 0.25 * (mini(b.crew, b.tier) - 1)) * (TOOL_BONUS if int(resources.werkzeug) > 0 else 1.0) * Society.pace(self) * Progress.boost(self, b.type)
 				b.progress += delta*pace/d.duration
 				if b.progress >= 0.999999:
 					for k in d.output:

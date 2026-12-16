@@ -15,7 +15,7 @@
 | 7 Nachbardörfer | Erledigt (1.0): Handelskontor, 6 Dörfer mit eigener Nachfrage, Karawanen, Tauschware, Freundschaft, Handelsrouten, sinkende Preise bei Überangebot. |
 | 8 Endloser Inhalt | Erledigt (1.0): Ereignisse alle zwei Dorftage, Chronik mit 20 Einträgen und Dorfruf, 5 weitere Spezialisten (jetzt 13), zwei neue Gebiete mit eigener Natur (Hügelland, Moorwiesen). |
 | 9 Veröffentlichung | Weitgehend: „Zeig mir, wie“ und Kontext-Tipps, Hilfe je System, Oberflächen-Skalierung, Leistungsmessung großer Dörfer, regulärer Release-Export mit Exportvorlagen, Installations-Skript ohne Adminrechte. Offen: siehe unten. |
-| Minispiele | Erledigt (0.11, in 1.1 übernommen): Angeln, Schürfen, Backen, mit drei Schwierigkeitsstufen und Klängen. Berührung nur mit erzeugten Ereignissen geprüft, nicht auf einem echten Touchscreen. Angeln ist neu gebaut (große Bühne, 8 Fischarten, Fischbuch) und wartet auf das Urteil des Besitzers; Schürfen und Backen sind noch die dünnen alten Spiele. Der Ausbauplan steht in [PLAN.md](PLAN.md), Abschnitt 12. |
+| Minispiele | Sechs Spiele mit eigener Idee und großer gemalter Bühne: Angeln, Schürfen, Backen, Schmieden, Hüten, Dorffest planen. Automatisch mit Computerspielern verschiedener Stärke und mit erzeugten Berührungen geprüft, nicht auf einem echten Touchscreen. Das Urteil des Besitzers (macht eine zweite Runde Spaß, passt die Schwierigkeit?) steht aus. Offen: Sammelbuch und Tagesaufgabe, siehe [PLAN.md](PLAN.md), Abschnitt 12. |
 | Zusammenführung | 1.1.0 vereint 1.0 und 0.11 (siehe CHANGELOG). Gold und Edelsteine sind Handelsware und Baustoff der Kristalllaterne, aber keine Zutat der Schmuckwerkstatt. |
 
 ## Bewusst getroffene Entscheidungen (offene Fragen aus PLAN.md, Abschnitt 11)
@@ -25,7 +25,7 @@
 3. Unterhalt: 1 Münze je laufendem Betrieb und Dorftag, erst ab Rathaus; nie Schulden durch Unterhalt.
 4. Überschuldung: nur Einschränkungen (keine neuen Kredite, Werkstätten −10 %, Pfändung entbehrlicher Waren zum halben Preis). Kein Verlust von Gebäuden, kein Spielende.
 5. Hoftiere nur mit Produkten.
-6. Minispiele (Angeln, Schürfen, Backen) sind seit 1.1 enthalten und freiwillig; das Dorf läuft auch ohne sie.
+6. Minispiele sind seit 1.1 enthalten und freiwillig; das Dorf läuft auch ohne sie.
 
 ## Bekannte Mängel
 

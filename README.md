@@ -31,7 +31,12 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 - **Forschung**: Papiermühle, Waldschule, Bibliothek, Universität und Akademie erzeugen Wissen. Im **Dorfbuch** (Buch-Symbol in der Kopfleiste) kauft man damit 14 Forschungen in fünf Zweigen; die Akademie erlaubt Meisterstufen ohne Ende.
 - **Ereignisse**: Alle paar Minuten Markttag, Erntefest, Wanderhändler (verkauft eine Kiste Waren) oder Sturm. Anzeige im Reiter „Aufträge“.
 - **Chronik**: 13 Auszeichnungen mit Belohnung und ein Dorfruf in Sternen, ebenfalls im Dorfbuch.
-- **Minispiele**: Angeln (Anglerhütte), Schürfen (Bergwerk) und Backen (Ofenstube). Gebäude im Info-Modus anklicken, dann „Minispiel“ im Reiter „Gebäude“. Schürfen und Backen gehen alle 90 Sekunden, Angeln jederzeit.
+- **Minispiele**: Angeln (Anglerhütte), Schürfen (Bergwerk), Backen (Ofenstube), Schmieden (Schmiede), Hüten (Schafweide, Ziegenstall, Hühnerhof) und Dorffest planen (Rathaus). Gebäude im Info-Modus anklicken, dann „Minispiel“ im Reiter „Gebäude“. Drei Sterne lassen das Gebäude eine Stunde lang 25 % schneller arbeiten. Alle gehen jederzeit, nur das Dorffest alle acht Minuten.
+- **Schürfen**: Auf Erde neben dem Stollen klicken gräbt, jeder Schritt kostet Lampenöl. Lockeres Gestein mit Rissen erst anklicken und abstützen. „Nach Hause“, bevor das Öl knapp wird.
+- **Backen**: Zutaten vom Regal der Reihe nach anklicken, Teig kneten, Goldbraunes aus dem Ofen nehmen.
+- **Schmieden**: Halten heizt das Eisen; im grünen Bereich loslassen, dann klicken, wenn der Ring die Linie trifft.
+- **Hüten**: Der Hund läuft zum Mauszeiger oder Finger. Geh hinter die Tiere und treibe sie zum Tor.
+- **Dorffest planen**: Dinge auf den Platz ziehen oder nacheinander antippen, bis alle Wünsche passen, dann „Fest eröffnen“.
 - **Angeln**: Köder und Schwierigkeit wählen, drücken, zurückziehen und loslassen zum Auswerfen. Geht der Schwimmer unter, klicken und festhalten; zieht der Fisch oder wird die Schnur rot, loslassen. Acht Fischarten je nach Jahreszeit, Tageszeit und Köder, Größenrekorde im Fischbuch. Drei gefangene Fische lassen die Anglerhütten eine Stunde lang 25 % schneller arbeiten.
 - Neue Sorten Tomaten, Erdbeeren und Kräuter; Angler fangen gelegentlich Forellen und selten Hechte.
 - Eselweide (nach Forschung „Lasttiere“), Kristalllaterne (nach „Kristallschliff“) und Stollo, der Bergmann, als neunter besonderer Bewohner.
@@ -101,7 +106,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 | Vollbild, Raster, Leisten | F11, G, Tab |
 | Dorfbuch (Forschung, Kasse, Handel, Chronik, Hilfe) | Knopf „Dorfbuch“ oder B |
 | Hilfe zum aktuellen Auftrag | Reiter „Aufträge“, „Zeig mir, wie“ |
-| Minispiel | Anglerhütte, Bergwerk oder Ofenstube im Info-Modus anklicken, Knopf „Minispiel“; Esc oder „Aufhören“ beendet es |
+| Minispiel | Gebäude mit Minispiel im Info-Modus anklicken, Knopf „Minispiel“; Esc oder „Aufhören“ beendet es |
 
 Symbole über Gebäuden: **?** kein Waldling frei · **…** wartet auf Waren · **II** pausiert · **!** kein Weg oder eingeschlossen.
 
@@ -156,7 +161,7 @@ Windows-Speicherort: `%APPDATA%/Godot/app_userdata/Mooswinkel - Dein kleines Wal
 
 ## Entwicklungsstand
 
-Automatisiert und bestanden: Regelprüfungen in zehn Suiten (Grundregeln, Erweiterungen, Bewohner, endloses Dorf, Felder und Angeln, Bergbau, Minispiele und Funde, Dorfgesellschaft, Umgebung), Komplettdurchlauf aller 14 Aufträge plus 6 Dorfwünsche, Langzeit-Bot über zehn Spielstunden bis ins Spätspiel, Laufzeitintegration mit der echten Hauptszene, Leistungsmessung eines großen Dorfes. Dazu visuelle Prüfungen per Kontaktbogen und Spielaufnahmen. **Offen**: Spieltests mit Menschen und Feinbalance, eigene Bilder für neue Gebäude, Installer. Details: [Testbericht](docs/TESTBERICHT.md), [Architektur](docs/ARCHITEKTUR.md), [offene Aufgaben](docs/STATUS.md), [Ressourcen](docs/RESSOURCEN.md), [Änderungen](CHANGELOG.md).
+Automatisiert und bestanden: Regelprüfungen in zwölf Suiten (Grundregeln, Erweiterungen, Bewohner, endloses Dorf, Felder und Angeln, Bergbau, Minispiele und Funde, Dorfgesellschaft, Umgebung), Komplettdurchlauf aller 14 Aufträge plus 6 Dorfwünsche, Langzeit-Bot über zehn Spielstunden bis ins Spätspiel, Laufzeitintegration mit der echten Hauptszene, Leistungsmessung eines großen Dorfes. Dazu visuelle Prüfungen per Kontaktbogen und Spielaufnahmen. **Offen**: Spieltests mit Menschen und Feinbalance, eigene Bilder für neue Gebäude, Installer. Details: [Testbericht](docs/TESTBERICHT.md), [Architektur](docs/ARCHITEKTUR.md), [offene Aufgaben](docs/STATUS.md), [Ressourcen](docs/RESSOURCEN.md), [Änderungen](CHANGELOG.md).
 
 ## Neu bauen und testen
 

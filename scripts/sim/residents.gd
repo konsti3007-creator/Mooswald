@@ -222,7 +222,7 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 		_finish(v, r)
 		return
 	var step_name: String = steps[t.step]
-	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * (Progress.boost(v, "Angler") if t.type == "fish" else 1.0)
+	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * (Progress.boost(v, "Angler") if t.type == "fish" else Progress.boost(v, "Bergwerk") if t.get("good", "") == "erz" else 1.0)
 	if step_name != "idle" and step_name != "rest": r.energy = maxf(0.0, r.energy - dt * ENERGY_DRAIN)
 	if step_name.begins_with("go_"):
 		var target := _walk_target(v, r, step_name)

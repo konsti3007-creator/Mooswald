@@ -141,9 +141,9 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 5. **Hoftiere** nur mit Produkten, ohne Schlachtung (Vorschlag)?
 6. **Minispiele** (Angeln, Schürfen, Backen) gewünscht oder lieber alles automatisch?
 
-## 12. Minispiele ausbauen (Schritt M1 gebaut, Rest geplant)
+## 12. Minispiele ausbauen (M1, M2 und M4 gebaut, M3 geplant)
 
-**Stand Dezember 2026:** M1 ist gebaut: große Bühne, Sterne, mitwachsende Belohnung, Angeln neu samt Fischbuch. Die Abnahme durch den Besitzer (macht eine zweite Runde Spaß?) steht aus; M2 beginnt erst danach.
+**Stand Dezember 2026:** Alle sechs Spiele sind gebaut (M1, M2, M4). Auf Wunsch des Besitzers wurden M2 und M4 vor der Abnahme des Angelns gebaut; sein Urteil zu allen Spielen steht aus. Abweichungen vom Plan: neun statt zehn Rezepte und keine Stammgäste; das Meisterstück gibt der Schmiede eine Stunde Tempo statt allen Werkstätten einen Tag; die Wünsche beim Dorffest hängen nicht von der Jahreszeit ab. Offen sind M3 (Sammelbuch, Tagesaufgabe) und die Prüfung auf einem echten Touchscreen.
 
 **Ausgangslage vor M1.** Die drei Minispiele sind 460 × 320 Pixel große, im Code gezeichnete Kästchen. Angeln und Backen sind dasselbe Spiel: ein Strich läuft über einen Balken, man klickt einmal im richtigen Moment, dreimal hintereinander, nach 10 bis 15 Sekunden ist Schluss. Schürfen ist ein Suchfeld mit 12 Kacheln. Es gibt keine gemalten Bilder, keinen Waldling, keine Entscheidung und keinen Grund, es ein zweites Mal zu spielen. Die Belohnung (höchstens 8 Fische, 6 Erz oder 6 Brote) ist in einem großen Dorf bedeutungslos. Im Spielstand des Besitzers wurde in 110 Dorftagen genau eines gespielt.
 

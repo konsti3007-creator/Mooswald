@@ -12,8 +12,9 @@ Datum: 7. Dezember 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Zusam
 | `tests/endless_test.gd` | 23 Prüfungen, 0 Fehler |
 | `tests/phase2_test.gd` | 51 Prüfungen, 0 Fehler |
 | `tests/phase4_test.gd` | 421 Prüfungen, 0 Fehler |
-| `tests/progress_test.gd` | 490 Prüfungen, 0 Fehler: Minispiele (Belohnung, Abklingzeit, automatisch gespielt), Gold und Edelsteine im Bergwerk samt Bergmann, Forellen und Hechte, neue Sorten, Eselweide, Kristalllaterne, Speichern; Stände aus 0.11 (Schema 9) und 1.0 (Schema 7) laden |
+| `tests/progress_test.gd` | 442 Prüfungen, 0 Fehler: Gold und Edelsteine im Bergwerk samt Bergmann, Forellen und Hechte, neue Sorten, Eselweide, Kristalllaterne, Speichern |
 | `tests/angel_test.gd` | 271 Prüfungen, 0 Fehler: je 60 Angelrunden auf jeder Stufe mit aufmerksamem, nachlässigem und nur ziehendem Spieler, Fehler beim Anschlagen, Köder, Belohnung, Fischbuch, Speichern, Bühne mit erzeugten Berührungen |
+| `tests/minispiele_test.gd` | 863 Prüfungen, 0 Fehler: Schürfen, Backen, Schmieden, Hüten und Dorffest auf jeder Stufe von Computerspielern gespielt (sorgfältig, schlampig, gierig, wild klickend); jedes Rätsel lösbar; Belohnung, Verkauf bei vollem Lager, Bestwerte, Tempobonus in jedem Gebäude; alle Bühnen mit erzeugten Berührungen zu Ende gespielt |
 | `tests/society_test.gd` | 233 Prüfungen, 0 Fehler |
 | `tests/umgebung_test.gd` | 132 Prüfungen, 0 Fehler (Tierbögen, Tümpel, Hügel) |
 | `tests/ernte_test.gd` | 2557 Prüfungen, 0 Fehler: Weiterwachsen bei geschlossenem Spiel, Ernten und Säen per Linksklick, Sockel aller Gebäude vor dem Weg, Deko nur auf freien Feldern, Gebäudefassungen; alle 11 Sorten vom Säen bis ins Lager (Hand und Waldling), Felder 3 × 3 und 5 × 5, volles Lager, Speichern im Wachstum, Wartezeit auf der echten Uhr |
@@ -23,7 +24,7 @@ Datum: 7. Dezember 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Zusam
 | `tests/longplay.gd` | Stufe 22, 157 Karawanen, 10 Forschungen, 0 Fehler |
 | `tests/move_pick.gd` | 4 von 4 Verschiebungen richtig |
 
-Visuell (echtes OpenGL): `tests/qa_minispiele.gd`, `qa08`, `qa6`, `qa7` – Oberfläche aus 0.8 mit Dorfbuch aus 1.0, eigene Tag- und Nachtbilder, Minispiele. Der Beispiel-Spielstand unter `saves/` (Stufe 30) lädt.
+Visuell (echtes OpenGL): `tests/qa20.gd` (fünf neue Minispiele), `qa19` (Angeln), `qa_minispiele.gd`, `qa08`, `qa6`, `qa7` – Oberfläche aus 0.8 mit Dorfbuch aus 1.0, eigene Tag- und Nachtbilder, Minispiele. Der Beispiel-Spielstand unter `saves/` (Stufe 30) lädt.
 
 Nicht geprüft: Kein Mensch hat 1.1 gespielt; die Minispiele wurden nur automatisch und per Standbild geprüft.
 
