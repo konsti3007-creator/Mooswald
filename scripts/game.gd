@@ -35,6 +35,9 @@ var mode := "Bauen"
 var category := "Wege"
 var last_road := Vector2i(-1,-1)
 var hover := Vector2i(-1,-1)
+var hover_cell := Vector2i(-1,-1)  # building the next click would hit
+var hover_resident := -1
+var last_pick := Vector2(INF, INF)  # place of the last click, for going through hidden objects
 var moving := Vector2i(-1,-1)
 var inspected := Vector2i(-1,-1)
 var inspected_resident := -1
@@ -842,6 +845,10 @@ func resident_name(r: Dictionary) -> String:
 		return "%s, %s" % [sp.name,sp.role]
 	return NAMES[(int(r.id) * 7) % NAMES.size()] + ("" if r.id < NAMES.size() else " %d" % (r.id / NAMES.size() + 1))
 
+func doing_text(r: Dictionary) -> String:
+	if r.task.get("good","stein") != "stein": return "Gräbt nach %s" % Model.NAMES[r.task.good]
+	return Residents.STATE_LABEL.get(r.task.get("type","idle"),"Ruht")
+
 func _workers_of(id: int) -> Array:
 	var list: Array = []
 	for r in village.residents:
@@ -1087,8 +1094,7 @@ func _update_people_panel() -> void:
 	if r.job >= 0:
 		var b: Dictionary = village.building_by_id(r.job)
 		if not b.is_empty(): job = Model.DEFS[b.type].label
-	var doing: String = Residents.STATE_LABEL.get(r.task.get("type","idle"),"Ruht") if not r.task.is_empty() else "Ruht"
-	if r.task.get("good","stein") != "stein": doing = "Gräbt nach %s" % Model.NAMES[r.task.good]
+	var doing := doing_text(r)
 	var carry := ""
 	for k in r.carry: carry += "%d %s " % [r.carry[k],Model.NAMES.get(k,k)]
 	people_label.text = "%s\n\nArbeit: %s\nTut gerade: %s\nTrägt: %s\nKraft: %d%%%s%s" % [resident_name(r),job,doing,carry if carry != "" else "nichts",int(r.energy*100),"\nHungrig" if village.hungry else "",("\n" + str(r.status)) if r.get("status","") != "" and r.task.is_empty() else ""]
@@ -1399,9 +1405,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Selecting, moving, demolishing and harvesting hit the picture of a
 		# building (roof, walls, crown), not just its ground cell.
 		if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and mode in ["Info","Abriss"]) or (mode == "Bewegen" and moving.x < 0):
-			var picked: Vector2i = world.building_at(world_pos)
-			# What the player sees in front wins (a roof hides the cell behind it).
+			var picked := target_at(world_pos)
 			if picked.x >= 0: c = picked
+			last_pick = world_pos
 		if event.button_index == MOUSE_BUTTON_LEFT and mode == "Info":
 			var rid: int = world.resident_at(world_pos)
 			if rid >= 0:
@@ -1438,6 +1444,46 @@ func _unhandled_input(event: InputEvent) -> void:
 					elif village.move_building(moving,c): moving = Vector2i(-1,-1)
 		_update_ui()
 
+## Building a click at this place hits. What the player sees in front wins; a
+## further click on the same spot goes on to the next one hidden behind it.
+## Demolishing and moving take the selected building if it lies under the mouse.
+func target_at(world_pos: Vector2) -> Vector2i:
+	var all: Array = world.buildings_at(world_pos)
+	if all.is_empty():
+		var c := village.anchor(world_cell(world_pos))
+		return c if village.buildings.has(c) else Vector2i(-1, -1)
+	var at := all.find(inspected)
+	if at < 0: return all[0]
+	if mode != "Info": return inspected
+	var b: Dictionary = village.buildings[inspected]
+	# A bed that waits for its second click to be sown keeps it.
+	if Model.DEFS[b.type].has("harvest") and (not b.get("sown", true) or b.progress >= 1.0): return inspected
+	return all[(at + 1) % all.size()] if world_pos.distance_to(last_pick) < 12.0 / camera.zoom.x else all[0]
+
+func mark_color() -> Color:
+	return {"Abriss": Color("ff6a55"), "Bewegen": Color("6fc3ff")}.get(mode, Color("fffbe0"))
+
+## Sign at a building: what is ripe when, under the mouse also the name.
+func sign_text(c: Vector2i, named: bool) -> String:
+	var b: Dictionary = village.buildings[c]
+	var text := harvest_text(b)
+	if not named or b.type == "Weg": return text
+	var label: String = Model.DEFS[b.type].label if b.type != "Wildbaum" or b.stock <= 0 else "Waldbaum"
+	return label if text == "" else (text if b.type == "Feld" else "%s · %s" % [label, text])
+
+## What the mouse points at; nothing while it is over a panel or a game.
+func _update_hover() -> void:
+	hover_cell = Vector2i(-1, -1)
+	hover_resident = -1
+	if minigame != null or get_viewport().gui_get_hovered_control() != null: return
+	var at := get_global_mouse_position()
+	if mode == "Info":
+		hover_resident = world.resident_at(at)
+		if hover_resident >= 0: return
+	if mode in ["Info", "Abriss"] or mode == "Bewegen" and moving.x < 0:
+		hover_cell = target_at(at)
+		if mode == "Info" and hover_cell.x >= 0 and village.buildings[hover_cell].type == "Weg": hover_cell = Vector2i(-1, -1)
+
 ## Left click: a ripe bed, berry garden or fruit tree is harvested by hand, everything
 ## else shows its information. An empty bed is sown by the second click, so
 ## the crop can be chosen first.
@@ -1469,6 +1515,7 @@ func _inspect(c: Vector2i) -> void:
 
 func _process(delta: float) -> void:
 	hover = world_cell(get_global_mouse_position())
+	_update_hover()
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): dragging = false
 	var direction := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	camera.position += direction * delta*650 / camera.zoom.x

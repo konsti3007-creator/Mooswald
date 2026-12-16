@@ -46,6 +46,7 @@ var terrain: FastNoiseLite
 var sparks: Array = []
 var selected_resident := -1
 var focus_rect := Rect2()
+var outlines: Array = []  # two ObjectNodes: selected object, object under the mouse
 var mat_foliage: ShaderMaterial
 var mat_building: ShaderMaterial
 var mat_house: ShaderMaterial
@@ -114,6 +115,14 @@ func setup(owner_game) -> void:
 	overlay.painter = _paint_overlay
 	overlay.z_index = 20
 	add_child(overlay)
+	for i in range(2):
+		var line := Layer.new()
+		line.painter = _paint_outline.bind(i)
+		line.z_index = 19
+		line.material = ShaderMaterial.new()
+		line.material.shader = load("res://assets/shaders/outline.gdshader")
+		add_child(line)
+		outlines.append(line)
 	animals_view = AnimalsView.new(self)
 	# Night lights are drawn additively over the darkened world.
 	lights = Layer.new()
@@ -295,6 +304,7 @@ func update(delta: float, game_delta: float) -> void:
 		view.refresh(visual_time)
 	water_layer.queue_redraw()
 	overlay.queue_redraw()
+	for line in outlines: line.queue_redraw()
 	lights.queue_redraw()
 
 ## Screen rect of what the player is looking at (selection or build cursor):
@@ -1371,6 +1381,10 @@ func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i, sort := -1, 
 	if ripe > 0.0: node.draw_texture_rect(game.tree_unripe[sort], rect, false, Color(tint.r, tint.g, tint.b, smoothstep(0.35, 0.6, ripe)))
 	if ripe > 0.65: node.draw_texture_rect(game.tree_fruits[sort], rect, false, Color(tint.r, tint.g, tint.b, 1.0 if ripe >= 1.0 else smoothstep(0.65, 1.0, ripe) * 0.5))
 
+## Picture of a tree in the present season, for clicks and outlines.
+func tree_tex(c: Vector2i) -> Texture2D:
+	return game.tree_sorts[Model.tree_sort(c)][season_w.find(season_w.max())]
+
 ## Planted fruit tree: bare after planting and after every harvest.
 func _orchard_tree(node: ObjectNode, b: Dictionary, kind: String, shift: Vector2) -> void:
 	var rect := sprite_rect(kind, _tree_scale(node.cell))
@@ -1456,6 +1470,7 @@ func _wild_tree(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 		node.draw_colored_polygon(_blob(s + Vector2(-3, -12), 4.0, 2.6), Color("8fbf4f"))
 		node.draw_colored_polygon(_blob(s + Vector2(3, -14), 4.0, 2.6), Color("79ab43"))
 		node.rect = Rect2(node.position + s - Vector2(8, 20), Vector2(16, 20))
+		node.pick_tex = null
 		return
 	var scale := 1.0 if grown else lerpf(0.32, 0.85, (growth - 0.15) / 0.85)
 	var size := Vector2(140, 163) * scale * (0.92 + variant * 0.04) * _tree_scale(node.cell)
@@ -1466,6 +1481,7 @@ func _wild_tree(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	_tree(node, rect, tint, node.cell)
 	node.draw_set_transform(Vector2.ZERO)
 	node.rect = Rect2(p - Vector2(size.x / 2, size.y - 17 * scale) + node.position, size)
+	node.pick_tex = tree_tex(node.cell)
 	# A chopping block beside a tree that is being worked.
 	if grown and b.stock < 3: _prop_pic(node, "hackklotz", p + Vector2(22, 8), 30.0)
 
@@ -1497,6 +1513,7 @@ func _boulder(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	var v = village()
 	node.rect = Rect2(p - Vector2(36, 34) + node.position, Vector2(72, 44))
+	node.pick_tex = null
 	if not b.get("sown", true):
 		for i in range(5):
 			node.draw_circle(p + Vector2(-14 + i * 7, -2 + (i % 2) * 3), 1.2, Color("a98256"))
@@ -1547,17 +1564,24 @@ func _paint_overlay(ci: CanvasItem) -> void:
 			rect.position += cell_pos(hover)
 			var id: int = v.buildings[game.moving].id if v.buildings.has(game.moving) else v.next_id
 			ci.draw_texture_rect(game.art[game.look(kind, id)], rect, false, Color(1, 1, 1, 0.55))
-	# How long until the harvest: at the mouse and at the selected bed.
-	var signs := [game.inspected]
-	if hover != game.inspected and not game.mode in ["Bauen", "Bewegen"]: signs.append(hover)
-	for c in signs:
+	# What a click would hit: its ground and a sign with its name.
+	var target: Vector2i = game.hover_cell
+	if v.buildings.has(target):
+		var ground_cells := diamond(target, Model.DEFS[v.buildings[target].type].size)
+		ci.draw_colored_polygon(ground_cells, Color(game.mark_color(), 0.22))
+		ci.draw_polyline(ground_cells + PackedVector2Array([ground_cells[0]]), Color(game.mark_color(), 0.8), 1.5, true)
+	# How long until the harvest, also at the selected bed.
+	for c in [game.inspected, target] if target != game.inspected else [target]:
 		if not v.buildings.has(c): continue
-		var info: String = game.harvest_text(v.buildings[c])
-		if info == "": continue
-		var wide: float = ThemeDB.fallback_font.get_string_size(info, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0
-		var corner := cell_pos(c) + Vector2(-wide * 0.5, 20)
-		ci.draw_rect(Rect2(corner, Vector2(wide, 20)), Color(1, 0.96, 0.85, 0.92))
-		ci.draw_string(ThemeDB.fallback_font, corner + Vector2(6, 15), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("4b3a24"))
+		var info: String = game.sign_text(c, c == target)
+		if info != "": _sign(ci, diamond(c, Model.DEFS[v.buildings[c].type].size)[2] + Vector2(0, 2), info)
+	if game.hover_resident >= 0 and resident_nodes.has(game.hover_resident):
+		var feet: Vector2 = resident_nodes[game.hover_resident].position
+		ci.draw_set_transform(feet, 0, Vector2(1, 0.5))
+		ci.draw_arc(Vector2.ZERO, 17.0, 0, TAU, 32, game.mark_color(), 2.5, true)
+		ci.draw_set_transform(Vector2.ZERO)
+		for r in v.residents:
+			if r.id == game.hover_resident: _sign(ci, feet + Vector2(0, 12), "%s: %s" % [game.resident_name(r), game.doing_text(r)])
 	if v.buildings.has(game.inspected):
 		var poly := diamond(game.inspected, Model.DEFS[v.buildings[game.inspected].type].size)
 		ci.draw_polyline(poly + PackedVector2Array([poly[0]]), Color("fff1b2"), 2, true)
@@ -1635,19 +1659,52 @@ func _paint_overlay(ci: CanvasItem) -> void:
 			var flap := sin(visual_time * 6 + i) * 4
 			ci.draw_polyline(PackedVector2Array([bird + Vector2(-7, -flap), bird, bird + Vector2(7, -flap)]), Color("52694088"), 1.7, true)
 
+## Small sign on the map, centred below `at`.
+func _sign(ci: CanvasItem, at: Vector2, text: String) -> void:
+	var wide: float = ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0
+	var corner := at - Vector2(wide * 0.5, 0)
+	ci.draw_rect(Rect2(corner, Vector2(wide, 20)), Color(1, 0.96, 0.85, 0.92))
+	ci.draw_string(ThemeDB.fallback_font, corner + Vector2(6, 15), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("4b3a24"))
+
+## Outline along the painted picture of the selected object (0) and of the
+## one a click would hit (1). Drawn on top, so hidden parts show as well.
+func _paint_outline(ci: CanvasItem, which: int) -> void:
+	var c: Vector2i = game.inspected if which == 0 else game.hover_cell
+	if which == 1 and c == game.inspected and game.mode == "Info": return
+	var b: Dictionary = village().buildings.get(c, {})
+	var node: ObjectNode = building_nodes.get(b.get("id", -1))
+	if node == null or node.pick_tex == null or node.rect.size.x <= 0: return
+	var tex: Texture2D = node.pick_tex
+	var region := Rect2(Vector2.ZERO, Vector2.ONE)
+	if tex is AtlasTexture:
+		region = Rect2(tex.region.position / tex.atlas.get_size(), tex.region.size / tex.atlas.get_size())
+		tex = tex.atlas
+	var line := 5.0 / clampf(game.camera.zoom.x, 0.7, 1.6)
+	var per_pixel := region.size / node.rect.size
+	ci.material.set_shader_parameter("region", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
+	ci.material.set_shader_parameter("reach", per_pixel * line)
+	var r := node.rect.grow(line)
+	var uv := Rect2(region.position - per_pixel * line, region.size + per_pixel * line * 2.0)
+	var color := Color("ffd35c") if which == 0 else game.mark_color() as Color
+	ci.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([color]), PackedVector2Array([uv.position, Vector2(uv.end.x, uv.position.y), uv.end, Vector2(uv.position.x, uv.end.y)]), tex)
+
 ## Building under the mouse, judged by its painted picture (roof, walls,
 ## tree crown) rather than only the ground cell. Front-most wins.
 func building_at(world_pos: Vector2) -> Vector2i:
-	var best := Vector2i(-1, -1)
-	var best_y := -INF
+	var all := buildings_at(world_pos)
+	return all[0] if not all.is_empty() else Vector2i(-1, -1)
+
+## All buildings whose picture lies under the point, front to back.
+func buildings_at(world_pos: Vector2) -> Array:
+	var hit: Array = []
 	for node in building_nodes.values():
-		if node.rect.size.x <= 0 or not node.rect.has_point(world_pos) or node.position.y <= best_y: continue
+		if node.rect.size.x <= 0 or not node.rect.has_point(world_pos): continue
 		if node.pick_tex != null and not _opaque(node.pick_tex, node.rect, world_pos): continue
 		# A flat bed is hit on its own ground cell only (the boxes of neighbouring beds overlap).
 		if node.data.type in Model.FIELD_TYPES and game.world_cell(world_pos) != node.cell: continue
-		best_y = node.position.y
-		best = node.cell
-	return best
+		hit.append(node)
+	hit.sort_custom(func(a, b): return a.position.y > b.position.y)
+	return hit.map(func(node): return node.cell)
 
 var _pick_images: Dictionary = {}
 

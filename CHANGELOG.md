@@ -2,6 +2,7 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Auswahl sichtbar**: Was ein Klick treffen würde, leuchtet mit Umriss, Bodenfeld und Namensschild, auch wenn es halb verdeckt ist; rot beim Abreißen, blau beim Verschieben. Ein weiterer Klick auf dieselbe Stelle wählt den Baum dahinter. Abreißen und Verschieben nehmen das ausgewählte Objekt, auch wenn etwas davorsteht. Waldbäume reagieren nicht mehr auf Klicks neben ihrem Bild.
 - **Fünf neue Minispiele** auf großen gemalten Bühnen wie beim Angeln, jedes mit eigener Spielidee, drei Schwierigkeitsstufen, ein bis drei Sternen und Bestwert. Die Belohnung wächst mit Dorfstufe und Gebäudeausbau; was nicht ins Lager passt, wird verkauft. Drei Sterne bringen dem Gebäude eine Stunde lang 25 % mehr Tempo. Die 90 Sekunden Wartezeit entfallen.
   - **Schürfen** (Bergwerk): Grabe dich durch den Querschnitt des Berges, teile das Lampenöl ein, stütze lockeres Gestein und kehre rechtzeitig um. Ganz unten liegen Saphire und Amethyste; geht das Licht aus, ist die Hälfte der Funde weg. Kein Zeitlimit.
   - **Backen** (Ofenstube): Sechs Gäste bestellen. Zutaten in der richtigen Reihenfolge in die Schüssel, kneten, in drei Öfen gleichzeitig backen und goldbraun herausholen. Neun Rezepte, vier am Anfang, jedes weitere ab zwei Sternen.
