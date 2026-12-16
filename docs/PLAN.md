@@ -192,3 +192,73 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 3. Aufträge der Nachbardörfer über mehrere Tage (zum Beispiel 300 Brote für ein Fest).
 4. Dorfrang (Weiler, Dorf, Marktflecken, Waldstadt) mit Bedingungen aus Einwohnern, Forschung und Freundschaften statt nur Erfahrung.
 5. Die Auftragsreihe nicht mehr an einem einzelnen Auftrag hängen lassen: „Später“ verschiebt ihn.
+
+## 14. Waldlinge, Auswahl und Moos-Holz-Look (geplant, noch nicht gebaut)
+
+**Wunsch des Besitzers (17. Dezember 2026):** sehen, welcher Waldling welcher Arbeit nachgeht; Waldlinge mit eigenen Aufgaben für den Spieler; Bäume hinter Bäumen besser auswählen, Auswahl sichtbar hervorheben; alle Fenster einheitlich in Moos und Holz; Aussaat mit Pflanzenbildern; nach dem Säen sehen, ob ein Waldling kommt, ob keiner frei ist und wie lange es dauert.
+
+**Befund:**
+
+- Im Spielstand des Besitzers (Stufe 31) haben alle 36 Waldlinge einen festen Arbeitsplatz, keiner ist für die Beete frei. Beete bekommen nur jemanden, der an seinem Arbeitsplatz gerade nichts zu tun hat. Gemessen über 15 Spielminuten mit zwölf Beeten, die jede Minute gleichzeitig reif wurden (Belastungsprobe): Ein leeres Beet wartete im Mittel 15 Sekunden auf einen Waldling, im schlimmsten Fall 84; Weg und Säen dauerten danach im Mittel 14, höchstens 41 Sekunden.
+- Was man sieht und was man anklickt, passt nicht zusammen: Der Klick trifft das gemalte Bild (`building_at`), das Schild unter der Maus gilt aber dem Bodenfeld (`game.hover`). Hervorgehoben wird nichts, und ein verdeckter Baum ist nur an seinen sichtbaren Stellen erreichbar.
+- Farben und Rahmen der Oberfläche stehen fast alle in `_theme()` in `game.gd`. Nicht erfasst sind Fenstertitel (graue Standardleiste), Auswahllisten, Regler, Rollbalken, Schilder auf der Karte und die Karten der Minispiele.
+
+### W1 Auswahl sichtbar machen
+
+- Das Objekt unter der Maus bekommt einen leuchtenden Umriss entlang des gemalten Bildes, dazu sein Bodenfeld und ein Schild mit Namen. Ein fester Kasten um das Bild würde sich im dichten Wald überlappen; deshalb Umriss plus Bodenfeld.
+- Umriss, Schild und Klick fragen dieselbe Stelle: Hervorgehoben ist immer genau das, was der Klick trifft.
+- Verdecktes erreichen: Nochmaliges Klicken auf dieselbe Stelle wählt das nächste Objekt dahinter. Was vor dem gewählten Objekt steht, wird wie bisher durchsichtig.
+- Farben: hell für Auswählen, rot für Abreißen, blau für Verschieben. Auf dem Touchscreen gibt es kein Überfahren; dort zeigt der erste Tipp den Umriss.
+- **Abnahme:** Im dichten Wald ist jeder Baum mit höchstens so vielen Klicks erreichbar, wie Objekte übereinander liegen; der Umriss stimmt an allen geprüften Stellen mit dem Klickergebnis überein. Beete säen und ernten weiter wie bisher.
+
+### W2 Moos-Holz-Look für alle Fenster
+
+- Gemalter Rahmen: dunkles Holz mit Moos an den Ecken, innen helles Pergament, damit Text gut lesbar bleibt. Knöpfe als Holzbrettchen, gewählte Reiter mit Moos, Titel auf einem Holzschild.
+- Gilt für: obere Leiste, Bauleiste und Baumenü, rechte Seite, Dorfbuch, Optionen, Menü, Hilfe, Rückfragen, Hinweise an der Maus, Auswahllisten, Regler, Häkchen, Rollbalken, Meldungen, Schilder auf der Karte, Minispiele.
+- Alles bleibt an einer Stelle; `_theme()` zieht dafür in eine eigene Datei `scripts/ui/look.gd`, damit auch Karte und Minispiele dieselben Teile benutzen.
+- Bilder: etwa sechs Teile (Rahmen, Titelschild, Knopf, Reiter, Listenzeile, Regler), einzeln nacheinander erzeugt. Zuerst drei Entwürfe am echten Dorfbuch, der Besitzer wählt einen aus.
+- **Abnahme:** Vorher-Nachher-Bilder aller Fenster, keine graue Standardleiste mehr, Text in jedem Fenster gut lesbar, `tests/display.gd` von 1024 × 768 bis 1920 × 1200 und 150 % Größe ohne Fehler.
+
+### W3 Aussaat mit Bildern und Ankunftszeit
+
+- Statt der Auswahlliste ein Feld aus Kacheln, eine je Pflanze: Bild, Name, Wachstumszeit, Ertrag, Saatgutpreis. Die gewählte Sorte ist markiert, noch nicht freigeschaltete sind grau mit Stufe. „Für alle Beete“ bleibt.
+- Das Beet sagt, was los ist, im Fenster und als Schild auf der Karte:
+  - „Farnwin ist unterwegs, da in 0:12“ (aus Restweg und Tempo des Waldlings berechnet), danach „Farnwin sät“
+  - „Kein Waldling frei: alle 36 haben zu tun“, dazu „voraussichtlich in etwa 0:40“, wenn sich das aus den laufenden Arbeiten der Beethelfer schätzen lässt; sonst ohne Zahl
+  - „Es fehlen 5 Münzen Saatgut“, „Kein Weg zum Beet“, „Pausiert“
+  - Hinweis, dass ein weiterer Klick sofort von Hand sät
+- Dieselbe Anzeige gilt fürs Ernten und Gießen.
+- **Beethelfer:** Im Dorfbuch oder bei den Waldlingen einstellbar, wie viele Waldlinge sich zuerst um die Beete kümmern (Vorschlag: 0 bis 6, anfangs 2 ab zehn Waldlingen). Ohne das bliebe im großen Dorf meist nur die Meldung „keiner frei“.
+- **Abnahme:** Die angezeigte Ankunft weicht in der Simulation höchstens zwei Sekunden vom wirklichen Eintreffen ab, solange der Weg nicht umgebaut wird; jeder Grund kommt in einem Test vor.
+
+### W4 Wer macht was
+
+- **Liste aller Waldlinge** (Reiter „Bewohner“, groß als eigenes Fenster): Bild, Name, Arbeitsplatz, aktuelle Tätigkeit als Symbol und Text, Kraft. Sortierbar nach Arbeitsplatz oder Tätigkeit, Untätige oben. Klick springt zum Waldling, „Folgen“ hält ihn im Bild.
+- **Auf der Karte:** kleines Symbol über dem Kopf (Axt, Korb, Gießkanne, Brot …), abschaltbar. Beim ausgewählten Waldling Name, Tätigkeit und eine Linie zu Ziel und Arbeitsplatz.
+- **Am Gebäude:** Wer arbeitet hier, tut gerade was, ist wo? Klick auf den Namen springt hin; freie Plätze sind sichtbar.
+- Offen: Arbeitsplatz von Hand zuweisen (siehe Fragen unten).
+- **Abnahme:** Symbol und Text stimmen für jede Tätigkeit; 180 Waldlinge bleiben im Leistungsbudget.
+
+### W5 Aufgaben der Waldlinge
+
+- Bis zu drei Waldlinge haben gleichzeitig ein Anliegen. Über ihnen schwebt ein Ausrufezeichen; die Liste aus W4 und der Reiter „Aufträge“ zeigen sie ebenfalls. Ein Klick öffnet ein Gesprächsfenster mit Bild, Anliegen und Belohnung: „Mach ich“ oder „Ein andermal“.
+- Kein Zeitlimit, keine Strafe. Die bisherigen 14 Aufträge und der Dorfwunsch bleiben daneben bestehen.
+
+| Art | Beispiel | Was der Spieler tut |
+| --- | --- | --- |
+| Bringen | „Für Omas Kuchen fehlen mir sechs Pflaumen.“ | Waren aus dem Lager geben, Knopf im Gespräch |
+| Suchen | „Ich habe meine Laterne im Wald verloren.“ | Glitzern auf der Karte finden und anklicken |
+| Verschönern | „Eine Bank vor meinem Haus wäre schön.“ | Passende Deko in der Nähe des Hauses bauen |
+| Ernten | „Ich möchte einmal Sonnenblumen sehen.“ | Sorte säen und ernten |
+| Minispiel | „Zeig mir, wie man einen Hecht fängt!“ | Fisch fangen oder zwei Sterne holen |
+
+- Anliegen passen zu Beruf, Jahreszeit und Dorfstufe und verlangen nur, was das Dorf schon kann.
+- Belohnung: Münzen und Erfahrung, dazu Freundschaft mit diesem Waldling (bis fünf Herzen). Ab drei Herzen arbeitet er 10 % schneller, bei fünf schenkt er eine Deko, die es nicht zu kaufen gibt.
+- Speicherung als neuer Abschnitt; ältere Spielstände laden und beginnen ohne Anliegen.
+- **Abnahme:** Jede Art einmal vollständig im Test gespielt; nie ein unlösbares Anliegen in 1000 zufälligen Dörfern; Speichern und Laden mitten im Anliegen.
+
+### Reihenfolge
+
+W1 → W2 → W3 → W4 → W5, jede Stufe einzeln getestet und hochgeladen. W1 zuerst, weil es beim Spielen am meisten stört. W2 vor den neuen Fenstern, damit diese gleich richtig aussehen. W5 zuletzt, weil es Auswahl, Fenster und Waldling-Liste benutzt.
+
+**Offene Fragen an den Besitzer:** Soll man Waldlinge auch von Hand einem Arbeitsplatz zuweisen können (Vorschlag: ja, als Teil von W4; ohne Zuweisung verteilt das Spiel weiter selbst)? Soll es die Beethelfer geben (Vorschlag: ja)?
