@@ -48,6 +48,7 @@ var selected_resident := -1
 var focus_rect := Rect2()
 var mat_foliage: ShaderMaterial
 var mat_building: ShaderMaterial
+var mat_house: ShaderMaterial
 var mat_ground: ShaderMaterial
 var season_w := [1.0, 0.0, 0.0, 0.0]
 var weather_timer := 0.0
@@ -70,6 +71,8 @@ var hill_banks: Array = []
 var surround_cache: Dictionary = {}  # building id -> picture names around it
 var surround_taken: Dictionary = {}  # free cell -> building id whose picture stands there
 ## Width of the painted stone base: it ends before the road on the next cell.
+## Brightness of the houses outside winter: 1.0 as painted.
+const HOUSE_SHADE := 0.76
 const BASE_WIDTH := {1: 62.0, 2: 114.0}
 const FOLIAGE_TYPES := ["Wildbaum", "Baum", "Scenery", "Strauch", "Blumenbeet", "Beeren", "Feld"]
 
@@ -88,6 +91,8 @@ func setup(owner_game) -> void:
 	water_layer.z_index = -19
 	add_child(water_layer)
 	objects = Node2D.new()
+	# Pictures are shown much smaller than painted: smooth them instead of sparkling.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	objects.y_sort_enabled = true
 	add_child(objects)
 	var sprite_shader: Shader = load("res://assets/shaders/seasonal.gdshader")
@@ -98,6 +103,9 @@ func setup(owner_game) -> void:
 	mat_building.shader = sprite_shader
 	mat_building.set_shader_parameter("foliage", 0.35)
 	mat_building.set_shader_parameter("snow_depth", 8.0)
+	mat_house = mat_building.duplicate()
+	mat_house.set_shader_parameter("shade", HOUSE_SHADE)
+	mat_house.set_shader_parameter("roof", 1.0)
 	mat_ground = ShaderMaterial.new()
 	mat_ground.shader = load("res://assets/shaders/seasonal_ground.gdshader")
 	ground.material = mat_ground
@@ -170,7 +178,11 @@ func sync() -> void:
 		if node == null:
 			node = ObjectNode.new()
 			node.world = self
-			node.material = null if b.type in ["Wildbaum", "Baum"] else (mat_foliage if b.type in FOLIAGE_TYPES else mat_building)
+			var d: Dictionary = Model.DEFS[b.type]
+			if b.type in ["Wildbaum", "Baum"]: node.material = null
+			elif b.type in FOLIAGE_TYPES: node.material = mat_foliage
+			elif game.looks.has(b.type) and d.size != Vector2i.ONE and not d.get("pen", false): node.material = mat_house
+			else: node.material = mat_building
 			building_nodes[b.id] = node
 			objects.add_child(node)
 		node.cell = c
@@ -250,10 +262,11 @@ func update(delta: float, game_delta: float) -> void:
 	season_w = v.season_weights()
 	night = night_weight(fmod(v.elapsed / 240 * 24 + 7, 24))
 	animals_view.update(game_delta, fmod(v.elapsed / 240 * 24 + 7, 24), season_w[3])
-	for m in [mat_foliage, mat_building, mat_ground]:
+	for m in [mat_foliage, mat_building, mat_house, mat_ground]:
 		m.set_shader_parameter("spring", season_w[0])
 		m.set_shader_parameter("autumn", season_w[2])
 		m.set_shader_parameter("winter", season_w[3])
+	mat_house.set_shader_parameter("dusk", night)
 	_weather(delta)
 	_consume_events(v)
 	for id in shakes.keys():

@@ -13,6 +13,12 @@ uniform float winter = 0.0;
 uniform float foliage = 1.0;
 // Texture pixels between the samples that look for open sky above a pixel.
 uniform float snow_depth = 5.0;
+// Brightness outside winter; snow light keeps the painted brightness.
+uniform float shade = 1.0;
+// 1.0 at night: only then lit windows are left out of the shade.
+uniform float dusk = 0.0;
+// 1.0 for houses: snow also settles on red, violet and straw roofs.
+uniform float roof = 0.0;
 
 varying vec2 world_pos;
 varying flat vec3 tint;
@@ -73,6 +79,8 @@ void fragment() {
 			float open = smoothstep(0.12, 0.17, paint.x) * (1.0 - smoothstep(0.62, 0.67, paint.x)) * smoothstep(0.12, 0.28, paint.y);
 			open *= 1.0 - smoothstep(0.42, 0.46, paint.x) * smoothstep(0.75, 0.9, paint.z);
 			open *= smoothstep(0.08, 0.3, paint.z);
+			// Roofs fill the upper part; the pale walls there are hardly coloured.
+			open = max(open, roof * 0.85 * (1.0 - smoothstep(0.36, 0.50, UV.y)) * smoothstep(0.28, 0.42, paint.y) * smoothstep(0.2, 0.4, paint.z));
 			// Around the middle of the picture are the walls: blue is window glass
 			// there and pale green a painted door, only rich green is moss.
 			float wall = smoothstep(0.46, 0.5, UV.y) * (1.0 - smoothstep(0.62, 0.66, UV.y));
@@ -92,6 +100,11 @@ void fragment() {
 			float light = dot(pic.rgb, vec3(0.3, 0.55, 0.15));
 			col.rgb = mix(col.rgb, mix(vec3(0.62, 0.71, 0.85), vec3(0.96, 0.98, 1.0), smoothstep(0.08, 0.5, light)), snow * 0.93);
 		}
+	}
+	if (shade < 1.0 && TEXTURE_PIXEL_SIZE.y < 0.05) {
+		vec3 hsv = rgb2hsv(col.rgb);
+		float lit = smoothstep(0.5, 0.62, hsv.y) * smoothstep(0.85, 0.95, hsv.z) * (1.0 - smoothstep(0.14, 0.17, hsv.x));
+		col.rgb *= mix(shade, 1.0, max(winter, lit * dusk));
 	}
 	COLOR = col;
 }
