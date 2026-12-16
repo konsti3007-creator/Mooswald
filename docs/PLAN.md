@@ -228,10 +228,12 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
   - „Es fehlen 5 Münzen Saatgut“, „Kein Weg zum Beet“, „Pausiert“
   - Hinweis, dass ein weiterer Klick sofort von Hand sät
 - **Waldlinge säen nur noch, geerntet wird von Hand** (Entscheidung des Besitzers, 17. Dezember 2026). Sie ernten keine Beete, Beerengärten und Obstbäume mehr; Reifes bleibt stehen, bis der Spieler klickt. Gießen bleibt, es ist keine Ernte.
-- Damit Handernte nicht bestraft wird, entfällt das Überreifwerden (bisher halber Ertrag).
+- **Reife Beete verderben in echter Zeit, auch wenn das Spiel geschlossen ist** (Entscheidung des Besitzers, 17. Dezember 2026; bisher wurde in der Abwesenheit nichts überreif). Vorschlag für die Fristen: voller Ertrag so lange, wie die Sorte zum Wachsen brauchte, mindestens zehn Minuten; danach genauso lange halber Ertrag; danach verwelkt, kein Ertrag, das Beet muss neu gesät werden. Beispiele: Korn 10 + 10 Minuten, Sonnenblumen 30 + 30 Minuten, Kürbisse 1 + 1 Stunde.
+- Das Beet zeigt die Restzeit („reif, noch 0:24:10 frisch“) und hat eigene Bilder für überreif und verwelkt. Die Sortenkacheln nennen Wachstumszeit und Haltbarkeit; die Begrüßung nach einer Pause sagt, was reif, überreif und verwelkt ist.
+- Beerengärten und Obstbäume verderben weiterhin nicht. Bei vorhandenen Spielständen beginnt die Frist erst mit dem ersten Laden der neuen Fassung.
 - Viele reife Beete: Klick auf ein Beet erntet es, Ziehen mit gedrückter Maus oder dem Finger erntet alle überstrichenen. Reife Beete sind auf der Karte deutlich markiert.
 - **Säen geht vor:** Ein leeres Beet ruft den nächsten Waldling, der seinen Arbeitsgang beendet hat, auch wenn er einen festen Arbeitsplatz hat; danach geht er zurück. Feste Beethelfer sind damit nicht nötig.
-- Prüfen: Reicht die Nahrung ohne automatische Ernte? Wenn der Spieler länger nicht erntet, soll das Dorf langsamer werden, aber nicht stehen bleiben (Langzeit-Bot mit und ohne Handernte).
+- Prüfen: Reicht die Nahrung ohne automatische Ernte? Wenn der Spieler länger nicht erntet und alles verwelkt, soll das Dorf langsamer werden, aber nicht stehen bleiben (Langzeit-Bot mit und ohne Handernte).
 - **Abnahme:** Die angezeigte Ankunft weicht in der Simulation höchstens zwei Sekunden vom wirklichen Eintreffen ab, solange der Weg nicht umgebaut wird; jeder Grund kommt in einem Test vor.
 
 ### W4 Wer macht was
