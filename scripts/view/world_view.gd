@@ -1367,17 +1367,17 @@ func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i, sort := -1, 
 	node.draw_texture_rect(pictures[main], rect, false, tint)
 	for i in range(4):
 		if i != main and season_w[i] > 0.01: node.draw_texture_rect(pictures[i], rect, false, Color(tint.r, tint.g, tint.b, season_w[i]))
-	# Unripe fruit is green in the pictures; the ripe colour fades in over it.
-	if ripe > 0.0: node.draw_texture_rect(game.tree_fruits[sort], rect, false, Color(tint.r, tint.g, tint.b, ripe))
+	# The pictures are bare: first small green fruit fades in, then its ripe colour.
+	if ripe > 0.0: node.draw_texture_rect(game.tree_unripe[sort], rect, false, Color(tint.r, tint.g, tint.b, smoothstep(0.35, 0.6, ripe)))
+	if ripe > 0.65: node.draw_texture_rect(game.tree_fruits[sort], rect, false, Color(tint.r, tint.g, tint.b, 1.0 if ripe >= 1.0 else smoothstep(0.65, 1.0, ripe) * 0.5))
 
-## Planted fruit tree: the fruit takes colour in the last third, full when ripe.
+## Planted fruit tree: bare after planting and after every harvest.
 func _orchard_tree(node: ObjectNode, b: Dictionary, kind: String, shift: Vector2) -> void:
 	var rect := sprite_rect(kind, _tree_scale(node.cell))
 	rect.position += cell_pos(node.cell) + shift
-	var ripe: float = 1.0 if b.progress >= 1.0 else smoothstep(0.65, 1.0, b.progress) * 0.5
 	var foot := Vector2(rect.get_center().x, rect.end.y)
 	if shakes.has(b.id): node.draw_set_transform(foot, sin(visual_time * 45.0) * 0.01, Vector2.ONE)
-	_tree(node, Rect2(rect.position - foot, rect.size) if shakes.has(b.id) else rect, Color.WHITE, node.cell, (Content.TREE_SORTS + Content.ORCHARD_SORTS).find(Model.DEFS[kind].tree), ripe)
+	_tree(node, Rect2(rect.position - foot, rect.size) if shakes.has(b.id) else rect, Color.WHITE, node.cell, (Content.TREE_SORTS + Content.ORCHARD_SORTS).find(Model.DEFS[kind].tree), float(b.progress))
 	node.draw_set_transform(Vector2.ZERO)
 	node.rect = Rect2(rect.position + node.position, rect.size)
 	node.pick_tex = game.art[kind]

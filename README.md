@@ -128,6 +128,7 @@ Symbole über Gebäuden: **?** kein Waldling frei · **…** wartet auf Waren ·
 | Kornmühle | Waldling holt Korn | 4 Korn → 3 Mehl, 12 s |
 | Ofenstube | Waldling holt Mehl | 3 Mehl → 3 Brot + 3 Nahrung, 16 s |
 | Sonnenimkerei | Waldling imkert | 3 Honig, 20 s |
+| Mosterei | Waldling holt Obst | 4 Äpfel, Kirschen oder Pflaumen → 3 Saft, 2 Nahrung, 18 s |
 | Marmeladenküche | Waldling holt Honig/Beeren | 2 Honig + 4 Beeren → 3 Marmelade, 18 s |
 | Gasthaus | Waldling holt Brot/Marmelade | 30 Münzen + 2 Nahrung, 24 s |
 | Köhlerei | Waldling holt Holz | 4 Holz → 3 Holzkohle, 18 s |

@@ -54,6 +54,7 @@ WINDOWS = {
     "Kontor": [(136, 145, 16, 12), (260, 140, 9, 14), (207, 195, 10, 16), (257, 190, 10, 16), (279, 223, 6, 8)],
     "Lager": [(126, 157, 8, 14), (202, 152, 10, 13), (236, 153, 9, 13)],
     "Lehmgrube": [(194, 130, 10, 13)],
+    "Mosterei": [(186, 121, 10, 15), (288, 112, 6, 13), (196, 190, 10, 15), (260, 191, 8, 15), (287, 179, 6, 14)],
     "Muehle": [(147, 143, 9, 14), (240, 147, 9, 14), (227, 193, 10, 16)],
     "Raeucherei": [(195, 125, 10, 14), (255, 147, 8, 13), (255, 203, 10, 13), (68, 200, 6, 9), (129, 152, 6, 7)],
     "Rathaus": [(194, 135, 10, 16), (260, 145, 8, 13), (262, 207, 9, 17), (187, 200, 7, 11)],
@@ -114,6 +115,30 @@ for target, name in HOUSES.items():
     halo = N.gaussian_filter(glow, 6)[..., None] * np.array([.45, .28, .08])
     save(night + halo, data[..., 3], "assets/painted/haus/nacht/%s.png" % target)
 
+def without(rgb, mask, solid):
+    """Covers every masked spot with a nearby piece of leaves that fits its rim best."""
+    out = rgb.copy(); labels, count = N.label(mask)
+    # Large clusters in tiles, so that a fruitless piece of that size exists.
+    yy, xx = np.mgrid[0:mask.shape[0], 0:mask.shape[1]]
+    labels = np.unique(np.where(mask, labels * 10000 + yy // 16 * 100 + xx // 16, 0), return_inverse=True)[1].reshape(mask.shape)
+    free = solid & ~mask
+    for i, (rows, cols) in enumerate(N.find_objects(labels)):
+        y0, y1, x0, x1 = max(rows.start - 2, 0), rows.stop + 2, max(cols.start - 2, 0), cols.stop + 2
+        spot = labels[y0:y1, x0:x1] == i + 1
+        rim = N.binary_dilation(spot, iterations=2) & free[y0:y1, x0:x1]
+        best = None
+        for dy in range(-72, 73, 4):
+            for dx in range(-72, 73, 4):
+                ya, xa = y0 + dy, x0 + dx
+                if ya < 0 or xa < 0 or ya + spot.shape[0] > rgb.shape[0] or xa + spot.shape[1] > rgb.shape[1]: continue
+                piece = rgb[ya:ya + spot.shape[0], xa:xa + spot.shape[1]]
+                cost = (~free[ya:ya + spot.shape[0], xa:xa + spot.shape[1]])[spot].mean() * 40
+                if rim.any(): cost += np.abs(piece - rgb[y0:y1, x0:x1])[rim].mean()
+                if best is None or cost < best[0]: best = (cost, piece)
+        soft = N.gaussian_filter(spot * 1.0, .6)[..., None]
+        out[y0:y1, x0:x1] = out[y0:y1, x0:x1] * (1 - soft) + best[1] * soft
+    return out
+
 for target, name in TREES.items():
     if not os.path.exists(os.path.join(src, name + ".png")): continue
     out, pic = place(name, (384, 448), 372, 427, 434)
@@ -123,12 +148,15 @@ for target, name in TREES.items():
     leaf = N.gaussian_filter((((hue > 45) & (hue < 170) & (sat > .18)) * 1.0), .8)[..., None]
     crown = leaf * np.clip((.80 - height) * 12, 0, 1)[:, None, None]
     grey = rgb.mean(2, keepdims=True)
-    # Fruit: green while unripe; the ripe colour is a layer of its own for the game.
+    # Fruit: the season pictures are bare (as after the harvest); unripe and ripe
+    # fruit are layers of their own for the game.
+    xx0 = np.arange(384)[None, :]
     fruity = target in ("apfel", "kirsche", "pflaume")
     if target == "pflaume": ripe = (hue > 195) & (hue < 345) & (sat > .10) & (height < .52)[:, None]
     # The cherry trunk is reddish too: only pure red or brightly lit orange is a cherry.
     elif target == "kirsche": ripe = ((hue < 12) | (hue > 335) | ((hue < 26) & (val > .62))) & (sat > .68) & (height < .60)[:, None]
     else: ripe = ((hue < 40) | (hue > 335)) & (sat > .55) & (height < .49)[:, None]
+    if target == "kirsche": ripe = ripe & ~((np.abs(xx0 - 196) < 22) & (height > .42)[:, None])
     apple = ripe & (val > .12) & fruity
     apple = N.gaussian_filter(N.binary_dilation(N.binary_opening(apple, np.ones((2, 2))), iterations=1) * 1.0, .7)[..., None]
     full = rgb
@@ -136,13 +164,23 @@ for target, name in TREES.items():
         save(full, alpha, "assets/painted/baum/%s_reif.png" % target)
         save(full * 1.3, alpha * apple[..., 0], "assets/painted/baum/%s_fruechte.png" % target)
         light = val[..., None] * (1.25 if target == "pflaume" else .95)
-        rgb = rgb * (1 - apple) + np.clip(light * np.array([.62, .86, .30]), 0, 1) * apple
-        grey = rgb.mean(2, keepdims=True)
+        save(light * np.array([.62, .86, .30]), alpha * apple[..., 0], "assets/painted/baum/%s_unreif.png" % target)
+        rgb = without(rgb, N.binary_dilation(apple[..., 0] > .05, iterations=2), alpha > 200)
+        # Second round for half hidden fruit in shade or bright sun.
+        hue, sat, val = hsv(rgb); low = height < (.62 if target == "kirsche" else .56)
+        rest = ((hue > 188) & (hue < 345) & (sat > .06)) if target == "pflaume" else ((hue < 21) | (hue > 325)) & (sat > .45)
+        if target == "kirsche": rest &= (np.abs(xx0 - 192) > 60) | (height < .25)[:, None]  # not the reddish trunk
+        rest = N.binary_dilation(N.binary_opening(rest & low[:, None] & (val > .1), np.ones((2, 2))), iterations=3)
+        rgb = without(rgb, rest, alpha > 120)
+        hue, sat, val = hsv(rgb); grey = rgb.mean(2, keepdims=True)
+        leaf = N.gaussian_filter((((hue > 45) & (hue < 170) & (sat > .18)) * 1.0), .8)[..., None]
+        crown = leaf * np.clip((.80 - height) * 12, 0, 1)[:, None, None]
+        apple = apple * 0
     def tinted(color, part): return rgb * (1 - part) + np.clip(grey * 1.55 * np.array(color), 0, 1) * part
     if target == "tanne": spring, autumn = tinted([.92, 1.25, .55], leaf * .35), tinted([.85, 1.0, .5], leaf * .3)
     else:
         part = np.maximum(crown * .85, apple); spring = rgb * (1 - part) + np.array([1.0, .84, .91]) * np.clip(.62 + .75 * grey, 0, 1) * part if fruity else tinted([.95, 1.3, .5], crown * .6)
-        autumn = tinted([1.45, 1.1, .25] if target == "birke" or fruity else [1.5, .78, .25], crown * .9 * (1 - apple))
+        autumn = tinted([1.45, 1.1, .25] if target == "birke" or fruity else [1.5, .78, .25], crown * .9)
     # Snow lies on everything that faces up (brighter than what is below it).
     up = np.clip((N.gaussian_filter(val, 1) - N.shift(N.gaussian_filter(val, 1), (-5, 0), order=1)) * 5 + .45, 0, 1)
     snow = np.clip(np.maximum(leaf[..., 0] * (.35 + .65 * up), apple[..., 0] * .9), 0, 1)[..., None]

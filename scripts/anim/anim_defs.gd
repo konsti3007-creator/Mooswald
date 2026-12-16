@@ -51,7 +51,7 @@ const ANIMS := {
 ## Workshop types -> work animation and tool shown while working.
 const WORK_ANIM := {
 	"Saegewerk": "saw", "Muehle": "pour", "Baeckerei": "knead",
-	"Imkerei": "bees", "Kochhaus": "stir", "Gasthaus": "serve", "Raeucherei": "stir",
+	"Imkerei": "bees", "Kochhaus": "stir", "Mosterei": "stir", "Gasthaus": "serve", "Raeucherei": "stir",
 	"Huehnerhof": "sow", "Schafweide": "knead", "Ziegenstall": "knead", "Kaeserei": "stir",
 	"Koehlerei": "stir", "Schmelze": "stir", "Schmiede": "saw", "Toepferei": "knead", "Glashuette": "pour", "Weberei": "knead", "Goldschmiede": "knead",
 }

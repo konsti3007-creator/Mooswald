@@ -28,6 +28,7 @@ func _initialize() -> void:
 	saving()
 	offline()
 	orchard()
+	press_house()
 	await click_harvest()
 	await free_roads()
 	await real_clock()
@@ -200,7 +201,7 @@ func orchard() -> void:
 			if v.resources[good] > int(d.harvest[good]) * 2: break
 		verify(v.resources[good] == int(d.harvest[good]) * 3, "%s: a woodling picks and delivers" % kind)
 		var old: Dictionary = v.serialize()
-		for k in ["aepfel", "kirschen", "pflaumen"]: old.resources.erase(k)
+		for k in ["aepfel", "kirschen", "pflaumen", "saft"]: old.resources.erase(k)
 		verify(Model.new().restore(JSON.parse_string(JSON.stringify(old))), "A save without fruit still loads")
 	var w = village()
 	var spot := Vector2i(-1, -1)
@@ -216,6 +217,21 @@ func orchard() -> void:
 	verify(w.wild_apples(spot) and w.harvest_all() and w.resources.aepfel == 8, "Next year the tree bears again")
 	w.elapsed += Model.SEASON_LENGTH * 2
 	verify(not w.wild_apples(spot), "No apples in winter")
+
+## The cider house presses whichever fruit the village has most of.
+func press_house() -> void:
+	for good in ["aepfel", "kirschen", "pflaumen"]:
+		var v = village()
+		v.insert(Vector2i(4, 6), "Haus")
+		v.insert(Vector2i(8, 6), "Mosterei")
+		v.resources[good] = 8
+		verify(v.input_of("Mosterei") == {good: 4}, "The cider house chooses %s" % good)
+		for i in range(1500):
+			v.tick(0.1)
+			if v.resources.saft >= 6: break
+		verify(v.resources.saft == 6 and v.resources[good] == 0, "%s becomes juice (%d left, %d juice)" % [good, v.resources[good], v.resources.saft])
+		v.tick(60.0)
+		verify(v.resources.saft == 6, "No juice without fruit")
 
 ## Left click in the running game, through the real input handler.
 func click_harvest() -> void:

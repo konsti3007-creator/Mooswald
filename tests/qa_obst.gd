@@ -1,5 +1,5 @@
 extends "res://scripts/game.gd"
-## Visual QA: fruit trees unripe, colouring and ripe through the year, wild
+## Visual QA: fruit trees just picked, with green fruit and ripe through the year, wild
 ## apple trees before and after picking. Run: --script res://tests/qa18.gd
 
 func _ready() -> void:
@@ -13,9 +13,10 @@ func _ready() -> void:
 	village.xp = Model.xp_for_level(12)
 	var kinds := ["Apfelbaum", "Kirschbaum", "Pflaumenbaum"]
 	for i in range(3):
-		for k in range(3): village.insert(Vector2i(4 + k * 3, 4 + i * 3), kinds[i], [0.3, 0.9, 1.0][k])
+		for k in range(3): village.insert(Vector2i(4 + k * 3, 4 + i * 3), kinds[i], [0.0, 0.6, 1.0][k])
 	for x in range(3, 14): village.insert(Vector2i(x, 12), "Weg")
 	village.insert(Vector2i(13, 5), "Haus")
+	village.insert(Vector2i(16, 5), "Mosterei")
 	for k in range(3): village.insert(Vector2i(4 + k * 3, 13), kinds[k], 1.0)
 	var wild := 0
 	for x in range(13, 22):

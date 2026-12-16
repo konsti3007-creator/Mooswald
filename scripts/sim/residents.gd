@@ -72,7 +72,7 @@ const STATE_LABEL := {
 	"reap": "Erntet ein Beet", "berries": "Pflückt Früchte", "sow": "Sät aus",
 	"tend": "Gießt ein Beet", "fetch": "Holt Waren", "work": "Arbeitet", "fish": "Angelt",
 }
-const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "stone", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries"}
+const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "stone", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries", "saft": "jar"}
 const SOURCES := {
 	"holz": ["Forsthaus", "Haus"], "stein": ["Steinbruch", "Haus"], "getreide": ["Haus", "Muehle"],
 	"mehl": ["Muehle", "Haus"], "brot": ["Baeckerei", "Haus"], "honig": ["Imkerei", "Haus"],
@@ -441,7 +441,7 @@ static func _job_fish(v, r: Dictionary, hut: Vector2i) -> bool:
 static func _job_workshop(v, r: Dictionary, a: Vector2i, b: Dictionary) -> bool:
 	var d: Dictionary = v.DEFS[b.type]
 	if not d.has("output"): return false
-	var inputs: Dictionary = d.get("input", {})
+	var inputs: Dictionary = v.input_of(b.type)
 	if b.working or b.supply > 0 or inputs.is_empty():
 		var spot := work_spot(v, r, a)
 		if spot.is_empty(): return false
@@ -870,7 +870,9 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 					abort_task(v, r, "Werkstatt verschwunden")
 					return
 				var need := {}
-				for k in v.DEFS[b.type].input: need[k] = v.DEFS[b.type].input[k] * int(t.cycles)
+				if v.DEFS[b.type].has("any"): need[t.kind] = v.DEFS[b.type].input.values()[0] * int(t.cycles)
+				else:
+					for k in v.DEFS[b.type].input: need[k] = v.DEFS[b.type].input[k] * int(t.cycles)
 				if not v.afford(need):
 					abort_task(v, r, "Waren fehlen")
 					return

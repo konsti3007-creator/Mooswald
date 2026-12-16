@@ -99,6 +99,7 @@ var ui_layer: CanvasLayer
 var mini_button: Button
 var minigame: Control
 var trees: Array = []  # tree picture per season (spring, summer, autumn, winter)
+var tree_unripe: Array = []  # per sort: small green fruit, or null
 var tree_fruits: Array = []  # per sort: the ripe fruit to draw over any season, or null
 var tree_sorts: Array = []  # per sort: four season pictures; the first one is `trees`
 var nature: Dictionary = {}  # small nature pictures by file name
@@ -140,6 +141,7 @@ func _ready() -> void:
 	for sort in Content.TREE_SORTS + Content.ORCHARD_SORTS:
 		var fruit := "res://assets/painted/baum/%s_fruechte.png" % sort
 		tree_fruits.append(load(fruit) if ResourceLoader.exists(fruit) else null)
+		tree_unripe.append(load("res://assets/painted/baum/%s_unreif.png" % sort) if tree_fruits[-1] != null else null)
 		tree_sorts.append(Content.TREE_SEASONS.map(func(season): return load("res://assets/painted/baum/%s_%s.png" % [sort, season])))
 	trees = tree_sorts[0]
 	for file in Content.NATURE_FILES: nature[file] = load("res://assets/painted/natur/%s.png" % file)
@@ -781,7 +783,7 @@ func _summary(kind: String) -> String:
 	if d.has("tree"): return "Alle %d Minuten: %s" % [int(d.duration / 60), _cost(d.harvest)]
 	if d.has("gather"): return "Liefert %s je Arbeitsgang" % Model.NAMES[d.gather]
 	if d.has("output"):
-		var ins := _cost(d.input) if not d.input.is_empty() else "Wiese"
+		var ins := _input_text(d)
 		return "%s → %s" % [ins, _cost(d.output)]
 	return "Schmuck für das Dorf"
 
@@ -806,14 +808,21 @@ func _describe(kind: String) -> String:
 		"Wildbaum": text += "\nWächst zu einem Baum heran, den Holzfäller ernten können."
 		"Eselstall": text += "\nGehege 3 × 3 mit Eseln. Solange eine Eselweide steht, gehen Waldlinge mit Last so schnell wie ohne."
 		"Kristalllaterne": text += "\nEine Laterne aus Glas und einem Edelstein. Leuchtet nachts."
-		"Schule", "Bibliothek", "Universitaet", "Akademie": text += "\n%s → %s, %d Sekunden. Wissen bezahlt die Forschung im Dorfbuch (Taste B)." % [_cost(d.input) if not d.input.is_empty() else "nichts", _cost(d.output), int(d.duration)]
+		"Schule", "Bibliothek", "Universitaet", "Akademie": text += "\n%s → %s, %d Sekunden. Wissen bezahlt die Forschung im Dorfbuch (Taste B)." % [_input_text(d, "nichts"), _cost(d.output), int(d.duration)]
 		"Leuchtpilze", "Laternenpilz", "Kristall": text += "\nLeuchtet in der Nacht."
 		"Bergwerk": text += "\nEin Waldling schürft hier Erz: %d je Gang, im Hügelland 2 mehr. Manchmal findet er dabei Gold, seltener einen Edelstein: wertvolle Handelsware, die Kristalllaterne braucht einen Edelstein." % Residents.LOAD_DIG
 		"Lehmgrube", "Sandgrube": text += "\nEin Waldling gräbt hier %s: %d je Gang." % [Model.NAMES[d.gather], Residents.LOAD_DIG]
 		_:
 			if d.has("tree"): text += "\nTrägt etwa alle %d Minuten %s, ganz ohne Aussaat. Im Winter reift das Obst langsamer. Wächst auch weiter, wenn das Spiel geschlossen ist." % [int(d.duration / 60), _cost(d.harvest)]
-			if d.has("output"): text += "\n%s → %s, %d Sekunden. Braucht einen Waldling." % [_cost(d.input) if not d.input.is_empty() else "Wiese", _cost(d.output), int(d.duration)]
+			if d.has("output"): text += "\n%s → %s, %d Sekunden. Braucht einen Waldling." % [_input_text(d), _cost(d.output), int(d.duration)]
 	return text
+
+## Inputs of a workshop in words; "any" lists the goods it can choose from.
+func _input_text(d: Dictionary, nothing := "Wiese") -> String:
+	if d.input.is_empty(): return nothing
+	if not d.has("any"): return _cost(d.input)
+	var names: Array = d.any.map(func(k): return Model.NAMES[k])
+	return "%d %s oder %s" % [d.input.values()[0], ", ".join(names.slice(0, -1)), names[-1]]
 
 func _cost(items: Dictionary) -> String:
 	var parts: Array[String] = []
@@ -853,7 +862,7 @@ func building_state(b: Dictionary) -> String:
 	if b.get("crew",0) > 0 or b.working: return "working"
 	var d: Dictionary = Model.DEFS[b.type]
 	if d.has("input") and not d.input.is_empty() and b.supply <= 0:
-		if not village.afford(d.input): return "waiting"
+		if not village.afford(village.input_of(b.type)): return "waiting"
 	return ""
 
 func _update_ui() -> void:
@@ -1018,7 +1027,7 @@ func _update_building_panel() -> void:
 				if d.has("gather"):
 					text += "Liefert %s durch Arbeitsgänge.\n" % Model.NAMES[d.gather]
 				else:
-					text += "%s → %s · %d s\nVorrat: %d Zyklen · %d%%\n" % [_cost(d.input) if not d.input.is_empty() else "Wiese",_cost(d.output),int(d.duration),b.supply,int(b.progress*100)]
+					text += "%s → %s · %d s\nVorrat: %d Zyklen · %d%%\n" % [_input_text(d),_cost(d.output),int(d.duration),b.supply,int(b.progress*100)]
 				text += {"paused":"Pausiert.","no_worker":"Kein Waldling frei – baue ein weiteres Haus.","blocked":"Kein Weg zum Arbeitsort!","waiting":"Wartet auf Rohstoffe.","working":"Arbeitet.","":"Bereit."}.get(state,"")
 			else:
 				text += "Ein schöner Ort für deine Waldlinge."
@@ -1090,7 +1099,7 @@ func _guide() -> void:
 			kind = _maker_of(q.product)
 			if village.count(kind) > 0:
 				var d: Dictionary = Model.DEFS[kind]
-				village.notice = "%s stellt %s her und braucht dafür %s und einen freien Waldling. Fehlt etwas, zeigt das Gebäude ein Symbol; klicke es im Info-Modus an." % [d.label, Model.NAMES[q.product], _cost(d.input) if not d.input.is_empty() else "nichts"]
+				village.notice = "%s stellt %s her und braucht dafür %s und einen freien Waldling. Fehlt etwas, zeigt das Gebäude ein Symbol; klicke es im Info-Modus an." % [d.label, Model.NAMES[q.product], _input_text(d, "nichts")]
 				return
 		else:
 			kind = q.kind

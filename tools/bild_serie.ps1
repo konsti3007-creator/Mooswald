@@ -19,6 +19,8 @@ foreach ($line in $lines) {
   $refPath = switch ($ref) { '-' { '' } 'haus' { Join-Path $sd 'refs\vorbild_waldhaus.png' } default { Join-Path $sd "refs\$ref" } }
   Write-Host "[$i/$($lines.Count)] $name ($($todo -join ','))  $(Get-Date -Format HH:mm)"
   $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'bild_sdcpp.ps1'), '-Name', $name, '-Seeds', ($todo -join ','), '-PromptFile', $file)
+  # Buehnen der Minispiele im Breitbild.
+  if ($name.StartsWith('Szene_')) { $a += @('-Size', '1344', '-Height', '768') }
   if ($refPath) { $a += @('-Ref', $refPath) }
   # Eigener Prozess: ein Fehler bei einem Bild beendet nicht die ganze Serie.
   # Statusmeldungen auf dem Fehlerkanal sind keine Fehler: nur den Exit-Code werten.

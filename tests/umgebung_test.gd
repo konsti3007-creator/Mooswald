@@ -40,7 +40,7 @@ func _initialize() -> void:
 	for file in Content.NATURE_FILES: verify(FileAccess.file_exists("res://assets/painted/natur/%s.png" % file), "Nature picture exists: %s" % file)
 	var View = load("res://scripts/view/world_view.gd")
 	for sort in ["apfel"] + Content.ORCHARD_SORTS:
-		for part in ["reif", "fruechte"]: verify(FileAccess.file_exists("res://assets/painted/baum/%s_%s.png" % [sort, part]), "Fruit picture exists: %s %s" % [sort, part])
+		for part in ["reif", "unreif", "fruechte"]: verify(FileAccess.file_exists("res://assets/painted/baum/%s_%s.png" % [sort, part]), "Fruit picture exists: %s %s" % [sort, part])
 	for sort in Content.TREE_SORTS + Content.ORCHARD_SORTS:
 		for season in Content.TREE_SEASONS: verify(FileAccess.file_exists("res://assets/painted/baum/%s_%s.png" % [sort, season]), "Tree picture exists: %s %s" % [sort, season])
 	var grown := {}

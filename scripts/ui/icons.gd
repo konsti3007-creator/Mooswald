@@ -85,6 +85,10 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 			_p(ci, PackedVector2Array([P.call(6, 9), P.call(18, 9), P.call(19, 20), P.call(5, 20)]), jar)
 			_p(ci, PackedVector2Array([P.call(6, 5), P.call(18, 5), P.call(18, 9), P.call(6, 9)]), Color("d8c39a"))
 			_e(ci, P.call(9, 13), R.call(1.4, 2.6), Color(1, 1, 1, 0.45), false)
+		"saft":
+			_p(ci, PackedVector2Array([P.call(9, 8), P.call(15, 8), P.call(18, 12), P.call(18, 21), P.call(6, 21), P.call(6, 12)]), Color("f0a830"))
+			_p(ci, PackedVector2Array([P.call(10, 3), P.call(14, 3), P.call(14, 8), P.call(10, 8)]), Color("c79a62"))
+			_e(ci, P.call(9, 15), R.call(1.3, 3), Color(1, 1, 1, 0.45), false)
 		"karotten":
 			_p(ci, PackedVector2Array([P.call(8, 7), P.call(16, 7), P.call(12, 22)]), Color("e98a2e"))
 			for i in range(3): ci.draw_line(P.call(12, 7), P.call(8 + i * 4, 2), Color("6f9a3f"), 1.8 * s, true)

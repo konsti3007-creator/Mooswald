@@ -273,6 +273,16 @@ func surroundings(a: Vector2i) -> Dictionary:
 	s.forest = trees >= 2
 	return s
 
+## What one cycle of a workshop needs. Some take any of several goods: then
+## the one the village has most of.
+func input_of(kind: String) -> Dictionary:
+	var d: Dictionary = DEFS[kind]
+	if not d.has("any"): return d.get("input", {})
+	var best: String = d.any[0]
+	for k in d.any:
+		if resources[k] > resources[best]: best = k
+	return {best: d.input.values()[0]}
+
 func crop_of(b: Dictionary) -> Dictionary:
 	return CROPS.get(b.get("crop", "korn"), CROPS.korn)
 
@@ -991,7 +1001,7 @@ func restore(data: Variant) -> bool:
 		if not _number(data.get(extra,0), 0, 100000000): return false
 	for k in INITIAL:
 		# Goods introduced in later versions start at zero in older saves.
-		var value: Variant = data.resources.get(k, 0) if (version < SCHEMA or k in ["honig","beeren","marmelade","aepfel","kirschen","pflaumen"]) else data.resources.get(k)
+		var value: Variant = data.resources.get(k, 0) if (version < SCHEMA or k in ["honig","beeren","marmelade","aepfel","kirschen","pflaumen","saft"]) else data.resources.get(k)
 		if not _number(value, 0, 100000000): return false
 		candidate.resources[k] = int(value)
 	var ids := {}
