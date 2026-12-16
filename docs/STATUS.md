@@ -15,7 +15,7 @@
 | 7 Nachbardörfer | Erledigt (1.0): Handelskontor, 6 Dörfer mit eigener Nachfrage, Karawanen, Tauschware, Freundschaft, Handelsrouten, sinkende Preise bei Überangebot. |
 | 8 Endloser Inhalt | Erledigt (1.0): Ereignisse alle zwei Dorftage, Chronik mit 20 Einträgen und Dorfruf, 5 weitere Spezialisten (jetzt 13), zwei neue Gebiete mit eigener Natur (Hügelland, Moorwiesen). |
 | 9 Veröffentlichung | Weitgehend: „Zeig mir, wie“ und Kontext-Tipps, Hilfe je System, Oberflächen-Skalierung, Leistungsmessung großer Dörfer, regulärer Release-Export mit Exportvorlagen, Installations-Skript ohne Adminrechte. Offen: siehe unten. |
-| Minispiele | Erledigt (0.11, in 1.1 übernommen): Angeln, Schürfen, Backen, mit drei Schwierigkeitsstufen und Klängen. Berührung nur mit erzeugten Ereignissen geprüft, nicht auf einem echten Touchscreen. Spielerisch zu dünn; der Ausbauplan steht in [PLAN.md](PLAN.md), Abschnitt 12. |
+| Minispiele | Erledigt (0.11, in 1.1 übernommen): Angeln, Schürfen, Backen, mit drei Schwierigkeitsstufen und Klängen. Berührung nur mit erzeugten Ereignissen geprüft, nicht auf einem echten Touchscreen. Angeln ist neu gebaut (große Bühne, 8 Fischarten, Fischbuch) und wartet auf das Urteil des Besitzers; Schürfen und Backen sind noch die dünnen alten Spiele. Der Ausbauplan steht in [PLAN.md](PLAN.md), Abschnitt 12. |
 | Zusammenführung | 1.1.0 vereint 1.0 und 0.11 (siehe CHANGELOG). Gold und Edelsteine sind Handelsware und Baustoff der Kristalllaterne, aber keine Zutat der Schmuckwerkstatt. |
 
 ## Bewusst getroffene Entscheidungen (offene Fragen aus PLAN.md, Abschnitt 11)

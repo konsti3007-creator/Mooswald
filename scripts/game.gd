@@ -10,6 +10,7 @@ const Society = preload("res://scripts/sim/society.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Content = preload("res://scripts/data/content.gd")
 const Minigame = preload("res://scripts/ui/minigame.gd")
+const FishingStage = preload("res://scripts/ui/fishing_stage.gd")
 const TOP_GOODS := ["muenzen","nahrung","holz","stein","bretter","getreide","mehl","brot"]
 const CATEGORY_ICONS := {"Wohnen":"wohnen","Bewohner":"bewohner","Ernte":"ernte","Tiere":"tiere","Handwerk":"handwerk","Bergbau":"bergbau","Gemeinde":"gemeinde","Wege":"wege","Natur":"natur"}
 const TOOL_ICONS := {"Bauen":"bauen","Info":"info","Bewegen":"bewegen","Abriss":"abriss"}
@@ -813,7 +814,7 @@ func _describe(kind: String) -> String:
 		"Bergwerk": text += "\nEin Waldling schürft hier Erz: %d je Gang, im Hügelland 2 mehr. Manchmal findet er dabei Gold, seltener einen Edelstein: wertvolle Handelsware, die Kristalllaterne braucht einen Edelstein." % Residents.LOAD_DIG
 		"Lehmgrube", "Sandgrube": text += "\nEin Waldling gräbt hier %s: %d je Gang." % [Model.NAMES[d.gather], Residents.LOAD_DIG]
 		_:
-			if d.has("tree"): text += "\nTrägt etwa alle %d Minuten %s, ganz ohne Aussaat. Im Winter reift das Obst langsamer. Wächst auch weiter, wenn das Spiel geschlossen ist." % [int(d.duration / 60), _cost(d.harvest)]
+			if d.has("tree"): text += "\nTrägt etwa alle %d Minuten %s, ganz ohne Aussaat. Im Winter ruht der Baum und trägt nichts. Wächst auch weiter, wenn das Spiel geschlossen ist." % [int(d.duration / 60), _cost(d.harvest)]
 			if d.has("output"): text += "\n%s → %s, %d Sekunden. Braucht einen Waldling." % [_input_text(d), _cost(d.output), int(d.duration)]
 	return text
 
@@ -846,7 +847,7 @@ func building_state(b: Dictionary) -> String:
 	if village.is_house(b.type):
 		return "trapped" if village.entrances(village.anchor_of(b.id)).is_empty() else ""
 	# A ripe bed or berry garden nobody harvests because the store has no room.
-	if Model.DEFS[b.type].has("harvest") and b.progress >= 1.0 and b.get("sown", true):
+	if Model.DEFS[b.type].has("harvest") and village.is_ripe(b) and b.get("sown", true):
 		var main_good: String = village.harvest_yield(b).keys()[0]
 		if not village.has_space(main_good, int(village.harvest_yield(b)[main_good])): return "full"
 	if not village.is_workplace(b.type): return ""
@@ -993,7 +994,7 @@ func _update_building_panel() -> void:
 			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 			text += "\nNächste Aussaat: %s" % Model.CROPS[b.get("next_crop","korn")].label
 		"Beeren", "Apfelbaum", "Kirschbaum", "Pflaumenbaum":
-			text += "Reif! Anklicken erntet sofort, sonst kommt ein freier Waldling." if b.progress >= 1.0 else "Reif in %s" % _real_time(village.time_left(b))
+			text += "Winterruhe: Im Winter wachsen keine Früchte. Frühling in %s." % _real_time(village.time_to_spring()) if village.resting(b) else "Reif! Anklicken erntet sofort, sonst kommt ein freier Waldling." if b.progress >= 1.0 else "Reif in %s" % _real_time(village.time_left(b))
 			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 		"Wildbaum":
 			text = "Waldbaum\n" + ("Holz für %d Gänge." % b.stock if b.stock > 0 else "Wächst nach: %d%%" % int(b.progress*100))
@@ -1026,6 +1027,7 @@ func _update_building_panel() -> void:
 				text += "Arbeitsplätze: %d/%d%s\n" % [crew.size(),b.tier,(" (" + ", ".join(names) + ")") if not names.is_empty() else ""]
 				if d.has("gather"):
 					text += "Liefert %s durch Arbeitsgänge.\n" % Model.NAMES[d.gather]
+					if Progress.boost(village, b.type) > 1.0: text += "Tatendrang: 25 %% schneller, noch %s.\n" % _real_time(village.mini_boost[b.type])
 				else:
 					text += "%s → %s · %d s\nVorrat: %d Zyklen · %d%%\n" % [_input_text(d),_cost(d.output),int(d.duration),b.supply,int(b.progress*100)]
 				text += {"paused":"Pausiert.","no_worker":"Kein Waldling frei – baue ein weiteres Haus.","blocked":"Kein Weg zum Arbeitsort!","waiting":"Wartet auf Rohstoffe.","working":"Arbeitet.","":"Bereit."}.get(state,"")
@@ -1053,6 +1055,7 @@ func harvest_text(b: Dictionary) -> String:
 	if not Model.DEFS[b.type].has("harvest"): return ""
 	var label: String = village.crop_of(b).label if b.type == "Feld" else Model.NAMES[Model.DEFS[b.type].harvest.keys()[0]]
 	if not b.get("sown", true): return "Wartet auf Aussaat"
+	if village.resting(b): return "Winterruhe bis zum Frühling"
 	if b.progress < 1.0: return "%s: reif in %s" % [label, _real_time(village.time_left(b))]
 	if building_state(b) == "full": return "%s: reif, aber Lager voll" % label
 	if b.type == "Feld" and village.overripe(b): return "%s: überreif" % label
@@ -1331,6 +1334,12 @@ func _update_book() -> void:
 # ------------------------------------------------------------------ input
 
 func _unhandled_input(event: InputEvent) -> void:
+	if minigame != null:
+		# The village keys rest while a mini-game is open; Esc leaves it.
+		if event.is_action_pressed("ui_cancel"):
+			if minigame is FishingStage: minigame.close()
+			else: _close_minigame()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and not drawer_open and moving.x < 0 and mode == "Info": _open_menu()
 		elif event.keycode == KEY_ESCAPE:
@@ -1435,7 +1444,8 @@ func _click_info(c: Vector2i) -> void:
 		village.harvest(inspected)
 		return
 	if b.is_empty() or not Model.DEFS[b.type].has("harvest"): return
-	if b.get("sown", true) and b.progress >= 1.0:
+	if village.resting(b): village.harvest(inspected)  # says why there is nothing to pick
+	elif b.get("sown", true) and b.progress >= 1.0:
 		if building_state(b) == "full": village.notice = "Kein Platz im Lager für die ganze Ernte. Verkaufe Waren oder baue eine Vorratsscheune (Rechtsklick erntet trotzdem)."
 		else: village.harvest(inspected)
 	elif not b.get("sown", true) and before == inspected: village.harvest(inspected)
@@ -1712,6 +1722,11 @@ func _minigame_kind() -> String:
 		if Content.MINIGAMES[kind].building == village.buildings[inspected].type: return kind
 	return ""
 
+func _close_minigame() -> void:
+	if minigame != null: minigame.queue_free()
+	minigame = null
+	_update_ui()
+
 func _start_minigame() -> void:
 	var kind := _minigame_kind()
 	if kind == "" or minigame != null: return
@@ -1719,16 +1734,24 @@ func _start_minigame() -> void:
 	if issue != "":
 		village.notice = issue
 		return
+	if kind == "angeln":
+		var hut: Dictionary = village.buildings[inspected]
+		var crew := _workers_of(hut.id)
+		minigame = FishingStage.new()
+		minigame.theme = ui_theme
+		minigame.setup(village, int(hut.tier), crew[0] if not crew.is_empty() else {})
+		minigame.sound.connect(func(sound_kind: String): play_sfx(sound_kind, camera.position))
+		minigame.closed.connect(_close_minigame)
+		ui_layer.add_child(minigame)
+		return
 	minigame = Minigame.new()
 	minigame.theme = ui_theme
 	minigame.setup(kind)
-	_button("Doch nicht", minigame.choice, func(): minigame.queue_free(); minigame = null)
+	_button("Doch nicht", minigame.choice, _close_minigame)
 	minigame.sound.connect(func(sound_kind: String): play_sfx(sound_kind, camera.position))
 	ui_layer.add_child(minigame)
 	minigame.position = (get_viewport().get_visible_rect().size - Minigame.SIZE) / 2
 	minigame.finished.connect(func(score: float):
 		Progress.minigame_reward(village, kind, score, minigame.level)
 		play_sfx("mini_done", camera.position)
-		minigame.queue_free()
-		minigame = null
-		_update_ui())
+		_close_minigame())

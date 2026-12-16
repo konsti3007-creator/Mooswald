@@ -1377,11 +1377,11 @@ func _orchard_tree(node: ObjectNode, b: Dictionary, kind: String, shift: Vector2
 	rect.position += cell_pos(node.cell) + shift
 	var foot := Vector2(rect.get_center().x, rect.end.y)
 	if shakes.has(b.id): node.draw_set_transform(foot, sin(visual_time * 45.0) * 0.01, Vector2.ONE)
-	_tree(node, Rect2(rect.position - foot, rect.size) if shakes.has(b.id) else rect, Color.WHITE, node.cell, (Content.TREE_SORTS + Content.ORCHARD_SORTS).find(Model.DEFS[kind].tree), float(b.progress))
+	_tree(node, Rect2(rect.position - foot, rect.size) if shakes.has(b.id) else rect, Color.WHITE, node.cell, (Content.TREE_SORTS + Content.ORCHARD_SORTS).find(Model.DEFS[kind].tree), 0.0 if village().resting(b) else float(b.progress))
 	node.draw_set_transform(Vector2.ZERO)
 	node.rect = Rect2(rect.position + node.position, rect.size)
 	node.pick_tex = game.art[kind]
-	if b.progress >= 1.0: node.draw_circle(Vector2(foot.x, rect.position.y - 4 + sin(visual_time * 3) * 2), 5, Color("ffedab"))
+	if village().is_ripe(b): node.draw_circle(Vector2(foot.x, rect.position.y - 4 + sin(visual_time * 3) * 2), 5, Color("ffedab"))
 
 func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()

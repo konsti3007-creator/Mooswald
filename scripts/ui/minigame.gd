@@ -1,7 +1,7 @@
 extends Control
-## Three short skill games, drawn in code and played with the left mouse
-## button: fishing (hit the moving float), baking (take the bread out when
-## it is golden) and digging (find three nuggets with a few picks).
+## Two short skill games, drawn in code and played with the left mouse
+## button: baking (take the bread out when it is golden) and digging (find
+## three nuggets with a few picks). Fishing has its own stage: fishing_stage.gd.
 ##
 ## The window opens with the choice of difficulty; `start()` begins the game.
 ## The game only produces a score from 0 to 1 and emits `finished`; the
@@ -17,15 +17,14 @@ const Content = preload("res://scripts/data/content.gd")
 const SIZE := Vector2(460, 320)
 const ROUNDS := 3
 const GRID := Vector2i(4, 3)
-const TITLES := {"angeln": "Angeln", "backen": "Backen", "schuerfen": "Schürfen"}
+const TITLES := {"backen": "Backen", "schuerfen": "Schürfen"}
 const HELP := {
-	"angeln": "Klicke, wenn der Schwimmer im hellen Feld ist.",
 	"backen": "Klicke, wenn das Brot goldbraun ist – nicht zu früh, nicht zu spät.",
 	"schuerfen": "Finde 3 Nuggets. Zahl = Abstand zum nächsten.",
 }
 const INK := Color("4b2f1e")
 
-var kind := "angeln"
+var kind := "backen"
 var round_index := 0
 var hits := 0
 var time := 0.0
@@ -76,19 +75,15 @@ func start(level_key: String) -> void:
 func score() -> float:
 	return float(hits) / ROUNDS
 
-## Position of the float or of the browning, 0..1.
+## Browning of the bread, 0..1.
 func marker() -> float:
 	var speed: float = Content.MINI_LEVELS[level].speed
-	if kind == "angeln": return 0.5 + 0.5 * sin(time * speed * (2.2 + round_index * 0.7))
 	return clampf(time * speed / (2.6 - round_index * 0.5), 0.0, 1.0)
 
 func _new_round() -> void:
 	time = 0.0
 	var width: float = Content.MINI_LEVELS[level].width
-	if kind == "angeln":
-		var start := rng.randf_range(0.08, 0.7)
-		zone = Vector2(start, start + 0.2 * width)
-	elif kind == "backen":
+	if kind == "backen":
 		zone = Vector2(0.72 - 0.1 * width, 0.72 + 0.1 * width)
 
 func _process(delta: float) -> void:
@@ -130,7 +125,7 @@ func press(pos := Vector2.ZERO) -> void:
 				break
 	else:
 		var hit: bool = marker() >= zone.x and marker() <= zone.y
-		_result(hit, ("Angebissen!" if kind == "angeln" else "Goldbraun!") if hit else ("Daneben." if kind == "angeln" else "Noch zu blass."))
+		_result(hit, "Goldbraun!" if hit else "Noch zu blass.")
 	queue_redraw()
 
 func _result(hit: bool, text: String) -> void:
@@ -177,14 +172,11 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 306), "Schläge: %d" % picks, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 13, INK)
 	else:
 		var bar := Rect2(40, 130, SIZE.x - 80, 34)
-		if kind == "angeln":
-			draw_rect(bar, Color("7fb8c8"))
-		else:
-			# Bread browns from pale over golden to burnt.
-			for i in range(40):
-				var f := i / 39.0
-				var col := Color("f2e2b8").lerp(Color("c98a43"), clampf(f / 0.72, 0.0, 1.0)).lerp(Color("3a2a20"), clampf((f - 0.82) / 0.18, 0.0, 1.0))
-				draw_rect(Rect2(bar.position.x + bar.size.x * i / 40.0, bar.position.y, bar.size.x / 40.0 + 1.0, bar.size.y), col)
+		# Bread browns from pale over golden to burnt.
+		for i in range(40):
+			var f := i / 39.0
+			var col := Color("f2e2b8").lerp(Color("c98a43"), clampf(f / 0.72, 0.0, 1.0)).lerp(Color("3a2a20"), clampf((f - 0.82) / 0.18, 0.0, 1.0))
+			draw_rect(Rect2(bar.position.x + bar.size.x * i / 40.0, bar.position.y, bar.size.x / 40.0 + 1.0, bar.size.y), col)
 		draw_rect(Rect2(bar.position.x + bar.size.x * zone.x, bar.position.y - 5, bar.size.x * (zone.y - zone.x), bar.size.y + 10), Color(1, 1, 1, 0.45))
 		draw_rect(bar, INK, false, 2.0)
 		var x := bar.position.x + bar.size.x * marker()

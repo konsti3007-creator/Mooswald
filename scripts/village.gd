@@ -89,6 +89,8 @@ var achievements: Dictionary = {}
 var society_time := 0.0
 # Mini-games and the trip counter for rare finds: sim/progress.gd.
 var minigames := 0
+var fish_book: Dictionary = {}  # species -> [caught, longest in cm]
+var mini_boost: Dictionary = {}  # building -> seconds of faster work left
 var mini_time: Dictionary = {}
 var trips: Dictionary = {}
 var notice := "Willkommen in Mooswinkel. Dein Dorf beginnt mit einem kleinen Weg."
@@ -310,13 +312,28 @@ func ripe_window(b: Dictionary) -> float:
 func overripe(b: Dictionary) -> bool:
 	return b.type == "Feld" and b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > ripe_window(b)
 
+## Fruit trees rest in winter: nothing grows, hangs or can be picked. What
+## was growing in autumn goes on in spring, so no harvest is lost.
+func resting(b: Dictionary) -> bool:
+	return season() == 3 and DEFS[b.type].has("tree")
+
+func is_ripe(b: Dictionary) -> bool:
+	return b.progress >= 1.0 and not resting(b)
+
+func time_to_spring() -> float:
+	return SEASON_LENGTH * 4 - fmod(elapsed, SEASON_LENGTH * 4)
+
 func growth_rate(b: Dictionary) -> float:
+	if resting(b): return 0.0
 	var rate: float = (1 + 0.15*(b.tier-1)) * (1.2 if has_special("garten") else 1.0) * season_factor("growth") * Society.growth(self)
 	return rate * 1.35 if b.get("tended", false) else rate
 
 ## Seconds at normal speed until a bed, berry garden or fruit tree is ripe.
 func time_left(b: Dictionary) -> float:
-	return (1.0 - float(b.progress)) * grow_time(b) / growth_rate(b)
+	if resting(b): return INF
+	var left := (1.0 - float(b.progress)) * grow_time(b) / growth_rate(b)
+	# The winter in between does not count for trees.
+	return left + SEASON_LENGTH if DEFS[b.type].has("tree") and left > time_to_spring() - SEASON_LENGTH else left
 
 func has_special(key: String) -> bool:
 	_refresh_cache()
@@ -692,7 +709,7 @@ func harvest_all() -> bool:
 	for c in buildings.keys():
 		var b: Dictionary = buildings[c]
 		var wild := wild_apples(c)
-		if not wild and (not DEFS[b.type].has("harvest") or b.progress < 1.0 or not b.get("sown", true)): continue
+		if not wild and (not DEFS[b.type].has("harvest") or not is_ripe(b) or not b.get("sown", true)): continue
 		var goods: Dictionary = Content.WILD_APPLES if wild else harvest_yield(b)
 		var main_good: String = goods.keys()[0]
 		if not has_space(main_good, int(goods[main_good])):
@@ -730,6 +747,9 @@ func harvest(c: Vector2i) -> bool:
 		_release_field(b.id)
 		notice = "%s von Hand gesät." % crop_of(b).label
 		return true
+	if resting(b):
+		notice = "%s ruht im Winter und trägt erst im Frühling wieder." % DEFS[b.type].label
+		return false
 	if b.progress < 1.0:
 		notice = "%s ist noch nicht reif (%d %%)." % [crop_of(b).label if b.type == "Feld" else DEFS[b.type].label, int(b.progress * 100)]
 		return false
@@ -846,6 +866,7 @@ func _step(delta: float) -> void:
 		if b.paused: continue
 		if d.has("harvest"):
 			# Ripe or empty: ripe_time counts how long it has been waiting.
+			if resting(b): continue
 			if b.progress >= 1.0 or not b.get("sown", true):
 				b.ripe_time = float(b.get("ripe_time", 0.0)) + delta
 				continue

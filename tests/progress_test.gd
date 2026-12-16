@@ -53,38 +53,39 @@ func tables() -> void:
 		verify(Model.PRICES.has(k) and Model.INITIAL.has(k), "Good from 0.11 can be sold: " + k)
 	for kind in Content.MINIGAMES:
 		var m: Dictionary = Content.MINIGAMES[kind]
-		verify(Model.DEFS.has(m.building) and Model.INITIAL.has(m.good) and Minigame.TITLES.has(kind), "Mini-game is complete: " + kind)
+		verify(Model.DEFS.has(m.building), "Mini-game has its building: " + kind)
+		if not m.has("good"): continue  # fishing pays every fish: angel_test
+		verify(Model.INITIAL.has(m.good) and Minigame.TITLES.has(kind), "Mini-game is complete: " + kind)
 		for k in m.bonus: verify(Model.INITIAL.has(k), "Mini-game bonus is a good: " + k)
 
 func minigame_rewards() -> void:
 	var v = village(5)
-	verify(Progress.minigame_issue(v, "angeln") == "Braucht: Anglerhütte.", "Mini-game needs its building")
-	verify(Progress.minigame_reward(v, "angeln", 1.0).is_empty() and v.resources.fisch == 0, "No reward without the building")
-	v.insert(Vector2i(20,12), "Angler")
-	verify(Progress.minigame_reward(v, "angeln", 1.0) == {"fisch": 8, "hecht": 1}, "Perfect game pays everything and the bonus")
-	verify(v.resources.fisch == 8 and v.resources.hecht == 1 and v.minigames == 1, "Reward arrives in the store")
-	verify(Progress.minigame_issue(v, "angeln").begins_with("Wieder möglich") and Progress.minigame_reward(v, "angeln", 1.0).is_empty(), "Mini-game has a cooldown")
+	verify(Progress.minigame_issue(v, "schuerfen") == "Braucht: Bergwerk.", "Mini-game needs its building")
+	verify(Progress.minigame_reward(v, "schuerfen", 1.0).is_empty() and v.resources.erz == 0, "No reward without the building")
+	v.insert(Vector2i(20,12), "Bergwerk")
+	verify(Progress.minigame_reward(v, "schuerfen", 1.0) == {"erz": 6, "gold": 1}, "Perfect game pays everything and the bonus")
+	verify(v.resources.erz == 6 and v.resources.gold == 1 and v.minigames == 1, "Reward arrives in the store")
+	verify(Progress.minigame_issue(v, "schuerfen").begins_with("Wieder möglich") and Progress.minigame_reward(v, "schuerfen", 1.0).is_empty(), "Mini-game has a cooldown")
 	run(v, 91.0)
-	verify(Progress.minigame_issue(v, "angeln") == "", "Cooldown ends")
-	var fish: int = v.resources.fisch
-	verify(Progress.minigame_reward(v, "angeln", 0.0).is_empty() and v.resources.fisch == fish, "A lost game pays nothing")
+	verify(Progress.minigame_issue(v, "schuerfen") == "", "Cooldown ends")
+	var ore: int = v.resources.erz
+	verify(Progress.minigame_reward(v, "schuerfen", 0.0).is_empty() and v.resources.erz == ore, "A lost game pays nothing")
 	var w = village(12)
 	w.insert(Vector2i(4,4), "Bergwerk")
 	w.insert(Vector2i(8,4), "Baeckerei")
 	verify(Progress.minigame_reward(w, "schuerfen", 2.0 / 3.0) == {"erz": 4}, "Partial score pays a share, no bonus")
 	verify(Progress.minigame_reward(w, "backen", 1.0) == {"brot": 6, "nahrung": 3}, "Baking pays bread")
 	# Difficulty: easy pays less and hard pays more at every possible score.
-	for kind in Content.MINIGAMES:
+	for kind in ["schuerfen", "backen"]:
 		for hits in [1, 2, 3]:
 			var paid := {}
 			for level in Content.MINI_LEVELS:
 				w.mini_time = {}
-				if kind == "angeln" and w.count("Angler") == 0: w.insert(Vector2i(12,4), "Angler")
 				paid[level] = Progress.minigame_reward(w, kind, hits / 3.0, level)[Content.MINIGAMES[kind].good]
 			verify(paid.leicht < paid.normal and paid.normal < paid.schwer, "Difficulty scales the reward: %s %s" % [kind, paid])
 
 func minigame_play(level: String) -> void:
-	for kind in ["angeln", "backen", "schuerfen"]:
+	for kind in ["backen", "schuerfen"]:
 		var results: Array = []
 		var sounds: Array = []
 		# Perfect play: click when the marker is inside the zone / dig the nuggets.
@@ -124,7 +125,6 @@ func minigame_play(level: String) -> void:
 							bad.press(bad.tile_rect(i).get_center())
 							break
 				elif kind == "backen" and bad.time < 0.05: bad.press()
-				elif kind == "angeln" and (bad.marker() < bad.zone.x - 0.03 or bad.marker() > bad.zone.y + 0.03): bad.press()
 			bad.advance(0.01)
 		verify(lost == [0.0], "Careless play scores nothing: %s %s" % [kind, level])
 		verify(not sounds.is_empty() and not "mini_hit" in sounds, "Misses are heard: " + kind)

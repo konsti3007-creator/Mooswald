@@ -1,6 +1,6 @@
 extends "res://scripts/game.gd"
 ## Visual QA for the 0.11 parts of the merged game: donkeys, crystal
-## lantern, new crops, the miner, the village book and the three mini-games.
+## lantern, new crops, the miner, the village book and two mini-games (fishing: qa_angeln.gd).
 
 func _ready() -> void:
 	super._ready()
@@ -55,8 +55,8 @@ func _ready() -> void:
 	_update_ui()
 	for k in range(20): await get_tree().process_frame
 	_shot("p5_panel")
-	for kind in ["schuerfen", "angeln", "backen"]:
-		inspected = {"schuerfen": Vector2i(10,20), "angeln": Vector2i(20,12), "backen": Vector2i(13,20)}[kind]
+	for kind in ["schuerfen", "backen"]:
+		inspected = {"schuerfen": Vector2i(10,20), "backen": Vector2i(13,20)}[kind]
 		_start_minigame()
 		for k in range(20): await get_tree().process_frame
 		_shot("p5_wahl_" + kind)

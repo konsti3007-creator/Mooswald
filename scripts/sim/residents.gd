@@ -222,7 +222,7 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 		_finish(v, r)
 		return
 	var step_name: String = steps[t.step]
-	var factor: float = HUNGRY_FACTOR if v.hungry else 1.0
+	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * (Progress.boost(v, "Angler") if t.type == "fish" else 1.0)
 	if step_name != "idle" and step_name != "rest": r.energy = maxf(0.0, r.energy - dt * ENERGY_DRAIN)
 	if step_name.begins_with("go_"):
 		var target := _walk_target(v, r, step_name)
@@ -496,7 +496,7 @@ static func _job_fields(v, r: Dictionary) -> bool:
 			elif not b.sown:
 				if v.afford({"muenzen": v.CROPS.get(b.get("next_crop", "korn"), v.CROPS.korn).seed}): kind = "sow"
 			elif not b.get("tended", false) and b.progress < 0.7: kind = "tend"
-		elif v.DEFS[b.type].has("harvest") and b.progress >= 1.0 and _harvest_fits(v, b):
+		elif v.DEFS[b.type].has("harvest") and v.is_ripe(b) and _harvest_fits(v, b):
 			kind = "berries"
 		if kind == "" or b.paused or v.reserved.has("b%d" % b.id): continue
 		var priority: float = {"reap": 0.0, "berries": 0.0, "sow": 6.0, "tend": 14.0}[kind]

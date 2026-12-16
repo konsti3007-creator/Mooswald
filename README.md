@@ -31,7 +31,8 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 - **Forschung**: Papiermühle, Waldschule, Bibliothek, Universität und Akademie erzeugen Wissen. Im **Dorfbuch** (Buch-Symbol in der Kopfleiste) kauft man damit 14 Forschungen in fünf Zweigen; die Akademie erlaubt Meisterstufen ohne Ende.
 - **Ereignisse**: Alle paar Minuten Markttag, Erntefest, Wanderhändler (verkauft eine Kiste Waren) oder Sturm. Anzeige im Reiter „Aufträge“.
 - **Chronik**: 13 Auszeichnungen mit Belohnung und ein Dorfruf in Sternen, ebenfalls im Dorfbuch.
-- **Minispiele**: Angeln (Anglerhütte), Schürfen (Bergwerk) und Backen (Ofenstube). Gebäude im Info-Modus anklicken, dann „Minispiel“ im Reiter „Gebäude“. Alle 90 Sekunden je Spiel.
+- **Minispiele**: Angeln (Anglerhütte), Schürfen (Bergwerk) und Backen (Ofenstube). Gebäude im Info-Modus anklicken, dann „Minispiel“ im Reiter „Gebäude“. Schürfen und Backen gehen alle 90 Sekunden, Angeln jederzeit.
+- **Angeln**: Köder und Schwierigkeit wählen, drücken, zurückziehen und loslassen zum Auswerfen. Geht der Schwimmer unter, klicken und festhalten; zieht der Fisch oder wird die Schnur rot, loslassen. Acht Fischarten je nach Jahreszeit, Tageszeit und Köder, Größenrekorde im Fischbuch. Drei gefangene Fische lassen die Anglerhütten eine Stunde lang 25 % schneller arbeiten.
 - Neue Sorten Tomaten, Erdbeeren und Kräuter; Angler fangen gelegentlich Forellen und selten Hechte.
 - Eselweide (nach Forschung „Lasttiere“), Kristalllaterne (nach „Kristallschliff“) und Stollo, der Bergmann, als neunter besonderer Bewohner.
 
@@ -100,7 +101,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 | Vollbild, Raster, Leisten | F11, G, Tab |
 | Dorfbuch (Forschung, Kasse, Handel, Chronik, Hilfe) | Knopf „Dorfbuch“ oder B |
 | Hilfe zum aktuellen Auftrag | Reiter „Aufträge“, „Zeig mir, wie“ |
-| Minispiel | Anglerhütte, Bergwerk oder Ofenstube im Info-Modus anklicken, Knopf „Minispiel“ (alle 90 Sekunden) |
+| Minispiel | Anglerhütte, Bergwerk oder Ofenstube im Info-Modus anklicken, Knopf „Minispiel“; Esc oder „Aufhören“ beendet es |
 
 Symbole über Gebäuden: **?** kein Waldling frei · **…** wartet auf Waren · **II** pausiert · **!** kein Weg oder eingeschlossen.
 

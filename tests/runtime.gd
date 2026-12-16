@@ -175,8 +175,8 @@ func check_mini_touch(game) -> void:
 	await process_frame
 	check(game.minigame == null and game.village.resources.erz == ore + 8, "Hard game pays more ore")
 	check(game.touches.is_empty(), "Taps in the mini-game do not reach the world")
-	# The other two games react to a tap anywhere in their window.
-	for kind in ["angeln", "backen"]:
+	# Baking reacts to a tap anywhere in its window.
+	for kind in ["backen"]:
 		mini = game.Minigame.new()
 		mini.setup(kind, 7)
 		game.ui_layer.add_child(mini)
@@ -185,6 +185,21 @@ func check_mini_touch(game) -> void:
 		await tap(mini.position + Vector2(230, 147))
 		check(mini.round_index == 1, "Tap counts once: " + kind)
 		mini.free()
+	game.village.remove(cell, false)
+	# The fishing stage opens from its hut and Esc leaves it, not the village.
+	game.village.insert(cell, "Angler")
+	game.inspected = cell
+	game._start_minigame()
+	await process_frame
+	check(game.minigame != null and game.minigame.panel.visible, "Fishing stage opens")
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_ESCAPE
+		key.pressed = pressed
+		Input.parse_input_event(key)
+		Input.flush_buffered_events()
+		await process_frame
+	check(game.minigame == null and not game.quit_dialog.visible, "Esc leaves the fishing stage")
 	game.village.remove(cell, false)
 	game.inspected = Vector2i(-1, -1)
 

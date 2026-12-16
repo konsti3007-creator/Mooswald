@@ -350,9 +350,9 @@ const PRICES := {"schmuck": 45, "werkzeug": 16, "glas": 14, "barren": 11, "stoff
 const WISH_BUILD := ["Huehnerhof", "Haus", "Feld", "Beeren", "Laterne", "Blumenbeet", "Bank", "Brunnen", "Strauch", "Wildbaum", "Lager"]
 
 ## Mini-games: where they are started, what a full score pays and the
-## bonus for a perfect game.
+## bonus for a perfect game. Fishing pays every single fish (FISH) instead.
 const MINIGAMES := {
-	"angeln": {"label": "Angeln", "building": "Angler", "good": "fisch", "max": 8, "bonus": {"hecht": 1}},
+	"angeln": {"label": "Angeln", "building": "Angler"},
 	"schuerfen": {"label": "Schürfen", "building": "Bergwerk", "good": "erz", "max": 6, "bonus": {"gold": 1}},
 	"backen": {"label": "Backen", "building": "Baeckerei", "good": "brot", "max": 6, "bonus": {"nahrung": 3}},
 }
@@ -363,4 +363,25 @@ const MINI_LEVELS := {
 	"leicht": {"label": "Leicht", "reward": 0.7, "speed": 0.85, "width": 1.3, "picks": 6},
 	"normal": {"label": "Normal", "reward": 1.0, "speed": 1.0, "width": 1.0, "picks": 5},
 	"schwer": {"label": "Schwer", "reward": 1.35, "speed": 1.15, "width": 0.8, "picks": 4},
+}
+
+## Fish of the fishing game. cm: smallest and largest, seasons: 0 spring to
+## 3 winter, time: "" always, "tag" or "nacht", power: how hard it fights,
+## slim: width of its shadow, amount: goods for a medium fish at level 1.
+const FISH := {
+	"rotauge": {"label": "Rotauge", "cm": [15, 38], "seasons": [0, 1, 2, 3], "time": "", "power": 0.6, "slim": 0.26, "good": "fisch", "amount": 3, "weight": 5.0},
+	"barsch": {"label": "Barsch", "cm": [18, 50], "seasons": [0, 1, 2, 3], "time": "", "power": 0.75, "slim": 0.28, "good": "fisch", "amount": 4, "weight": 4.0},
+	"karpfen": {"label": "Karpfen", "cm": [35, 95], "seasons": [0, 1, 2], "time": "", "power": 1.1, "slim": 0.34, "good": "fisch", "amount": 7, "weight": 2.0},
+	"schleie": {"label": "Schleie", "cm": [25, 60], "seasons": [1, 2], "time": "", "power": 0.9, "slim": 0.3, "good": "fisch", "amount": 5, "weight": 2.5},
+	"forelle": {"label": "Bachforelle", "cm": [25, 75], "seasons": [0, 2, 3], "time": "tag", "power": 1.0, "slim": 0.22, "good": "forelle", "amount": 2, "weight": 2.5},
+	"hecht": {"label": "Hecht", "cm": [50, 125], "seasons": [0, 2, 3], "time": "", "power": 1.25, "slim": 0.15, "good": "hecht", "amount": 2, "weight": 1.0},
+	"aal": {"label": "Aal", "cm": [40, 110], "seasons": [0, 1, 2], "time": "nacht", "power": 1.0, "slim": 0.08, "good": "fisch", "amount": 6, "weight": 3.0},
+	"wels": {"label": "Wels", "cm": [80, 220], "seasons": [1, 2], "time": "nacht", "power": 1.4, "slim": 0.2, "good": "fisch", "amount": 14, "weight": 1.2},
+}
+
+## Bait of a round of three casts; the fish that like it come four times as often.
+const BAITS := {
+	"wurm": {"label": "Regenwurm", "cost": {}, "likes": ["rotauge", "barsch", "aal"]},
+	"brot": {"label": "Brotkrumen", "cost": {"brot": 1}, "likes": ["karpfen", "schleie"]},
+	"fisch": {"label": "Köderfisch", "cost": {"fisch": 2}, "likes": ["hecht", "forelle", "wels"]},
 }

@@ -7,6 +7,7 @@
 | Wirtschaft / Welt | `scripts/village.gd` | Bauobjekte, Ressourcen, Belegung, Wege, Produktion, Aufträge, Handel, Spezialisten-Effekte, Speicherschema 3 und Migration |
 | Bewohner-Aufgaben | `scripts/sim/residents.gd` | Zustände, Aufgabenwahl, Reservierungen, Aktionsereignisse, Warenübergabe, Abbruch, Speichern der Bewohner |
 | Dorfgesellschaft | `scripts/sim/society.gd` | Forschung, Gemeindekasse und Kredite, Nachbarhandel mit Karawanen und Routen, Ereignisse, Chronik; Zustand im Dorfmodell, Tabellen in `data/content.gd` |
+| Angeln | `scripts/sim/fishing.gd`, `scripts/ui/fishing_stage.gd` | Regeln (Schwimmen, Biss, Drill) ohne Zeichnung und ohne Maus testbar; die Bühne zeichnet sie und nimmt Maus und Finger an. Fische und Köder: `FISH`, `BAITS` in `content.gd`. Jeder Fisch wird beim Landen sofort gutgeschrieben (`Progress.fishing_catch`). |
 | Minispiele und Funde | `scripts/sim/progress.gd`, `scripts/ui/minigame.gd` | Belohnung und Abklingzeit der Minispiele, gespeicherter Zähler für Gold-, Edelstein- und Fischfunde, Eselweide; Abschnitt `progress` im Spielstand. Das Minispiel-Fenster liefert nur eine Punktzahl. |
 | Inhaltsdaten | `scripts/data/content.gd` | Waren, Gebäude, Rezepte, Sorten, Aufträge, Spezialisten, Forschungen, Kredite, Nachbardörfer, Ereignisse, Chronik, Gebiete, Farbtöne |
 | Navigation | `scripts/sim/navigation.gd` | 8-Nachbarn-A* mit Binärheap, Wegevorliebe, Erreichbarkeitsregionen, Pfadglättung, Cache |

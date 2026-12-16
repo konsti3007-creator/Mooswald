@@ -13,6 +13,7 @@ Datum: 7. Dezember 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Zusam
 | `tests/phase2_test.gd` | 51 Prüfungen, 0 Fehler |
 | `tests/phase4_test.gd` | 421 Prüfungen, 0 Fehler |
 | `tests/progress_test.gd` | 490 Prüfungen, 0 Fehler: Minispiele (Belohnung, Abklingzeit, automatisch gespielt), Gold und Edelsteine im Bergwerk samt Bergmann, Forellen und Hechte, neue Sorten, Eselweide, Kristalllaterne, Speichern; Stände aus 0.11 (Schema 9) und 1.0 (Schema 7) laden |
+| `tests/angel_test.gd` | 271 Prüfungen, 0 Fehler: je 60 Angelrunden auf jeder Stufe mit aufmerksamem, nachlässigem und nur ziehendem Spieler, Fehler beim Anschlagen, Köder, Belohnung, Fischbuch, Speichern, Bühne mit erzeugten Berührungen |
 | `tests/society_test.gd` | 233 Prüfungen, 0 Fehler |
 | `tests/umgebung_test.gd` | 132 Prüfungen, 0 Fehler (Tierbögen, Tümpel, Hügel) |
 | `tests/ernte_test.gd` | 2557 Prüfungen, 0 Fehler: Weiterwachsen bei geschlossenem Spiel, Ernten und Säen per Linksklick, Sockel aller Gebäude vor dem Weg, Deko nur auf freien Feldern, Gebäudefassungen; alle 11 Sorten vom Säen bis ins Lager (Hand und Waldling), Felder 3 × 3 und 5 × 5, volles Lager, Speichern im Wachstum, Wartezeit auf der echten Uhr |

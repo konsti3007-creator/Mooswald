@@ -200,6 +200,24 @@ func orchard() -> void:
 			v.tick(0.1)
 			if v.resources[good] > int(d.harvest[good]) * 2: break
 		verify(v.resources[good] == int(d.harvest[good]) * 3, "%s: a woodling picks and delivers" % kind)
+		# Winter: nothing grows, shows or can be picked; spring goes on.
+		v = village()
+		v.insert(at, kind)
+		v.insert(Vector2i(4, 6), "Haus")
+		tree = v.buildings[at]
+		v.elapsed = Model.SEASON_LENGTH * 3 + 1.0
+		tree.progress = 0.5
+		for i in range(600): v.tick(0.1)
+		verify(tree.progress == 0.5 and v.grow_offline(99999.0) == 0 and tree.progress == 0.5, "%s: nothing grows in winter" % kind)
+		tree.progress = 1.0
+		for i in range(900): v.tick(0.1)
+		v.harvest_all()
+		verify(not v.harvest(at) and "Winter" in v.notice and v.resources[good] == 0 and tree.progress == 1.0, "%s: nobody picks in winter" % kind)
+		v.elapsed = Model.SEASON_LENGTH * 4 + 1.0
+		verify(v.harvest(at) and v.resources[good] == int(d.harvest[good]), "%s: spring brings the harvest back" % kind)
+		tree.progress = 0.0
+		v.elapsed = Model.SEASON_LENGTH * 3 - 10.0
+		verify(v.time_left(tree) > Model.SEASON_LENGTH, "%s: the waiting time counts the winter" % kind)
 		var old: Dictionary = v.serialize()
 		for k in ["aepfel", "kirschen", "pflaumen", "saft"]: old.resources.erase(k)
 		verify(Model.new().restore(JSON.parse_string(JSON.stringify(old))), "A save without fruit still loads")

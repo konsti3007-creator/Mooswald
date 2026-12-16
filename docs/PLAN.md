@@ -141,9 +141,11 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 5. **Hoftiere** nur mit Produkten, ohne Schlachtung (Vorschlag)?
 6. **Minispiele** (Angeln, Schürfen, Backen) gewünscht oder lieber alles automatisch?
 
-## 12. Minispiele ausbauen (Plan, noch nicht gebaut)
+## 12. Minispiele ausbauen (Schritt M1 gebaut, Rest geplant)
 
-**Ist-Stand.** Die drei Minispiele sind 460 × 320 Pixel große, im Code gezeichnete Kästchen. Angeln und Backen sind dasselbe Spiel: ein Strich läuft über einen Balken, man klickt einmal im richtigen Moment, dreimal hintereinander, nach 10 bis 15 Sekunden ist Schluss. Schürfen ist ein Suchfeld mit 12 Kacheln. Es gibt keine gemalten Bilder, keinen Waldling, keine Entscheidung und keinen Grund, es ein zweites Mal zu spielen. Die Belohnung (höchstens 8 Fische, 6 Erz oder 6 Brote) ist in einem großen Dorf bedeutungslos. Im Spielstand des Besitzers wurde in 110 Dorftagen genau eines gespielt.
+**Stand Dezember 2026:** M1 ist gebaut: große Bühne, Sterne, mitwachsende Belohnung, Angeln neu samt Fischbuch. Die Abnahme durch den Besitzer (macht eine zweite Runde Spaß?) steht aus; M2 beginnt erst danach.
+
+**Ausgangslage vor M1.** Die drei Minispiele sind 460 × 320 Pixel große, im Code gezeichnete Kästchen. Angeln und Backen sind dasselbe Spiel: ein Strich läuft über einen Balken, man klickt einmal im richtigen Moment, dreimal hintereinander, nach 10 bis 15 Sekunden ist Schluss. Schürfen ist ein Suchfeld mit 12 Kacheln. Es gibt keine gemalten Bilder, keinen Waldling, keine Entscheidung und keinen Grund, es ein zweites Mal zu spielen. Die Belohnung (höchstens 8 Fische, 6 Erz oder 6 Brote) ist in einem großen Dorf bedeutungslos. Im Spielstand des Besitzers wurde in 110 Dorftagen genau eines gespielt.
 
 **Ziel.** Jedes Minispiel ist eine eigene kleine Szene von 1 bis 3 Minuten mit eigener Spielidee, gemaltem Hintergrund, dem zuständigen Waldling im Bild und einer Belohnung, die auch in großen Dörfern zählt. Minispiele bleiben freiwillig: Das Dorf läuft ohne sie.
 
