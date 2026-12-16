@@ -224,11 +224,14 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 - Statt der Auswahlliste ein Feld aus Kacheln, eine je Pflanze: Bild, Name, Wachstumszeit, Ertrag, Saatgutpreis. Die gewählte Sorte ist markiert, noch nicht freigeschaltete sind grau mit Stufe. „Für alle Beete“ bleibt.
 - Das Beet sagt, was los ist, im Fenster und als Schild auf der Karte:
   - „Farnwin ist unterwegs, da in 0:12“ (aus Restweg und Tempo des Waldlings berechnet), danach „Farnwin sät“
-  - „Kein Waldling frei: alle 36 haben zu tun“, dazu „voraussichtlich in etwa 0:40“, wenn sich das aus den laufenden Arbeiten der Beethelfer schätzen lässt; sonst ohne Zahl
+  - „Kein Waldling frei: alle 36 haben zu tun“, dazu „voraussichtlich in etwa 0:40“, geschätzt aus den laufenden Arbeitsgängen; wenn das nicht geht, ohne Zahl
   - „Es fehlen 5 Münzen Saatgut“, „Kein Weg zum Beet“, „Pausiert“
   - Hinweis, dass ein weiterer Klick sofort von Hand sät
-- Dieselbe Anzeige gilt fürs Ernten und Gießen.
-- **Beethelfer:** Im Dorfbuch oder bei den Waldlingen einstellbar, wie viele Waldlinge sich zuerst um die Beete kümmern (Vorschlag: 0 bis 6, anfangs 2 ab zehn Waldlingen). Ohne das bliebe im großen Dorf meist nur die Meldung „keiner frei“.
+- **Waldlinge säen nur noch, geerntet wird von Hand** (Entscheidung des Besitzers, 17. Dezember 2026). Sie ernten keine Beete, Beerengärten und Obstbäume mehr; Reifes bleibt stehen, bis der Spieler klickt. Gießen bleibt, es ist keine Ernte.
+- Damit Handernte nicht bestraft wird, entfällt das Überreifwerden (bisher halber Ertrag).
+- Viele reife Beete: Klick auf ein Beet erntet es, Ziehen mit gedrückter Maus oder dem Finger erntet alle überstrichenen. Reife Beete sind auf der Karte deutlich markiert.
+- **Säen geht vor:** Ein leeres Beet ruft den nächsten Waldling, der seinen Arbeitsgang beendet hat, auch wenn er einen festen Arbeitsplatz hat; danach geht er zurück. Feste Beethelfer sind damit nicht nötig.
+- Prüfen: Reicht die Nahrung ohne automatische Ernte? Wenn der Spieler länger nicht erntet, soll das Dorf langsamer werden, aber nicht stehen bleiben (Langzeit-Bot mit und ohne Handernte).
 - **Abnahme:** Die angezeigte Ankunft weicht in der Simulation höchstens zwei Sekunden vom wirklichen Eintreffen ab, solange der Weg nicht umgebaut wird; jeder Grund kommt in einem Test vor.
 
 ### W4 Wer macht was
@@ -236,7 +239,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 - **Liste aller Waldlinge** (Reiter „Bewohner“, groß als eigenes Fenster): Bild, Name, Arbeitsplatz, aktuelle Tätigkeit als Symbol und Text, Kraft. Sortierbar nach Arbeitsplatz oder Tätigkeit, Untätige oben. Klick springt zum Waldling, „Folgen“ hält ihn im Bild.
 - **Auf der Karte:** kleines Symbol über dem Kopf (Axt, Korb, Gießkanne, Brot …), abschaltbar. Beim ausgewählten Waldling Name, Tätigkeit und eine Linie zu Ziel und Arbeitsplatz.
 - **Am Gebäude:** Wer arbeitet hier, tut gerade was, ist wo? Klick auf den Namen springt hin; freie Plätze sind sichtbar.
-- Offen: Arbeitsplatz von Hand zuweisen (siehe Fragen unten).
+- Offen: Arbeitsplatz von Hand zuweisen (siehe Frage unten).
 - **Abnahme:** Symbol und Text stimmen für jede Tätigkeit; 180 Waldlinge bleiben im Leistungsbudget.
 
 ### W5 Aufgaben der Waldlinge
@@ -261,4 +264,4 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 
 W1 → W2 → W3 → W4 → W5, jede Stufe einzeln getestet und hochgeladen. W1 zuerst, weil es beim Spielen am meisten stört. W2 vor den neuen Fenstern, damit diese gleich richtig aussehen. W5 zuletzt, weil es Auswahl, Fenster und Waldling-Liste benutzt.
 
-**Offene Fragen an den Besitzer:** Soll man Waldlinge auch von Hand einem Arbeitsplatz zuweisen können (Vorschlag: ja, als Teil von W4; ohne Zuweisung verteilt das Spiel weiter selbst)? Soll es die Beethelfer geben (Vorschlag: ja)?
+**Offene Frage an den Besitzer:** Soll man Waldlinge auch von Hand einem Arbeitsplatz zuweisen können (Vorschlag: ja, als Teil von W4; ohne Zuweisung verteilt das Spiel weiter selbst)?
