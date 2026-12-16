@@ -217,7 +217,7 @@ func run() -> void:
 	game.world.update(0.016, 0.0)
 	await process_frame
 	game.mode = "Info"
-	var roof: Vector2 = game.world.sort_point(Vector2i(10, 9), "Haus") + Vector2(0, -95)
+	var roof: Vector2 = game.world.sort_point(Vector2i(10, 9), "Haus") + Vector2(0, -70)
 	check(game.world_cell(roof) != Vector2i(10, 9) and game.village.anchor(game.world_cell(roof)) != Vector2i(10, 9), "Roof point lies over another ground cell")
 	click(game, MOUSE_BUTTON_LEFT, roof)
 	check(game.inspected == Vector2i(10, 9) and game.right_tabs.current_tab == 1, "Clicking the roof selects the house")

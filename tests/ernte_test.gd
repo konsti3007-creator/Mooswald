@@ -232,6 +232,12 @@ func free_roads() -> void:
 	game.world.rebuild()
 	for id in range(4):
 		for c in game.world.front_cells(Vector2i(8, 6), id): verify(not v.occupied.has(c), "Props only on free cells")
+	# Several versions of a building: chosen by its id, the same after saving.
+	for entry in [["Haus", 4], ["Angler", 3], ["Forsthaus", 3], ["Baeckerei", 3], ["Saegewerk", 3], ["Schule", 1]]:
+		var seen := {}
+		for id in range(12): seen[game.look(entry[0], id)] = true
+		verify(seen.size() == entry[1], "%s has %d versions (%d)" % [entry[0], entry[1], seen.size()])
+		for key in seen: verify(game.art.has(key) and game.night_art.has(key), "%s has a day and a night picture" % key)
 	for kind in Model.DEFS:
 		if not ResourceLoader.exists("res://assets/painted/haus/%s.png" % kind) or Model.DEFS[kind].get("pen", false) or kind in ["Laterne", "Kristalllaterne"]: continue
 		# Ellipse of the stone base against the edge of the road on the next cell.

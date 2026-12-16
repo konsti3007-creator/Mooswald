@@ -140,3 +140,53 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 4. **Härte bei Überschuldung**: nur Einschränkungen (Vorschlag) oder auch Verlust von Gebäuden?
 5. **Hoftiere** nur mit Produkten, ohne Schlachtung (Vorschlag)?
 6. **Minispiele** (Angeln, Schürfen, Backen) gewünscht oder lieber alles automatisch?
+
+## 12. Minispiele ausbauen (Plan, noch nicht gebaut)
+
+**Ist-Stand.** Die drei Minispiele sind 460 × 320 Pixel große, im Code gezeichnete Kästchen. Angeln und Backen sind dasselbe Spiel: ein Strich läuft über einen Balken, man klickt einmal im richtigen Moment, dreimal hintereinander, nach 10 bis 15 Sekunden ist Schluss. Schürfen ist ein Suchfeld mit 12 Kacheln. Es gibt keine gemalten Bilder, keinen Waldling, keine Entscheidung und keinen Grund, es ein zweites Mal zu spielen. Die Belohnung (höchstens 8 Fische, 6 Erz oder 6 Brote) ist in einem großen Dorf bedeutungslos. Im Spielstand des Besitzers wurde in 110 Dorftagen genau eines gespielt.
+
+**Ziel.** Jedes Minispiel ist eine eigene kleine Szene von 1 bis 3 Minuten mit eigener Spielidee, gemaltem Hintergrund, dem zuständigen Waldling im Bild und einer Belohnung, die auch in großen Dörfern zählt. Minispiele bleiben freiwillig: Das Dorf läuft ohne sie.
+
+### Gemeinsame Grundlage (zuerst bauen)
+
+- **Große Bühne** statt Kästchen: fast bildschirmfüllend, gemalter Hintergrund, Ansage, Ergebnis mit ein bis drei Sternen, „Noch einmal“, Abbruch jederzeit.
+- **Belohnung wächst mit**: Menge nach Dorfstufe und Ausbaustufe des Gebäudes; drei Sterne geben zusätzlich eine Stunde Tatendrang für dieses Gebäude (+25 % Tempo).
+- **Bestwerte und Sammelbuch** im Dorfbuch: gefangene Fischarten, gefundene Kristalle, gelungene Rezepte. Vollständige Seiten geben eine Deko, die es nicht zu kaufen gibt.
+- **Tagesaufgabe**: ein Minispiel am echten Kalendertag mit Sonderziel und doppelter Belohnung; wer aussetzt, verliert nichts.
+- Maus und Finger gleichwertig, keine Reaktionszeiten unter 0,3 Sekunden, Stufe „Leicht“ ohne Zeitdruck.
+
+### Die Spiele
+
+| Spiel | Neue Spielidee | Warum man es wieder spielt |
+| --- | --- | --- |
+| **Angeln** (Anglerhütte) | Fischschatten schwimmen im gemalten Teich. Auswerfen: Richtung und Weite ziehen. Beim Drill halten und loslassen, damit die Schnur nicht reißt. | 8 Fischarten je nach Jahreszeit, Tageszeit und Köder; Größenrekorde |
+| **Schürfen** (Bergwerk) | Querschnitt durch den Berg: Schacht graben, Adern folgen, Lampenöl einteilen, lockeres Gestein stützen. Entscheiden: umkehren oder tiefer? | Zufällige Stollen, seltene Kristalle ganz unten |
+| **Backen** (Ofenstube) | Bestellungen kommen an die Theke: Zutaten in der richtigen Reihenfolge, kneten, in den Ofen, mehrere Bleche gleichzeitig im Blick. | 10 Rezepte zum Freischalten, Stammgäste mit Vorlieben |
+| **Schmieden** (Schmiede, neu) | Rhythmusspiel: Das Eisen glüht, Hammerschläge im Takt, rechtzeitig nachheizen. | Gütestufen; ein Meisterstück gibt den Werkstätten einen Tag lang mehr Tempo |
+| **Schafe hüten** (Gehege, neu) | Mit dem Hund ausgebüxte Tiere ins Gehege treiben. | Jedes Mal andere Wiese, später mehrere Tierarten |
+| **Dorffest** (Rathaus, neu) | Laternen und Stände auf dem Platz anordnen, damit die Wünsche der Gäste zusammenpassen (ruhiges Knobelspiel). | Verstärkt das Dorffest, neue Wünsche je Jahreszeit |
+
+### Reihenfolge und Abnahme
+
+| Schritt | Inhalt | Abnahme |
+| --- | --- | --- |
+| M1 | Bühne, Sterne, mitwachsende Belohnung, **Angeln neu** | Spieltest durch den Besitzer: Macht eine zweite Runde Spaß? Erst danach weiter |
+| M2 | Schürfen und Backen neu | Keine zwei Spiele mit derselben Eingabe |
+| M3 | Sammelbuch, Tagesaufgabe | Alte Spielstände laden, Fortschritt bleibt erhalten |
+| M4 | Schmieden, Schafe hüten, Dorffest | Regeltests je Spiel, Fensterprüfung, Touch auf einem echten Gerät |
+
+**Bilder:** für M1 etwa 12 (Teich in vier Jahreszeiten, 8 Fische), für M2 etwa 25 (Stollen, Kristalle, Backstube, Zutaten, Brote), für M4 etwa 20. Gemessen dauert ein Bild auf diesem Rechner rund 1 bis 2,5 Minuten, gerechnet mit zwei Fassungen je Motiv also gut 2 Stunden Rechenzeit für M1 und M2 zusammen; Freistellen und Einbau kommen dazu.
+
+## 13. Ziele für große Dörfer
+
+**Befund (Spielstand des Besitzers, Dezember 2026):** Stufe 31, 36 Waldlinge, 110 Dorftage, 35 329 Münzen, aber kein Rathaus, keine Schule, kein Handelskontor, keine Forschung. Die zweite Hälfte des Spiels war freigeschaltet, der Hinweis darauf stand aber hinter anderen Tipps und kam nie zum Zug. Außerdem gab es selbst mit allen Gebäuden zu wenig, wofür sich große Beträge lohnen.
+
+**Umgesetzt:** Alle Forschungen kosten zusätzlich Münzen, fünf weitere Forschungen und zwei weitere endlose Meisterforschungen, fünf Großprojekte des Rathauses (Münzen und viele Waren, das letzte endlos), ein Tipp bei gut gefüllter Kasse.
+
+**Nächste Ideen, noch nicht gebaut:**
+
+1. Großprojekte auf der Karte sichtbar machen: Bauplatz, Waldlinge tragen die Waren hin, fertiges Wahrzeichen. Das braucht fünf Bilder.
+2. Ausbaustufen 4 und 5 für Gebäude, bezahlt mit verarbeiteten Waren (Ziegel, Glas, Werkzeug).
+3. Aufträge der Nachbardörfer über mehrere Tage (zum Beispiel 300 Brote für ein Fest).
+4. Dorfrang (Weiler, Dorf, Marktflecken, Waldstadt) mit Bedingungen aus Einwohnern, Forschung und Freundschaften statt nur Erfahrung.
+5. Die Auftragsreihe nicht mehr an einem einzelnen Auftrag hängen lassen: „Später“ verschiebt ihn.

@@ -144,6 +144,7 @@ const TINTS := {
 const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "neighbour": ["blumenkuebel"], "rock": ["steine_klein"]}
 const NATURE_FILES := ["leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
 	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
+const TREE_SORTS := ["baum", "birke", "tanne", "apfel"]
 const TREE_SEASONS := ["fruehling", "sommer", "herbst", "winter"]
 
 ## Land the village can buy, in this order.
@@ -237,22 +238,36 @@ const FOODS := ["brot", "fisch", "raeucherfisch", "kaese", "eier", "milch", "mar
 
 ## Research: cost in knowledge, the building that must stand in the
 ## village, an optional earlier research. "repeat" = endless master levels.
+## "coins" and "goods" are paid on top; coins rise with each repeated level.
 const RESEARCH := {
-	"bewaesserung": {"label": "Bewässerung", "branch": "Landwirtschaft", "cost": 20, "needs": "Schule", "text": "Beete und Beerengärten wachsen 15 % schneller."},
-	"fruchtwechsel": {"label": "Fruchtwechsel", "branch": "Landwirtschaft", "cost": 60, "needs": "Bibliothek", "after": "bewaesserung", "text": "Jedes Beet bringt 1 Stück mehr je Ausbaustufe."},
-	"saegen": {"label": "Bügelsägen", "branch": "Forst und Bergbau", "cost": 20, "needs": "Schule", "text": "Holzfäller tragen 2 Holz mehr."},
-	"stollen": {"label": "Tiefe Stollen", "branch": "Forst und Bergbau", "cost": 60, "needs": "Bibliothek", "after": "saegen", "text": "Bergwerk und Gruben liefern 2 Stück mehr je Gang."},
-	"werkbank": {"label": "Bessere Werkbänke", "branch": "Handwerk", "cost": 30, "needs": "Schule", "text": "Alle Werkstätten arbeiten 10 % schneller."},
-	"meisterbrief": {"label": "Meisterbrief", "branch": "Handwerk", "cost": 150, "needs": "Universitaet", "after": "werkbank", "text": "Alle Werkstätten arbeiten weitere 15 % schneller."},
-	"zucht": {"label": "Tierzucht", "branch": "Tiere", "cost": 60, "needs": "Bibliothek", "text": "Jedes Gehege liefert 1 Erzeugnis mehr."},
-	"karren": {"label": "Handkarren", "branch": "Logistik", "cost": 30, "needs": "Schule", "text": "Waldlinge gehen 15 % schneller."},
-	"regale": {"label": "Hohe Regale", "branch": "Logistik", "cost": 50, "needs": "Bibliothek", "after": "karren", "text": "+60 Lagerplatz je Ware."},
-	"feste": {"label": "Dorffeste", "branch": "Kultur", "cost": 25, "needs": "Schule", "text": "Zufriedene Waldlinge brauchen 10 % weniger Nahrung."},
-	"buchhaltung": {"label": "Doppelte Buchführung", "branch": "Finanzen", "cost": 60, "needs": "Bibliothek", "text": "Neue Kredite kosten ein Viertel weniger Zinsen."},
-	"kreditrahmen": {"label": "Gemeindeanleihen", "branch": "Finanzen", "cost": 120, "needs": "Universitaet", "after": "buchhaltung", "text": "Der Kreditrahmen wächst um die Hälfte."},
-	"kartographie": {"label": "Kartographie", "branch": "Handel", "cost": 120, "needs": "Universitaet", "text": "Karawanen sind ein Viertel schneller zurück."},
-	"meister_handwerk": {"label": "Meisterschaft im Handwerk", "branch": "Meisterforschung", "cost": 100, "coins": 400, "needs": "Akademie", "repeat": true, "text": "Je Stufe arbeiten Werkstätten 2 % schneller."},
-	"meister_ernte": {"label": "Meisterschaft im Gartenbau", "branch": "Meisterforschung", "cost": 100, "coins": 400, "needs": "Akademie", "repeat": true, "text": "Je Stufe wachsen Beete 2 % schneller."},
+	"bewaesserung": {"label": "Bewässerung", "branch": "Landwirtschaft", "cost": 20, "coins": 150, "needs": "Schule", "text": "Beete und Beerengärten wachsen 15 % schneller."},
+	"fruchtwechsel": {"label": "Fruchtwechsel", "branch": "Landwirtschaft", "cost": 60, "coins": 800, "needs": "Bibliothek", "after": "bewaesserung", "text": "Jedes Beet bringt 1 Stück mehr je Ausbaustufe."},
+	"saegen": {"label": "Bügelsägen", "branch": "Forst und Bergbau", "cost": 20, "coins": 150, "needs": "Schule", "text": "Holzfäller tragen 2 Holz mehr."},
+	"stollen": {"label": "Tiefe Stollen", "branch": "Forst und Bergbau", "cost": 60, "coins": 800, "needs": "Bibliothek", "after": "saegen", "text": "Bergwerk und Gruben liefern 2 Stück mehr je Gang."},
+	"werkbank": {"label": "Bessere Werkbänke", "branch": "Handwerk", "cost": 30, "coins": 300, "needs": "Schule", "text": "Alle Werkstätten arbeiten 10 % schneller."},
+	"meisterbrief": {"label": "Meisterbrief", "branch": "Handwerk", "cost": 150, "coins": 3000, "needs": "Universitaet", "after": "werkbank", "text": "Alle Werkstätten arbeiten weitere 15 % schneller."},
+	"zucht": {"label": "Tierzucht", "branch": "Tiere", "cost": 60, "coins": 800, "needs": "Bibliothek", "text": "Jedes Gehege liefert 1 Erzeugnis mehr."},
+	"karren": {"label": "Handkarren", "branch": "Logistik", "cost": 30, "coins": 250, "needs": "Schule", "text": "Waldlinge gehen 15 % schneller."},
+	"regale": {"label": "Hohe Regale", "branch": "Logistik", "cost": 50, "coins": 1000, "needs": "Bibliothek", "after": "karren", "text": "+60 Lagerplatz je Ware."},
+	"feste": {"label": "Dorffeste", "branch": "Kultur", "cost": 25, "coins": 200, "needs": "Schule", "text": "Zufriedene Waldlinge brauchen 10 % weniger Nahrung."},
+	"buchhaltung": {"label": "Doppelte Buchführung", "branch": "Finanzen", "cost": 60, "coins": 600, "needs": "Bibliothek", "text": "Neue Kredite kosten ein Viertel weniger Zinsen."},
+	"kreditrahmen": {"label": "Gemeindeanleihen", "branch": "Finanzen", "cost": 120, "coins": 2000, "needs": "Universitaet", "after": "buchhaltung", "text": "Der Kreditrahmen wächst um die Hälfte."},
+	"kartographie": {"label": "Kartographie", "branch": "Handel", "cost": 120, "coins": 2500, "needs": "Universitaet", "text": "Karawanen sind ein Viertel schneller zurück."},
+	"meister_handwerk": {"label": "Meisterschaft im Handwerk", "branch": "Meisterforschung", "cost": 100, "coins": 1000, "needs": "Akademie", "repeat": true, "text": "Je Stufe arbeiten Werkstätten 2 % schneller."},
+	"meister_ernte": {"label": "Meisterschaft im Gartenbau", "branch": "Meisterforschung", "cost": 100, "coins": 1000, "needs": "Akademie", "repeat": true, "text": "Je Stufe wachsen Beete 2 % schneller."},
+	"haltbarkeit": {"label": "Trockene Scheunen", "branch": "Landwirtschaft", "cost": 80, "coins": 1200, "needs": "Bibliothek", "after": "fruchtwechsel", "text": "Reife Beete behalten dreimal so lange den vollen Ertrag."},
+	"edelzucht": {"label": "Edle Zuchttiere", "branch": "Tiere", "cost": 180, "coins": 3500, "needs": "Universitaet", "after": "zucht", "text": "Jedes Gehege liefert noch 1 Erzeugnis mehr."},
+	"pflaster": {"label": "Gute Schuhe", "branch": "Logistik", "cost": 160, "coins": 3500, "needs": "Universitaet", "after": "regale", "text": "Waldlinge gehen weitere 10 % schneller."},
+	"ordnung": {"label": "Gemeindeordnung", "branch": "Finanzen", "cost": 90, "coins": 1500, "needs": "Bibliothek", "after": "buchhaltung", "text": "Die Abgaben ans Rathaus steigen um ein Viertel."},
+	"marktrecht": {"label": "Marktrecht", "branch": "Handel", "cost": 200, "coins": 5000, "needs": "Universitaet", "after": "kartographie", "text": "Nachbardörfer zahlen 10 % mehr."},
+	"meister_lager": {"label": "Meisterschaft im Lagerbau", "branch": "Meisterforschung", "cost": 100, "coins": 1000, "needs": "Akademie", "repeat": true, "text": "Je Stufe +20 Lagerplatz je Ware."},
+	"meister_handel": {"label": "Meisterschaft im Handel", "branch": "Meisterforschung", "cost": 100, "coins": 1000, "needs": "Akademie", "repeat": true, "text": "Je Stufe zahlen Nachbardörfer 1 % mehr."},
+	# Large village projects of the town hall: coins and many goods instead of knowledge.
+	"grosser_brunnen": {"label": "Großer Dorfbrunnen", "branch": "Großprojekte", "cost": 0, "coins": 2500, "goods": {"stein": 100, "ziegel": 60}, "xp": 300, "needs": "Rathaus", "text": "Beete und Beerengärten wachsen 10 % schneller."},
+	"markthalle": {"label": "Markthalle", "branch": "Großprojekte", "cost": 0, "coins": 6000, "goods": {"bretter": 150, "ziegel": 100, "glas": 40}, "xp": 600, "needs": "Rathaus", "after": "grosser_brunnen", "text": "+80 Lagerplatz je Ware."},
+	"handelsstrasse": {"label": "Steinerne Handelsstraße", "branch": "Großprojekte", "cost": 0, "coins": 10000, "goods": {"stein": 200, "ziegel": 150, "werkzeug": 40}, "xp": 1000, "needs": "Rathaus", "after": "markthalle", "text": "Nachbardörfer zahlen 10 % mehr."},
+	"uhrturm": {"label": "Uhrturm", "branch": "Großprojekte", "cost": 0, "coins": 15000, "goods": {"ziegel": 200, "barren": 80, "glas": 60}, "xp": 1500, "needs": "Rathaus", "after": "handelsstrasse", "text": "Alle Werkstätten arbeiten 10 % schneller."},
+	"denkmal": {"label": "Denkmal der Waldlinge", "branch": "Großprojekte", "cost": 0, "coins": 10000, "goods": {"stein": 200, "schmuck": 20}, "xp": 1000, "needs": "Rathaus", "after": "uhrturm", "repeat": true, "text": "Je Stufe arbeiten Werkstätten und wachsen Beete 1 % schneller."},
 }
 
 ## Loans of the Waldsparkasse: interest per village day on the rest.
@@ -311,7 +326,7 @@ const ACHIEVEMENTS := [
 	{"key": "stufe10", "label": "Weit herumgesprochen", "text": "Dorfstufe 10 erreicht", "type": "level", "goal": 10, "coins": 150},
 	{"key": "stufe20", "label": "Berühmt im ganzen Wald", "text": "Dorfstufe 20 erreicht", "type": "level", "goal": 20, "coins": 400},
 	{"key": "forschung5", "label": "Kluge Köpfe", "text": "5 Forschungen abgeschlossen", "type": "research", "goal": 5, "coins": 150},
-	{"key": "forschung13", "label": "Gelehrtes Dorf", "text": "Alle 13 Grundforschungen abgeschlossen", "type": "research", "goal": 13, "coins": 500},
+	{"key": "forschung13", "label": "Gelehrtes Dorf", "text": "13 Forschungen oder Großprojekte abgeschlossen", "type": "research", "goal": 13, "coins": 500},
 	{"key": "handel10", "label": "Gute Geschäfte", "text": "10 Karawanen zurückgekehrt", "type": "trade", "goal": 10, "coins": 120},
 	{"key": "freunde3", "label": "Gute Nachbarschaft", "text": "Freundschaft 3 mit drei Nachbardörfern", "type": "friends", "goal": 3, "coins": 300},
 	{"key": "wuensche10", "label": "Wunscherfüller", "text": "10 Dorfwünsche erfüllt", "type": "wishes", "goal": 10, "coins": 150},

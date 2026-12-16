@@ -99,7 +99,9 @@ var ui_layer: CanvasLayer
 var mini_button: Button
 var minigame: Control
 var trees: Array = []  # tree picture per season (spring, summer, autumn, winter)
+var tree_sorts: Array = []  # per sort: four season pictures; the first one is `trees`
 var nature: Dictionary = {}  # small nature pictures by file name
+var looks: Dictionary = {}  # kind -> picture keys of its versions
 var night_art: Dictionary = {}  # night picture (same shapes, lit windows) for buildings with their own picture
 var own_art: Dictionary = {}  # buildings with their own picture in assets/painted/haus
 var book: AcceptDialog
@@ -134,7 +136,8 @@ func _ready() -> void:
 	art.Feld = load("res://assets/painted/feld/beet.png")
 	art.Beeren = load("res://assets/painted/feld/beerengarten.png")
 	own_art.Beeren = true
-	for season in Content.TREE_SEASONS: trees.append(load("res://assets/painted/baum/baum_%s.png" % season))
+	for sort in Content.TREE_SORTS: tree_sorts.append(Content.TREE_SEASONS.map(func(season): return load("res://assets/painted/baum/%s_%s.png" % [sort, season])))
+	trees = tree_sorts[0]
 	for file in Content.NATURE_FILES: nature[file] = load("res://assets/painted/natur/%s.png" % file)
 	art.Baum = trees[1]
 	art.Wildbaum = art.Baum
@@ -156,6 +159,13 @@ func _ready() -> void:
 			own_art[kind] = true
 			var night := "res://assets/painted/haus/nacht/%s.png" % kind
 			if ResourceLoader.exists(night): night_art[kind] = load(night)
+			# Further versions of the same building: Haus_2.png, Haus_3.png ...
+			looks[kind] = [kind]
+			while ResourceLoader.exists("res://assets/painted/haus/%s_%d.png" % [kind, looks[kind].size() + 1]):
+				var key := "%s_%d" % [kind, looks[kind].size() + 1]
+				art[key] = load("res://assets/painted/haus/%s.png" % key)
+				if ResourceLoader.exists("res://assets/painted/haus/nacht/%s.png" % key): night_art[key] = load("res://assets/painted/haus/nacht/%s.png" % key)
+				looks[kind].append(key)
 	for kind in Model.SPECIAL_HOUSES:
 		if not art.has(kind): art[kind] = art.Haus
 	# Placeholder pictures until own paintings exist (marked by their sign).
@@ -1105,6 +1115,8 @@ func advice() -> String:
 		if r.trapped: return "Ein Haus hat keinen Ausgang (Symbol !). Lege einen Weg an die Tür."
 	if v.arrears: return "Zahlungsverzug bei der Waldsparkasse: Verkaufe Waren, damit die nächste Rate gezahlt wird (Dorfbuch, Gemeindekasse)."
 	if v.hungry: return "Die Nahrung reicht nicht – alle arbeiten langsamer. Lege Beete und Beerengärten an oder baue eine Ofenstube."
+	var idea := spending_idea()
+	if idea != "" and int(v.resources.muenzen) >= 1500: return idea
 	var vacant := ""
 	for b in v.buildings.values():
 		if vacant == "" and v.is_workplace(b.type) and not b.paused and _workers_of(b.id).is_empty(): vacant = Model.DEFS[b.type].label
@@ -1117,6 +1129,15 @@ func advice() -> String:
 	if v.level() >= 8 and v.count("Schule") == 0: return "Neu ab Stufe 8: Waldschule und Rathaus (Kategorie Gemeinde). Das Dorfbuch (B) zeigt Forschung und Kasse."
 	if v.level() >= 9 and v.count("Kontor") == 0: return "Neu ab Stufe 9: Das Handelskontor schickt Karawanen zu den Nachbardörfern."
 	if int(v.resources.wissen) >= 20 and v.research.is_empty() and v.count("Schule") > 0: return "Es ist genug Wissen für die erste Forschung da: Dorfbuch (B), Reiter Forschung."
+	return ""
+
+## What a well-filled purse could buy next ("" = nothing in reach).
+func spending_idea() -> String:
+	var v = village
+	for step in [["Rathaus", "Abgaben, Feste und Großprojekte"], ["Schule", "die Forschung"], ["Kontor", "Karawanen zu den Nachbardörfern"], ["Bibliothek", "die zweite Stufe der Forschung"], ["Universitaet", "die dritte Stufe der Forschung"], ["Akademie", "endlose Meisterforschung"]]:
+		if v.count(step[0]) == 0 and v.level() >= int(Model.DEFS[step[0]].level): return "Du hast %d Münzen gespart. Baue: %s (Kategorie %s) für %s." % [v.resources.muenzen, Model.DEFS[step[0]].label, Model.DEFS[step[0]].category, step[1]]
+	for key in Content.RESEARCH:
+		if Society.research_issue(v, key) == "": return "Du kannst dir leisten: %s (%d Münzen). Dorfbuch (B), Reiter %s." % [Content.RESEARCH[key].label, Society.research_coins(v, key), "Großprojekte" if Content.RESEARCH[key].has("goods") else "Forschung"]
 	return ""
 
 # ------------------------------------------------------------------ Dorfbuch
@@ -1135,8 +1156,10 @@ func _setup_book(layer: CanvasLayer) -> void:
 	# Research
 	var page := _book_page(tabs, "Forschung")
 	book_labels.research = _label("", page, 14)
+	var projects := _book_page(tabs, "Großprojekte")
+	book_labels.projects = _label("", projects, 14)
 	for key in Content.RESEARCH:
-		var b := _button("", page, func(): Society.do_research(village, key); _update_ui())
+		var b := _button("", projects if Content.RESEARCH[key].has("goods") else page, func(): Society.do_research(village, key); _update_ui())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 13)
 		research_buttons[key] = b
@@ -1214,14 +1237,18 @@ func _update_book() -> void:
 	if book == null or not book.visible: return
 	var v = village
 	# Research
-	book_labels.research.text = "Wissen: %d   ·   Schulen, Bibliothek, Universität und Akademie schaffen Wissen.   ·   %d Forschungen" % [v.resources.wissen, v.research.size()]
+	book_labels.research.text = "Wissen: %d   ·   Schulen, Bibliothek, Universität und Akademie schaffen Wissen.   ·   Münzen: %d" % [v.resources.wissen, v.resources.muenzen]
+	book_labels.projects.text = "Große Vorhaben des Rathauses: kosten viele Münzen und Waren, wirken im ganzen Dorf.   ·   Münzen: %d" % v.resources.muenzen
 	for key in research_buttons:
 		var d: Dictionary = Content.RESEARCH[key]
 		var issue: String = Society.research_issue(v, key)
 		var done: bool = Society.researched(v, key) and not d.get("repeat", false)
 		var head := "%s · %s" % [d.branch, d.label]
 		if d.get("repeat", false): head += " (Stufe %d)" % int(v.research.get(key, 0))
-		research_buttons[key].text = "%s%s\n%s   %s" % ["✓ " if done else "", head, d.text, "" if done else ("%d Wissen%s%s" % [Society.research_cost(v, key), (" + %d Münzen" % Society.research_coins(v, key)) if Society.research_coins(v, key) > 0 else "", "" if issue == "" else " – " + issue])]
+		var price := {"wissen": Society.research_cost(v, key), "muenzen": Society.research_coins(v, key)}
+		price.merge(d.get("goods", {}))
+		for k in price.keys(): if int(price[k]) == 0: price.erase(k)
+		research_buttons[key].text = "%s%s\n%s%s" % ["✓ " if done else "", head, d.text, "" if done else "\n%s%s" % [_cost(price), "" if issue == "" else " – " + issue]]
 		research_buttons[key].disabled = issue != ""
 	# Treasury
 	var lines: Array[String] = []
@@ -1389,6 +1416,12 @@ func _click_info(c: Vector2i) -> void:
 		else: village.harvest(inspected)
 	elif not b.get("sown", true) and before == inspected: village.harvest(inspected)
 
+## Picture of one building: its id picks the version, so it stays the same
+## after moving, saving and loading.
+func look(kind: String, id: int) -> String:
+	var keys: Array = looks.get(kind, [kind])
+	return keys[posmod(id, keys.size())]
+
 func _inspect(c: Vector2i) -> void:
 	inspected = village.anchor(c)
 	inspected_resident = -1
@@ -1490,6 +1523,8 @@ func _load(manual: bool) -> bool:
 func _welcome_back(saved_at: Variant) -> void:
 	if not (saved_at is float or saved_at is int): return
 	var away := clampf(Time.get_unix_time_from_system() - float(saved_at), 0.0, 30.0 * 86400.0)
+	# Loading right after saving gives back exactly the saved village.
+	if away < 5.0: return
 	var ripened: int = village.grow_offline(away)
 	if away >= 60.0: village.notice = "Willkommen zurück! Du warst %s weg. %s" % [_span(away), "%d Beete und Beerengärten sind inzwischen reif." % ripened if ripened > 1 else "Ein Beet ist inzwischen reif." if ripened == 1 else "Die Beete sind weitergewachsen."]
 

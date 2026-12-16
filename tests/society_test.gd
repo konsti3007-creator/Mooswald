@@ -16,6 +16,7 @@ func verify(ok: bool, label: String) -> void:
 func _initialize() -> void:
 	tables()
 	research()
+	projects()
 	treasury()
 	debt_never_ends_the_game()
 	trade()
@@ -59,7 +60,37 @@ func tables() -> void:
 	var basics := 0
 	for key in Content.RESEARCH:
 		if not Content.RESEARCH[key].get("repeat", false): basics += 1
-	verify(basics == 13, "13 basic researches as the chronicle says")
+	verify(basics >= 13, "Enough researches for the chronicle")
+	for key in Content.RESEARCH:
+		for k in Content.RESEARCH[key].get("goods", {}): verify(Model.INITIAL.has(k) and int(Content.RESEARCH[key].goods[k]) <= Model.BASE_STORAGE + 150, "Project %s: %s fits into a village with one barn" % [key, k])
+
+func projects() -> void:
+	var m = rich()
+	m.resources.muenzen = 100000
+	verify(not Society.do_research(m, "grosser_brunnen"), "Projects need the town hall")
+	m.insert(Vector2i(4, 4), "Rathaus")
+	m.insert(Vector2i(8, 4), "Lager")
+	for k in m.resources: if k != "muenzen": m.resources[k] = 250
+	var growth: float = Society.growth(m)
+	var stone: int = m.resources.stein
+	verify(not Society.do_research(m, "markthalle"), "One project after the other")
+	verify(Society.do_research(m, "grosser_brunnen") and m.resources.muenzen == 97500 and m.resources.stein == stone - 100, "A project is paid with coins and goods")
+	verify(is_equal_approx(Society.growth(m), growth * 1.1), "The fountain helps the beds")
+	var room: int = m.capacity("holz")
+	verify(Society.do_research(m, "markthalle") and m.capacity("holz") == room + 80, "The market hall adds storage")
+	m.resources.ziegel = 10
+	verify(not Society.do_research(m, "handelsstrasse") and m.notice.contains("Ziegel") and m.resources.muenzen == 91500, "Missing goods are named, nothing is paid")
+	for k in m.resources: if k != "muenzen": m.resources[k] = 250
+	var price: int = Society.quote(m, "hochalm", "mehl", 10)
+	verify(Society.do_research(m, "handelsstrasse") and Society.quote(m, "hochalm", "mehl", 10) > price, "The trade road raises the prices")
+	for k in m.resources: if k != "muenzen": m.resources[k] = 250
+	verify(Society.do_research(m, "uhrturm") and is_equal_approx(Society.pace(m), 1.1), "The clock tower speeds up the workshops")
+	for i in range(2):
+		for k in m.resources: if k != "muenzen": m.resources[k] = 250
+		verify(Society.do_research(m, "denkmal"), "The monument can be extended again and again")
+	verify(m.resources.muenzen == 66500 - 30000 and int(m.research.denkmal) == 2, "Every level costs more")
+	var copy = Model.new()
+	verify(copy.restore(JSON.parse_string(JSON.stringify(m.serialize()))) and int(copy.research.denkmal) == 2 and copy.capacity("holz") == m.capacity("holz"), "Projects are saved")
 
 func research() -> void:
 	var m = rich()
@@ -88,7 +119,10 @@ func research() -> void:
 	verify(Society.do_research(m, "meister_handwerk") and m.resources.wissen == 200, "Master level 1 costs 100")
 	verify(Society.do_research(m, "meister_handwerk") and m.resources.wissen == 0, "Master level 2 costs 200")
 	verify(int(m.research.meister_handwerk) == 2 and Society.pace(m) > 1.14, "Master levels add up")
-	verify(m.resources.muenzen == 20000 - 400 - 800 - Model.DEFS.Schule.cost.muenzen - Model.DEFS.Bibliothek.cost.muenzen - Model.DEFS.Akademie.cost.muenzen - Model.DEFS.Haus.cost.muenzen, "Master research also costs coins")
+	var spent := 0
+	for key in ["saegen", "stollen", "karren", "regale", "werkbank"]: spent += Society.research_coins(m, key)
+	verify(spent == 2500, "Research costs coins as well, the same before and after")
+	verify(m.resources.muenzen == 20000 - 1000 - 2000 - spent - Model.DEFS.Schule.cost.muenzen - Model.DEFS.Bibliothek.cost.muenzen - Model.DEFS.Akademie.cost.muenzen - Model.DEFS.Haus.cost.muenzen, "Master research also costs coins")
 	m.resources.wissen = 1000
 	m.resources.muenzen = 100
 	verify(not Society.do_research(m, "meister_handwerk") and m.resources.wissen == 1000, "No master research without coins")

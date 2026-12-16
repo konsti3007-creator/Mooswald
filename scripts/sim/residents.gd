@@ -656,6 +656,7 @@ static func _move(v, r: Dictionary, target: Vector2, dt: float) -> bool:
 		var speed := SPEED_ROAD if v.has_road(cell) else SPEED_MEADOW
 		if carrying and not Progress.donkeys(v): speed *= CARRY_FACTOR
 		if Society.researched(v, "karren"): speed *= 1.15
+		if Society.researched(v, "pflaster"): speed *= 1.1
 		var seg := next - pos
 		var length := seg.length()
 		var reach := speed * budget

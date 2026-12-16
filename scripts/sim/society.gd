@@ -17,9 +17,10 @@ static func research_cost(v, key: String) -> int:
 	var d: Dictionary = Content.RESEARCH[key]
 	return int(d.cost) * (int(v.research.get(key, 0)) + 1) if d.get("repeat", false) else int(d.cost)
 
-## Master research also costs coins (a late use for a full treasury).
+## Coins for a research or project; repeated ones cost more with every level.
 static func research_coins(v, key: String) -> int:
-	return int(Content.RESEARCH[key].get("coins", 0)) * (int(v.research.get(key, 0)) + 1)
+	var d: Dictionary = Content.RESEARCH[key]
+	return int(d.get("coins", 0)) * (int(v.research.get(key, 0)) + 1 if d.get("repeat", false) else 1)
 
 ## Why a research cannot be started ("" = possible).
 static func research_issue(v, key: String) -> String:
@@ -31,20 +32,22 @@ static func research_issue(v, key: String) -> String:
 	var cost := research_cost(v, key)
 	if int(v.resources.wissen) < cost: return "Es fehlen %d Wissen." % (cost - int(v.resources.wissen))
 	if int(v.resources.muenzen) < research_coins(v, key): return "Es fehlen %d Münzen." % (research_coins(v, key) - int(v.resources.muenzen))
+	if d.has("goods") and not v.afford(d.goods): return v.missing_text(d.goods)
 	return ""
 
 static func do_research(v, key: String) -> bool:
 	var issue := research_issue(v, key)
 	if issue != "":
-		v.notice = "Forschung nicht möglich: %s" % issue
+		v.notice = "Nicht möglich: %s" % issue
 		return false
 	v.resources.wissen -= research_cost(v, key)
 	v.resources.muenzen -= research_coins(v, key)
-	v.research[key] = int(v.research.get(key, 0)) + 1
-	v.xp += 40
-	v.revision += 1
 	var d: Dictionary = Content.RESEARCH[key]
-	v.notice = "Erforscht: %s%s. %s" % [d.label, " (Stufe %d)" % v.research[key] if d.get("repeat", false) else "", d.text]
+	v.exchange(d.get("goods", {}), -1)
+	v.research[key] = int(v.research.get(key, 0)) + 1
+	v.xp += int(d.get("xp", 40))
+	v.revision += 1
+	v.notice = "%s: %s%s. %s" % ["Fertiggestellt" if d.has("goods") else "Erforscht", d.label, " (Stufe %d)" % v.research[key] if d.get("repeat", false) else "", d.text]
 	return true
 
 ## Workshop pace from research and the state of the treasury.
@@ -52,7 +55,8 @@ static func pace(v) -> float:
 	var f := 1.0
 	if researched(v, "werkbank"): f *= 1.1
 	if researched(v, "meisterbrief"): f *= 1.15
-	f *= 1.0 + 0.02 * int(v.research.get("meister_handwerk", 0))
+	if researched(v, "uhrturm"): f *= 1.1
+	f *= 1.0 + 0.02 * int(v.research.get("meister_handwerk", 0)) + 0.01 * int(v.research.get("denkmal", 0))
 	if overindebted(v): f *= 0.9
 	if event_active(v, "dorffest"): f *= 1.1
 	return f
@@ -60,7 +64,8 @@ static func pace(v) -> float:
 static func growth(v) -> float:
 	var f := 1.0
 	if researched(v, "bewaesserung"): f *= 1.15
-	f *= 1.0 + 0.02 * int(v.research.get("meister_ernte", 0))
+	if researched(v, "grosser_brunnen"): f *= 1.1
+	f *= 1.0 + 0.02 * int(v.research.get("meister_ernte", 0)) + 0.01 * int(v.research.get("denkmal", 0))
 	if event_active(v, "erntefest") or event_active(v, "fruehlingsfest") or event_active(v, "dorffest"): f *= 1.25
 	return f
 
@@ -155,6 +160,7 @@ static func tax_income(v) -> int:
 	for n in needs(v):
 		if n.met: tax *= 1.25
 	if v.has_special("kasse"): tax *= 1.5
+	if researched(v, "ordnung"): tax *= 1.25
 	return int(tax)
 
 static func upkeep(v) -> int:
@@ -244,6 +250,9 @@ static func quote(v, key: String, good: String, amount: int) -> int:
 	if n.get("winter_food", false) and v.season() == 3 and good in Content.FOODS: want *= 1.2
 	var base: float = float(v.PRICES[good]) * want * (1.0 + 0.05 * relation_level(v, key))
 	if v.has_special("handel"): base *= 1.15
+	if researched(v, "marktrecht"): base *= 1.1
+	if researched(v, "handelsstrasse"): base *= 1.1
+	base *= 1.0 + 0.01 * int(v.research.get("meister_handel", 0))
 	if event_active(v, "markttag"): base *= 1.2
 	var s0: float = float(v.saturation.get(key, {}).get(good, 0.0))
 	var total := 0.0

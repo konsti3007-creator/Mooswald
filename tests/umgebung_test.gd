@@ -38,7 +38,16 @@ func _initialize() -> void:
 		verify(s.has(tag), "Prop table uses a known surrounding: %s" % tag)
 		for file in Content.SURROUND_PROPS[tag]: verify(file in Content.NATURE_FILES, "Prop picture is loaded: %s" % file)
 	for file in Content.NATURE_FILES: verify(FileAccess.file_exists("res://assets/painted/natur/%s.png" % file), "Nature picture exists: %s" % file)
-	for season in Content.TREE_SEASONS: verify(FileAccess.file_exists("res://assets/painted/baum/baum_%s.png" % season), "Tree picture exists: %s" % season)
+	var View = load("res://scripts/view/world_view.gd")
+	for sort in Content.TREE_SORTS:
+		for season in Content.TREE_SEASONS: verify(FileAccess.file_exists("res://assets/painted/baum/%s_%s.png" % [sort, season]), "Tree picture exists: %s %s" % [sort, season])
+	var grown := {}
+	for x in range(-3, 40):
+		for y in range(-3, 30):
+			var sort: int = View.tree_sort(Vector2i(x, y), Content.TREE_SORTS.size())
+			grown[sort] = grown.get(sort, 0) + 1
+	for i in range(Content.TREE_SORTS.size()): verify(grown.get(i, 0) > 100, "Tree sort %s grows in the forest (%d)" % [Content.TREE_SORTS[i], grown.get(i, 0)])
+	verify(grown.keys().max() < Content.TREE_SORTS.size() and grown.keys().min() >= 0, "Only known tree sorts")
 	for kind in Model.DEFS:
 		if Model.DEFS[kind].has("file"):
 			verify(Model.DEFS[kind].file in Content.NATURE_FILES and kind in Model.DECORATIONS, "Decoration %s has a loaded picture and no upgrade" % kind)
@@ -50,7 +59,6 @@ func _initialize() -> void:
 	var copy = Model.new()
 	verify(copy.restore(JSON.parse_string(JSON.stringify(d.serialize()))) and copy.count("Kristall") == 1, "Decorations are saved and loaded")
 	# Buildings fade into their night picture at dusk and back at dawn.
-	var View = load("res://scripts/view/world_view.gd")
 	verify(View.night_weight(12.0) == 0.0 and View.night_weight(17.0) == 0.0 and View.night_weight(7.0) == 0.0, "Daytime shows the day picture")
 	verify(View.night_weight(21.0) == 1.0 and View.night_weight(0.0) == 1.0 and View.night_weight(4.5) == 1.0, "Night shows the night picture")
 	verify(View.night_weight(19.2) > 0.0 and View.night_weight(19.2) < 1.0 and View.night_weight(5.8) > 0.0 and View.night_weight(5.8) < 1.0, "Dusk and dawn blend softly")

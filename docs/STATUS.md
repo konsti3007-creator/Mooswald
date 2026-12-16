@@ -10,12 +10,12 @@
 | 2 Felder und Angeln | Erledigt (0.6): 8 Sorten, überreif, Anglerhütte, Räucherkate. |
 | 3 Tiere | Erledigt (0.7): gemalte Laufbilder, vier Gehege, Käserei, Wildtiere. |
 | 4 Rohstoffe und Metall | Erledigt (1.0): Köhlerei, Lehmgrube, Töpferei, Bergwerk, Schmelze, Schmiede, Sandgrube, Glashütte, Weberei, Schmuckwerkstatt; Werkzeug als Bedarf (+20 % Werkstatt-Tempo, nutzt sich ab). |
-| 5 Forschung | Erledigt (1.0): Waldschule, Bibliothek, Universität, Akademie; 13 Forschungen in 7 Zweigen, 2 endlose Meisterforschungen. |
+| 5 Forschung | Erledigt (1.0): Waldschule, Bibliothek, Universität, Akademie; 18 Forschungen in 7 Zweigen, 4 endlose Meisterforschungen, 5 Großprojekte des Rathauses; alle kosten auch Münzen. |
 | 6 Gemeindekasse | Erledigt (1.0): Rathaus, Abgaben, Unterhalt, drei Kredite, Bonität, Pfändung ohne Spielende, Wünsche der Waldlinge, Dorffest. |
 | 7 Nachbardörfer | Erledigt (1.0): Handelskontor, 6 Dörfer mit eigener Nachfrage, Karawanen, Tauschware, Freundschaft, Handelsrouten, sinkende Preise bei Überangebot. |
 | 8 Endloser Inhalt | Erledigt (1.0): Ereignisse alle zwei Dorftage, Chronik mit 20 Einträgen und Dorfruf, 5 weitere Spezialisten (jetzt 13), zwei neue Gebiete mit eigener Natur (Hügelland, Moorwiesen). |
 | 9 Veröffentlichung | Weitgehend: „Zeig mir, wie“ und Kontext-Tipps, Hilfe je System, Oberflächen-Skalierung, Leistungsmessung großer Dörfer, regulärer Release-Export mit Exportvorlagen, Installations-Skript ohne Adminrechte. Offen: siehe unten. |
-| Minispiele | Erledigt (0.11, in 1.1 übernommen): Angeln, Schürfen, Backen, mit drei Schwierigkeitsstufen und Klängen. Berührung nur mit erzeugten Ereignissen geprüft, nicht auf einem echten Touchscreen. |
+| Minispiele | Erledigt (0.11, in 1.1 übernommen): Angeln, Schürfen, Backen, mit drei Schwierigkeitsstufen und Klängen. Berührung nur mit erzeugten Ereignissen geprüft, nicht auf einem echten Touchscreen. Spielerisch zu dünn; der Ausbauplan steht in [PLAN.md](PLAN.md), Abschnitt 12. |
 | Zusammenführung | 1.1.0 vereint 1.0 und 0.11 (siehe CHANGELOG). Gold und Edelsteine sind Handelsware und Baustoff der Kristalllaterne, aber keine Zutat der Schmuckwerkstatt. |
 
 ## Bewusst getroffene Entscheidungen (offene Fragen aus PLAN.md, Abschnitt 11)
@@ -30,7 +30,7 @@
 ## Bekannte Mängel
 
 1. Ab dem sechsten Waldling an derselben Stelle und beim Kreuzen unterwegs überlappen sich Träger.
-2. Im späten Spiel sammeln sich Münzen an: Der Bot hat nach zehn Spielstunden trotz 71 Dorffesten rund 67 000 Münzen (vor der Korrektur der Handelsaufträge 99 000). Ausgaben gibt es (Ausbauten, Gebiete, Dorffest, Meisterforschung, große Gebäude), die Feinabstimmung braucht menschliche Spieltests.
+2. Im späten Spiel sammeln sich Münzen an: Der Bot hat nach zehn Spielstunden trotz 71 Dorffesten rund 36 000 Münzen (vor Forschungskosten und Großprojekten 67 000). Ausgaben gibt es (Ausbauten, Gebiete, Dorffest, Meisterforschung, große Gebäude), die Feinabstimmung braucht menschliche Spieltests.
 3. Tiere haben nur eine Ansicht (schräg von vorn, gespiegelt); laufen sie von der Kamera weg, sieht man sie trotzdem von vorn.
 4. Bergleute, Lehm- und Sandgräber nutzen die Spitzhacken-Animation des Steinsammlers; Lehrkräfte und Schmiede nutzen vorhandene Werkstatt-Animationen.
 5. Tümpel und Hügelstufen sind nur gezeichnet: Waldlinge und Tiere laufen darüber hinweg. Die Bildrate im Winter und in sehr großen Dörfern ist nicht gemessen. Tiere haben nur eine Ansicht, auch wenn sie vom Betrachter weggehen.

@@ -1333,9 +1333,11 @@ func front_cells(c: Vector2i, id: int) -> Array[Vector2i]:
 	return result
 
 ## Tree picture of the current season; the next season fades in over it.
-func _tree(node: CanvasItem, rect: Rect2, tint: Color) -> void:
+func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i) -> void:
+	var sort := tree_sort(c, game.tree_sorts.size())
+	var pictures: Array = game.tree_sorts[sort]
 	# Lifted a little, so the dark crowns match the bright painted houses.
-	tint *= Color(1.12, 1.12, 1.0)
+	tint *= Color(1.12, 1.12, 1.0) if sort == 0 else Color(0.96, 0.92, 0.92)
 	# At night the trees sink back like the houses do into their night picture.
 	tint = tint.darkened(0.3 * night)
 	# The green cast that varies the trees must not colour the snow.
@@ -1343,9 +1345,14 @@ func _tree(node: CanvasItem, rect: Rect2, tint: Color) -> void:
 	var main := 0
 	for i in range(4):
 		if season_w[i] > season_w[main]: main = i
-	node.draw_texture_rect(game.trees[main], rect, false, tint)
+	node.draw_texture_rect(pictures[main], rect, false, tint)
 	for i in range(4):
-		if i != main and season_w[i] > 0.01: node.draw_texture_rect(game.trees[i], rect, false, Color(tint.r, tint.g, tint.b, season_w[i]))
+		if i != main and season_w[i] > 0.01: node.draw_texture_rect(pictures[i], rect, false, Color(tint.r, tint.g, tint.b, season_w[i]))
+
+## Which sort of tree grows on a cell: mostly the old oaks, in small groups others.
+static func tree_sort(c: Vector2i, sorts: int) -> int:
+	if posmod(c.x * 5 + c.y * 3, 7) < 2: return 0
+	return posmod(floori(c.x / 3.0) * 7 + floori(c.y / 3.0) * 11 + posmod(c.x * 3 + c.y, 5) / 3, sorts)
 
 func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -1383,12 +1390,13 @@ func _tree_scale(c: Vector2i) -> float:
 func _sprite_at(node: ObjectNode, c: Vector2i, kind: String, shift: Vector2, tint := Color.WHITE) -> void:
 	var rect := sprite_rect(kind, _tree_scale(c) if kind == "Baum" else 1.0)
 	rect.position += cell_pos(c) + shift
-	if kind == "Baum": _tree(node, rect, tint)
+	var key: String = game.look(kind, int(node.data.get("id", 0)))
+	if kind == "Baum": _tree(node, rect, tint, c)
 	else:
-		node.draw_texture_rect(game.art[kind], rect, false, tint)
-		if night > 0.0 and game.night_art.has(kind): node.draw_texture_rect(game.night_art[kind], rect, false, Color(1, 1, 1, night))
+		node.draw_texture_rect(game.art[key], rect, false, tint)
+		if night > 0.0 and game.night_art.has(key): node.draw_texture_rect(game.night_art[key], rect, false, Color(1, 1, 1, night))
 	node.rect = Rect2(rect.position + node.position, rect.size)
-	node.pick_tex = game.art[kind]
+	node.pick_tex = game.art[key]
 
 ## Darkness at the given hour: dusk from 18:30 to 20:00, dawn from 5:00 to 6:30.
 static func night_weight(hour: float) -> float:
@@ -1398,7 +1406,7 @@ static func night_weight(hour: float) -> float:
 func _sprite(node: ObjectNode, at: Vector2, kind: String, tint: Color, scale: float) -> void:
 	var rect := sprite_rect(kind, scale)
 	rect.position += at
-	if kind == "Baum": _tree(node, rect, tint)
+	if kind == "Baum": _tree(node, rect, tint, node.cell)
 	else: node.draw_texture_rect(game.art[kind], rect, false, tint)
 	node.rect = Rect2(rect.position + node.position, rect.size)
 
@@ -1426,7 +1434,7 @@ func _wild_tree(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	if shake != 0.0:
 		node.draw_set_transform(p, shake * 0.01, Vector2.ONE)
 		rect.position -= p
-	_tree(node, rect, tint)
+	_tree(node, rect, tint, node.cell)
 	node.draw_set_transform(Vector2.ZERO)
 	node.rect = Rect2(p - Vector2(size.x / 2, size.y - 17 * scale) + node.position, size)
 	# A chopping block beside a tree that is being worked.
@@ -1508,7 +1516,8 @@ func _paint_overlay(ci: CanvasItem) -> void:
 		if kind != "Weg" and game.art.has(kind):
 			var rect := sprite_rect(kind)
 			rect.position += cell_pos(hover)
-			ci.draw_texture_rect(game.art[kind], rect, false, Color(1, 1, 1, 0.55))
+			var id: int = v.buildings[game.moving].id if v.buildings.has(game.moving) else v.next_id
+			ci.draw_texture_rect(game.art[game.look(kind, id)], rect, false, Color(1, 1, 1, 0.55))
 	# How long until the harvest: at the mouse and at the selected bed.
 	var signs := [game.inspected]
 	if hover != game.inspected and not game.mode in ["Bauen", "Bewegen"]: signs.append(hover)

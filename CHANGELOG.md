@@ -2,6 +2,11 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Forschung kostet Münzen**: Alle Forschungen brauchen neben Wissen jetzt Münzen (150 bis 5000). Neu: Trockene Scheunen, Edle Zuchttiere, Gute Schuhe, Gemeindeordnung, Marktrecht und zwei weitere endlose Meisterforschungen (Lagerbau, Handel). Bereits Erforschtes bleibt.
+- **Großprojekte** (Dorfbuch, eigener Reiter, braucht das Rathaus): Großer Dorfbrunnen, Markthalle, Steinerne Handelsstraße, Uhrturm und das endlos erweiterbare Denkmal kosten 2500 bis 15 000 Münzen und viele Waren. Sie wirken im ganzen Dorf, sind auf der Karte aber noch nicht zu sehen.
+- **Tipp bei voller Kasse**: Wer mindestens 1500 Münzen gespart hat, liest als Tipp, wofür sie sich lohnen (Rathaus, Schule, Handelskontor, nächste Forschung).
+- **Verschiedene Häuser und Bäume**: Wurzelhäuschen gibt es in vier Fassungen, Anglerhütte, Forsthütte, Ofenstube und Sägemühle in drei; im Wald stehen neben den alten Eichen auch Birken, Tannen und Apfelbäume in allen vier Jahreszeiten.
+- **Plan für bessere Minispiele**: docs/PLAN.md, Abschnitt 12; Ziele für große Dörfer in Abschnitt 13.
 - **Weiterwachsen**: Beete und Beerengärten wachsen in echter Zeit weiter, auch wenn das Spiel geschlossen ist. Beim Öffnen steht da, wie lange du weg warst und was reif ist. In der Abwesenheit wird nichts überreif.
 - **Längere Wartezeiten**: Korn bleibt die schnelle Sorte (24 Sekunden); die anderen brauchen 2 Minuten (Karotten, Zwiebeln) bis 30 Minuten (Sonnenblumen) und 1 Stunde (Kürbisse) und bringen je Ernte entsprechend mehr.
 - **Ernten per Klick**: Ein reifes Beet anklicken erntet es sofort; sonst kommt wie bisher ein Waldling. Leere Beete sät der zweite Klick, damit man vorher die Sorte wählen kann. Passt die Ernte nicht ins Lager, bleibt sie stehen.

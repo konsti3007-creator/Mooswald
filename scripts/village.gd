@@ -162,7 +162,7 @@ func expand() -> bool:
 func capacity(k: String) -> int:
 	if k in UNCAPPED: return 1 << 30
 	_refresh_cache()
-	return _cache_storage + (60 if Society.researched(self, "regale") else 0)
+	return _cache_storage + (60 if Society.researched(self, "regale") else 0) + (80 if Society.researched(self, "markthalle") else 0) + 20 * int(research.get("meister_lager", 0))
 
 ## Storage room and specialists are asked many times per simulation step;
 ## they only change when the world changes (revision).
@@ -281,7 +281,7 @@ func grow_time(b: Dictionary) -> float:
 
 ## Seconds a ripe bed keeps its full harvest: its own growing time, at least a minute.
 func ripe_window(b: Dictionary) -> float:
-	return maxf(60.0, grow_time(b))
+	return maxf(60.0, grow_time(b)) * (3.0 if Society.researched(self, "haltbarkeit") else 1.0)
 
 func overripe(b: Dictionary) -> bool:
 	return b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > ripe_window(b)
@@ -846,7 +846,7 @@ func _step(delta: float) -> void:
 						if k == "werkzeug" and has_special("schmied"): amount += 1
 						if k == "wissen" and has_special("wissen"): amount += 1
 						if d.get("pen", false) and has_special("hirte"): amount += 1
-						if d.get("pen", false) and Society.researched(self, "zucht"): amount += 1
+						if d.get("pen", false) and Society.researched(self, "zucht"): amount += 2 if Society.researched(self, "edelzucht") else 1
 						amount = _add(k, amount)
 						produced[k] = produced.get(k,0) + amount
 					b.progress = maxf(0,b.progress-1)
