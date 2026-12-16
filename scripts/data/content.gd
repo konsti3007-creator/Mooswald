@@ -3,9 +3,9 @@ extends RefCounted
 ## natural positions and seasons. Balancing and new content are edited here;
 ## the simulation reads these tables. Positions use Vector2i, sizes too.
 
-const NAMES := {"holz":"Holz","stein":"Stein","nahrung":"Nahrung","getreide":"Korn","mehl":"Mehl","bretter":"Bretter","brot":"Brot","muenzen":"Münzen","beeren":"Beeren","honig":"Honig","marmelade":"Marmelade","karotten":"Karotten","kartoffeln":"Kartoffeln","kohl":"Kohl","zwiebeln":"Zwiebeln","kuerbis":"Kürbisse","flachs":"Flachs","sonnenblumen":"Sonnenblumen","fisch":"Fisch","raeucherfisch":"Räucherfisch","eier":"Eier","wolle":"Wolle","milch":"Milch","kaese":"Käse","kohle":"Holzkohle","erz":"Erz","lehm":"Lehm","sand":"Sand","barren":"Barren","werkzeug":"Werkzeug","ziegel":"Ziegel","glas":"Glas","stoff":"Stoff","schmuck":"Schmuck","wissen":"Wissen","gold":"Gold","edelstein":"Edelsteine","tomaten":"Tomaten","erdbeeren":"Erdbeeren","kraeuter":"Kräuter","forelle":"Forellen","hecht":"Hechte"}
+const NAMES := {"holz":"Holz","stein":"Stein","nahrung":"Nahrung","getreide":"Korn","mehl":"Mehl","bretter":"Bretter","brot":"Brot","muenzen":"Münzen","beeren":"Beeren","honig":"Honig","marmelade":"Marmelade","karotten":"Karotten","kartoffeln":"Kartoffeln","kohl":"Kohl","zwiebeln":"Zwiebeln","kuerbis":"Kürbisse","flachs":"Flachs","sonnenblumen":"Sonnenblumen","fisch":"Fisch","raeucherfisch":"Räucherfisch","eier":"Eier","wolle":"Wolle","milch":"Milch","kaese":"Käse","kohle":"Holzkohle","erz":"Erz","lehm":"Lehm","sand":"Sand","barren":"Barren","werkzeug":"Werkzeug","ziegel":"Ziegel","glas":"Glas","stoff":"Stoff","schmuck":"Schmuck","wissen":"Wissen","gold":"Gold","edelstein":"Edelsteine","tomaten":"Tomaten","erdbeeren":"Erdbeeren","kraeuter":"Kräuter","forelle":"Forellen","hecht":"Hechte","aepfel":"Äpfel","kirschen":"Kirschen","pflaumen":"Pflaumen"}
 
-const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, "bretter":0, "brot":0, "muenzen":220, "beeren":0, "honig":0, "marmelade":0, "karotten":0, "kartoffeln":0, "kohl":0, "zwiebeln":0, "kuerbis":0, "flachs":0, "sonnenblumen":0, "fisch":0, "raeucherfisch":0, "eier":0, "wolle":0, "milch":0, "kaese":0, "kohle":0, "erz":0, "lehm":0, "sand":0, "barren":0, "werkzeug":0, "ziegel":0, "glas":0, "stoff":0, "schmuck":0, "wissen":0, "gold":0, "edelstein":0, "tomaten":0, "erdbeeren":0, "kraeuter":0, "forelle":0, "hecht":0}
+const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, "bretter":0, "brot":0, "muenzen":220, "beeren":0, "honig":0, "marmelade":0, "karotten":0, "kartoffeln":0, "kohl":0, "zwiebeln":0, "kuerbis":0, "flachs":0, "sonnenblumen":0, "fisch":0, "raeucherfisch":0, "eier":0, "wolle":0, "milch":0, "kaese":0, "kohle":0, "erz":0, "lehm":0, "sand":0, "barren":0, "werkzeug":0, "ziegel":0, "glas":0, "stoff":0, "schmuck":0, "wissen":0, "gold":0, "edelstein":0, "tomaten":0, "erdbeeren":0, "kraeuter":0, "forelle":0, "hecht":0, "aepfel":0, "kirschen":0, "pflaumen":0}
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
@@ -60,6 +60,10 @@ const DEFS := {
 	"Blumenbeet":{"label":"Wiesenblumen", "category":"Natur", "size":Vector2i.ONE, "cost":{"muenzen":6}, "level":1},
 	"Imkerei":{"label":"Sonnenimkerei", "category":"Handwerk", "size":Vector2i(2,2), "cost":{"bretter":12,"stein":8,"muenzen":55}, "level":4, "duration":20.0, "input":{}, "output":{"honig":3}},
 	"Beeren":{"label":"Beerengarten", "category":"Ernte", "size":Vector2i.ONE, "cost":{"holz":6,"muenzen":12}, "level":3, "duration":30.0, "harvest":{"beeren":5,"nahrung":2}},
+	# Fruit trees bear again and again without sowing; "tree" names their pictures in assets/painted/baum.
+	"Apfelbaum":{"label":"Apfelbaum", "category":"Ernte", "size":Vector2i.ONE, "cost":{"holz":10,"muenzen":40}, "level":4, "duration":900.0, "harvest":{"aepfel":30,"nahrung":20}, "tree":"apfel"},
+	"Kirschbaum":{"label":"Kirschbaum", "category":"Ernte", "size":Vector2i.ONE, "cost":{"holz":10,"muenzen":60}, "level":6, "duration":600.0, "harvest":{"kirschen":20,"nahrung":6}, "tree":"kirsche"},
+	"Pflaumenbaum":{"label":"Pflaumenbaum", "category":"Ernte", "size":Vector2i.ONE, "cost":{"holz":10,"muenzen":90}, "level":8, "duration":1800.0, "harvest":{"pflaumen":40,"nahrung":20}, "tree":"pflaume"},
 	"Kochhaus":{"label":"Marmeladenküche", "category":"Handwerk", "size":Vector2i(2,2), "cost":{"bretter":16,"stein":14,"muenzen":75}, "level":4, "duration":18.0, "input":{"honig":2,"beeren":4}, "output":{"marmelade":3}},
 	"Gasthaus":{"label":"Gasthaus zum Blätterdach", "category":"Wohnen", "size":Vector2i(2,2), "cost":{"bretter":24,"stein":20,"muenzen":110}, "level":5, "duration":24.0, "input":{"brot":2,"marmelade":1}, "output":{"muenzen":30,"nahrung":2}},
 	"Bank":{"label":"Waldliege", "category":"Natur", "size":Vector2i.ONE, "cost":{"bretter":2,"muenzen":8}, "level":2},
@@ -82,7 +86,7 @@ const DEFS := {
 
 const SPECIALISTS := {
 	"holz":{"name":"Birka","role":"Holzmeisterin","effect":"Holzfäller tragen 2 Holz mehr pro Gang.","job":"Forsthaus","palette":5,"sign":"axe"},
-	"garten":{"name":"Ilvi","role":"Gärtnerin","effect":"Kornbeete und Beerengärten wachsen 20 % schneller.","job":"","palette":6,"sign":"sprout"},
+	"garten":{"name":"Ilvi","role":"Gärtnerin","effect":"Beete, Beerengärten und Obstbäume wachsen 20 % schneller.","job":"","palette":6,"sign":"sprout"},
 	"stein":{"name":"Kolbo","role":"Steinkundiger","effect":"Steinsammler tragen 2 Stein mehr; Findlinge wachsen schneller nach.","job":"Steinbruch","palette":7,"sign":"pick"},
 	"bau":{"name":"Zimmerling","role":"Baumeister","effect":"Ausbauten kosten 20 % weniger.","job":"Saegewerk","palette":8,"sign":"hammer"},
 	"brot":{"name":"Mehlwin","role":"Bäcker","effect":"Jede Ofenstube backt 1 Brot mehr pro Durchgang.","job":"Baeckerei","palette":9,"sign":"bread"},
@@ -144,7 +148,10 @@ const TINTS := {
 const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "neighbour": ["blumenkuebel"], "rock": ["steine_klein"]}
 const NATURE_FILES := ["leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
 	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
-const TREE_SORTS := ["baum", "birke", "tanne", "apfel"]
+const TREE_SORTS := ["baum", "birke", "tanne", "apfel"]  # grow wild
+const ORCHARD_SORTS := ["kirsche", "pflaume"]  # only planted
+## A wild apple tree can be picked once a year, in summer or autumn.
+const WILD_APPLES := {"aepfel": 4, "nahrung": 2}
 const TREE_SEASONS := ["fruehling", "sommer", "herbst", "winter"]
 
 ## Land the village can buy, in this order.
@@ -158,7 +165,7 @@ const AREAS := [
 ## Display groups for the stock overview.
 const RESOURCE_GROUPS := [
 	["Rohstoffe", ["holz", "stein"]],
-	["Ernte", ["getreide", "beeren", "honig", "karotten", "kartoffeln", "kohl", "zwiebeln", "kuerbis", "flachs", "sonnenblumen", "tomaten", "erdbeeren", "kraeuter"]],
+	["Ernte", ["getreide", "beeren", "honig", "karotten", "kartoffeln", "kohl", "zwiebeln", "kuerbis", "flachs", "sonnenblumen", "tomaten", "erdbeeren", "kraeuter", "aepfel", "kirschen", "pflaumen"]],
 	["Fang", ["fisch", "forelle", "hecht", "raeucherfisch"]],
 	["Tiere", ["eier", "wolle", "milch", "kaese"]],
 	["Waren", ["bretter", "mehl", "brot", "marmelade", "stoff"]],
@@ -190,7 +197,7 @@ const WISH_TEXTS := {
 	"kohle": "Holzkohle für die Schmiedefeuer", "erz": "Erz für den Glockengießer", "lehm": "Lehm für den Ofenbau", "sand": "Sand für die Wege im Park",
 	"barren": "Barren für neue Beschläge", "werkzeug": "Werkzeug für die Nachbarn", "ziegel": "Ziegel für den Glockenturm", "glas": "Glas für die Laternen",
 	"stoff": "Stoff für Festtagskleider", "schmuck": "Schmuck für das Brautpaar",
-	"tomaten": "Tomaten für die Sommerküche", "erdbeeren": "Erdbeeren für den Kuchen", "kraeuter": "Kräuter für den Heiltee", "forelle": "Forellen für das Festmahl",
+	"tomaten": "Tomaten für die Sommerküche", "erdbeeren": "Erdbeeren für den Kuchen", "kraeuter": "Kräuter für den Heiltee", "aepfel": "Äpfel für den Bratapfelabend", "kirschen": "Kirschen für den Sonntagskuchen", "pflaumen": "Pflaumen für das Mus", "forelle": "Forellen für das Festmahl",
 }
 ## Crops for the field beds: grow time (s), harvest, seed cost, unlock
 ## level, harvest animation ("reap" = sickle, "dig" = kneel and pull).
@@ -240,7 +247,7 @@ const FOODS := ["brot", "fisch", "raeucherfisch", "kaese", "eier", "milch", "mar
 ## village, an optional earlier research. "repeat" = endless master levels.
 ## "coins" and "goods" are paid on top; coins rise with each repeated level.
 const RESEARCH := {
-	"bewaesserung": {"label": "Bewässerung", "branch": "Landwirtschaft", "cost": 20, "coins": 150, "needs": "Schule", "text": "Beete und Beerengärten wachsen 15 % schneller."},
+	"bewaesserung": {"label": "Bewässerung", "branch": "Landwirtschaft", "cost": 20, "coins": 150, "needs": "Schule", "text": "Beete, Beerengärten und Obstbäume wachsen 15 % schneller."},
 	"fruchtwechsel": {"label": "Fruchtwechsel", "branch": "Landwirtschaft", "cost": 60, "coins": 800, "needs": "Bibliothek", "after": "bewaesserung", "text": "Jedes Beet bringt 1 Stück mehr je Ausbaustufe."},
 	"saegen": {"label": "Bügelsägen", "branch": "Forst und Bergbau", "cost": 20, "coins": 150, "needs": "Schule", "text": "Holzfäller tragen 2 Holz mehr."},
 	"stollen": {"label": "Tiefe Stollen", "branch": "Forst und Bergbau", "cost": 60, "coins": 800, "needs": "Bibliothek", "after": "saegen", "text": "Bergwerk und Gruben liefern 2 Stück mehr je Gang."},
@@ -263,7 +270,7 @@ const RESEARCH := {
 	"meister_lager": {"label": "Meisterschaft im Lagerbau", "branch": "Meisterforschung", "cost": 100, "coins": 1000, "needs": "Akademie", "repeat": true, "text": "Je Stufe +20 Lagerplatz je Ware."},
 	"meister_handel": {"label": "Meisterschaft im Handel", "branch": "Meisterforschung", "cost": 100, "coins": 1000, "needs": "Akademie", "repeat": true, "text": "Je Stufe zahlen Nachbardörfer 1 % mehr."},
 	# Large village projects of the town hall: coins and many goods instead of knowledge.
-	"grosser_brunnen": {"label": "Großer Dorfbrunnen", "branch": "Großprojekte", "cost": 0, "coins": 2500, "goods": {"stein": 100, "ziegel": 60}, "xp": 300, "needs": "Rathaus", "text": "Beete und Beerengärten wachsen 10 % schneller."},
+	"grosser_brunnen": {"label": "Großer Dorfbrunnen", "branch": "Großprojekte", "cost": 0, "coins": 2500, "goods": {"stein": 100, "ziegel": 60}, "xp": 300, "needs": "Rathaus", "text": "Beete, Beerengärten und Obstbäume wachsen 10 % schneller."},
 	"markthalle": {"label": "Markthalle", "branch": "Großprojekte", "cost": 0, "coins": 6000, "goods": {"bretter": 150, "ziegel": 100, "glas": 40}, "xp": 600, "needs": "Rathaus", "after": "grosser_brunnen", "text": "+80 Lagerplatz je Ware."},
 	"handelsstrasse": {"label": "Steinerne Handelsstraße", "branch": "Großprojekte", "cost": 0, "coins": 10000, "goods": {"stein": 200, "ziegel": 150, "werkzeug": 40}, "xp": 1000, "needs": "Rathaus", "after": "markthalle", "text": "Nachbardörfer zahlen 10 % mehr."},
 	"uhrturm": {"label": "Uhrturm", "branch": "Großprojekte", "cost": 0, "coins": 15000, "goods": {"ziegel": 200, "barren": 80, "glas": 60}, "xp": 1500, "needs": "Rathaus", "after": "handelsstrasse", "text": "Alle Werkstätten arbeiten 10 % schneller."},
@@ -336,7 +343,7 @@ const ACHIEVEMENTS := [
 ]
 
 ## Unit prices of the travelling merchant.
-const PRICES := {"schmuck": 45, "werkzeug": 16, "glas": 14, "barren": 11, "stoff": 10, "ziegel": 6, "kohle": 3, "erz": 3, "sand": 2, "lehm": 2, "kaese": 9, "wolle": 4, "eier": 3, "milch": 3, "marmelade": 10, "raeucherfisch": 7, "honig": 6, "kuerbis": 5, "brot": 8, "bretter": 4, "mehl": 4, "kohl": 3, "flachs": 3, "sonnenblumen": 3, "fisch": 3, "beeren": 3, "karotten": 2, "kartoffeln": 2, "zwiebeln": 2, "getreide": 2, "holz": 1, "stein": 1, "hecht": 14, "forelle": 6, "erdbeeren": 4, "tomaten": 3, "kraeuter": 4, "edelstein": 18, "gold": 10}
+const PRICES := {"schmuck": 45, "werkzeug": 16, "glas": 14, "barren": 11, "stoff": 10, "ziegel": 6, "kohle": 3, "erz": 3, "sand": 2, "lehm": 2, "kaese": 9, "wolle": 4, "eier": 3, "milch": 3, "marmelade": 10, "raeucherfisch": 7, "honig": 6, "kuerbis": 5, "brot": 8, "bretter": 4, "mehl": 4, "kohl": 3, "flachs": 3, "sonnenblumen": 3, "fisch": 3, "beeren": 3, "karotten": 2, "kartoffeln": 2, "zwiebeln": 2, "getreide": 2, "holz": 1, "stein": 1, "hecht": 14, "forelle": 6, "erdbeeren": 4, "tomaten": 3, "kraeuter": 4, "edelstein": 18, "gold": 10, "aepfel": 3, "kirschen": 5, "pflaumen": 4}
 
 const WISH_BUILD := ["Huehnerhof", "Haus", "Feld", "Beeren", "Laterne", "Blumenbeet", "Bank", "Brunnen", "Strauch", "Wildbaum", "Lager"]
 

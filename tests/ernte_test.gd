@@ -27,6 +27,7 @@ func _initialize() -> void:
 	by_hand()
 	saving()
 	offline()
+	orchard()
 	await click_harvest()
 	await free_roads()
 	await real_clock()
@@ -171,6 +172,51 @@ func offline() -> void:
 		v.buildings[Vector2i(8, 6)].tier = 3
 		verify(v.harvest_yield(v.buildings[Vector2i(8, 6)]).values()[0] <= Model.BASE_STORAGE, "A full-grown bed of %s fits into an empty store" % k)
 
+## Fruit trees: bear again and again, keep growing offline, never spoil; wild
+## apple trees give their apples once a year.
+func orchard() -> void:
+	for kind in ["Apfelbaum", "Kirschbaum", "Pflaumenbaum"]:
+		var d: Dictionary = Model.DEFS[kind]
+		var good: String = d.harvest.keys()[0]
+		var v = village()
+		v.resources.holz = 100
+		var at := Vector2i(8, 6)
+		verify(v.place(at, kind), "%s can be planted" % kind)
+		var tree: Dictionary = v.buildings[at]
+		verify(not v.harvest(at) and v.resources[good] == 0, "%s bears nothing at first" % kind)
+		verify(v.grow_offline(d.duration * 0.9) == 0 and v.grow_offline(d.duration * 0.2) == 1, "%s ripens while the game is closed" % kind)
+		v.tick(1.0)
+		tree.ripe_time = d.duration * 5.0
+		for round in range(2):
+			tree.progress = 1.0
+			verify(v.harvest(at) and v.resources[good] == int(d.harvest[good]) * (round + 1) and tree.progress == 0.0, "%s: full harvest again and again" % kind)
+		tree.tier = 3
+		verify(v.harvest_yield(tree)[good] <= Model.BASE_STORAGE, "%s: the largest harvest fits into an empty store" % kind)
+		tree.tier = 1
+		tree.progress = 1.0
+		v.insert(Vector2i(4, 6), "Haus")
+		for i in range(900):
+			v.tick(0.1)
+			if v.resources[good] > int(d.harvest[good]) * 2: break
+		verify(v.resources[good] == int(d.harvest[good]) * 3, "%s: a woodling picks and delivers" % kind)
+		var old: Dictionary = v.serialize()
+		for k in ["aepfel", "kirschen", "pflaumen"]: old.resources.erase(k)
+		verify(Model.new().restore(JSON.parse_string(JSON.stringify(old))), "A save without fruit still loads")
+	var w = village()
+	var spot := Vector2i(-1, -1)
+	for y in range(3, 12):
+		for x in range(3, 12):
+			if Model.Content.TREE_SORTS[Model.tree_sort(Vector2i(x, y))] == "apfel": spot = Vector2i(x, y)
+	w.insert(spot, "Wildbaum")
+	verify(w.wild_apples(spot) and w.harvest(spot) and w.resources.aepfel == 4, "Wild apples are picked in summer")
+	verify(not w.wild_apples(spot) and not w.harvest(spot) and w.resources.aepfel == 4, "Only once a year")
+	var again = Model.new()
+	verify(again.restore(JSON.parse_string(JSON.stringify(w.serialize()))) and not again.wild_apples(spot), "Saving does not bring the apples back")
+	w.elapsed += Model.SEASON_LENGTH * 4
+	verify(w.wild_apples(spot) and w.harvest_all() and w.resources.aepfel == 8, "Next year the tree bears again")
+	w.elapsed += Model.SEASON_LENGTH * 2
+	verify(not w.wild_apples(spot), "No apples in winter")
+
 ## Left click in the running game, through the real input handler.
 func click_harvest() -> void:
 	var game = load("res://main.tscn").instantiate()
@@ -190,6 +236,9 @@ func click_harvest() -> void:
 	await _click(game, Vector2i(8, 6))
 	verify(game.inspected == Vector2i(8, 6) and bed.progress == 0.5, "A growing bed only shows its information")
 	bed.progress = 1.0
+	v.insert(Vector2i(16, 10), "Kirschbaum", 1.0)
+	await _click(game, Vector2i(16, 10))
+	verify(v.resources.kirschen == 20, "One click picks the ripe cherry tree")
 	await _click(game, Vector2i(8, 6))
 	verify(v.resources.getreide > grain and bed.progress == 0.0 and bed.sown, "One click harvests the ripe bed")
 	other.sown = false

@@ -69,10 +69,10 @@ const LOOPS := {"chop": HITS_TREE, "mine": HITS_ROCK, "reap": 3, "pick": 3, "sow
 const STATE_LABEL := {
 	"idle": "Ruht", "rest": "Erholt sich zu Hause", "stroll": "Schlendert",
 	"wood": "Holzfäller", "stone": "Steinsammler", "plant": "Pflanzt einen Baum",
-	"reap": "Erntet ein Beet", "berries": "Pflückt Beeren", "sow": "Sät aus",
+	"reap": "Erntet ein Beet", "berries": "Pflückt Früchte", "sow": "Sät aus",
 	"tend": "Gießt ein Beet", "fetch": "Holt Waren", "work": "Arbeitet", "fish": "Angelt",
 }
-const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "stone", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg"}
+const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "stone", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries"}
 const SOURCES := {
 	"holz": ["Forsthaus", "Haus"], "stein": ["Steinbruch", "Haus"], "getreide": ["Haus", "Muehle"],
 	"mehl": ["Muehle", "Haus"], "brot": ["Baeckerei", "Haus"], "honig": ["Imkerei", "Haus"],
@@ -496,7 +496,7 @@ static func _job_fields(v, r: Dictionary) -> bool:
 			elif not b.sown:
 				if v.afford({"muenzen": v.CROPS.get(b.get("next_crop", "korn"), v.CROPS.korn).seed}): kind = "sow"
 			elif not b.get("tended", false) and b.progress < 0.7: kind = "tend"
-		elif b.type == "Beeren" and b.progress >= 1.0 and _harvest_fits(v, b):
+		elif v.DEFS[b.type].has("harvest") and b.progress >= 1.0 and _harvest_fits(v, b):
 			kind = "berries"
 		if kind == "" or b.paused or v.reserved.has("b%d" % b.id): continue
 		var priority: float = {"reap": 0.0, "berries": 0.0, "sow": 6.0, "tend": 14.0}[kind]

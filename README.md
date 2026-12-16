@@ -119,6 +119,9 @@ Symbole über Gebäuden: **?** kein Waldling frei · **…** wartet auf Waren ·
 | Ziegenweide (3 × 3) | Hirtin füttert | 1 Korn → 3 Milch, 24 s |
 | Käserei | Waldling holt Milch | 3 Milch → 2 Käse + 3 Nahrung, 20 s |
 | Beerengarten | Helfer pflücken | 5 Beeren, 2 Nahrung |
+| Apfelbaum | Helfer pflücken | 30 Äpfel, 20 Nahrung, alle 15 min |
+| Kirschbaum | Helfer pflücken | 20 Kirschen, 6 Nahrung, alle 10 min |
+| Pflaumenbaum | Helfer pflücken | 40 Pflaumen, 20 Nahrung, alle 30 min |
 | Forsthütte | Holzfäller, Umkreis 8 Felder | 8 Holz pro Gang, pflanzt nach |
 | Kieselsammler | Steinsammler an Findlingen, sonst Felswand | 5 (bzw. 3) Stein pro Gang |
 | Sägemühle | Waldling holt Holz | 6 Holz → 4 Bretter, 14 s |

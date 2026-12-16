@@ -69,7 +69,7 @@ WINDOWS = {
     "Universitaet": [(118, 120, 7, 17), (266, 123, 6, 16), (112, 197, 8, 21, 1), (224, 210, 12, 21, 1), (266, 193, 8, 20), (169, 195, 6, 9), (246, 193, 6, 9)],
     "Weberei": [(112, 140, 7, 11), (195, 140, 10, 13), (257, 145, 9, 10), (256, 205, 9, 10), (297, 203, 8, 10), (137, 195, 6, 8)],
 }
-TREES = {"birke": "Baum_birke_1", "tanne": "Baum_tanne_1", "apfel": "Baum_apfel_1"}
+TREES = {"birke": "Baum_birke_1", "tanne": "Baum_tanne_1", "apfel": "Baum_apfel_1", "kirsche": "Baum_kirsche_2", "pflaume": "Baum_pflaume_2"}
 
 def hsv(rgb):
     top, low = rgb.max(2), rgb.min(2)
@@ -123,14 +123,26 @@ for target, name in TREES.items():
     leaf = N.gaussian_filter((((hue > 45) & (hue < 170) & (sat > .18)) * 1.0), .8)[..., None]
     crown = leaf * np.clip((.80 - height) * 12, 0, 1)[:, None, None]
     grey = rgb.mean(2, keepdims=True)
-    # Apples hang only in summer and autumn: blossom in spring, snow in winter.
-    apple = (((hue < 40) | (hue > 335)) & (sat > .55) & (val > .25) & (height < .49)[:, None]) * 1.0 if target == "apfel" else np.zeros_like(val)
-    apple = N.gaussian_filter(N.binary_dilation(apple > 0, iterations=2) * 1.0, .7)[..., None]
+    # Fruit: green while unripe; the ripe colour is a layer of its own for the game.
+    fruity = target in ("apfel", "kirsche", "pflaume")
+    if target == "pflaume": ripe = (hue > 195) & (hue < 345) & (sat > .10) & (height < .52)[:, None]
+    # The cherry trunk is reddish too: only pure red or brightly lit orange is a cherry.
+    elif target == "kirsche": ripe = ((hue < 12) | (hue > 335) | ((hue < 26) & (val > .62))) & (sat > .68) & (height < .60)[:, None]
+    else: ripe = ((hue < 40) | (hue > 335)) & (sat > .55) & (height < .49)[:, None]
+    apple = ripe & (val > .12) & fruity
+    apple = N.gaussian_filter(N.binary_dilation(N.binary_opening(apple, np.ones((2, 2))), iterations=1) * 1.0, .7)[..., None]
+    full = rgb
+    if fruity:
+        save(full, alpha, "assets/painted/baum/%s_reif.png" % target)
+        save(full * 1.3, alpha * apple[..., 0], "assets/painted/baum/%s_fruechte.png" % target)
+        light = val[..., None] * (1.25 if target == "pflaume" else .95)
+        rgb = rgb * (1 - apple) + np.clip(light * np.array([.62, .86, .30]), 0, 1) * apple
+        grey = rgb.mean(2, keepdims=True)
     def tinted(color, part): return rgb * (1 - part) + np.clip(grey * 1.55 * np.array(color), 0, 1) * part
     if target == "tanne": spring, autumn = tinted([.92, 1.25, .55], leaf * .35), tinted([.85, 1.0, .5], leaf * .3)
     else:
-        part = np.maximum(crown * .85, apple); spring = rgb * (1 - part) + np.array([1.0, .86, .92]) * (.5 + .6 * grey) * part if target == "apfel" else tinted([.95, 1.3, .5], crown * .6)
-        autumn = tinted([1.45, 1.1, .25] if target == "birke" else [1.5, .78, .25], crown * .9)
+        part = np.maximum(crown * .85, apple); spring = rgb * (1 - part) + np.array([1.0, .84, .91]) * np.clip(.62 + .75 * grey, 0, 1) * part if fruity else tinted([.95, 1.3, .5], crown * .6)
+        autumn = tinted([1.45, 1.1, .25] if target == "birke" or fruity else [1.5, .78, .25], crown * .9 * (1 - apple))
     # Snow lies on everything that faces up (brighter than what is below it).
     up = np.clip((N.gaussian_filter(val, 1) - N.shift(N.gaussian_filter(val, 1), (-5, 0), order=1)) * 5 + .45, 0, 1)
     snow = np.clip(np.maximum(leaf[..., 0] * (.35 + .65 * up), apple[..., 0] * .9), 0, 1)[..., None]

@@ -99,6 +99,7 @@ var ui_layer: CanvasLayer
 var mini_button: Button
 var minigame: Control
 var trees: Array = []  # tree picture per season (spring, summer, autumn, winter)
+var tree_fruits: Array = []  # per sort: the ripe fruit to draw over any season, or null
 var tree_sorts: Array = []  # per sort: four season pictures; the first one is `trees`
 var nature: Dictionary = {}  # small nature pictures by file name
 var looks: Dictionary = {}  # kind -> picture keys of its versions
@@ -136,7 +137,10 @@ func _ready() -> void:
 	art.Feld = load("res://assets/painted/feld/beet.png")
 	art.Beeren = load("res://assets/painted/feld/beerengarten.png")
 	own_art.Beeren = true
-	for sort in Content.TREE_SORTS: tree_sorts.append(Content.TREE_SEASONS.map(func(season): return load("res://assets/painted/baum/%s_%s.png" % [sort, season])))
+	for sort in Content.TREE_SORTS + Content.ORCHARD_SORTS:
+		var fruit := "res://assets/painted/baum/%s_fruechte.png" % sort
+		tree_fruits.append(load(fruit) if ResourceLoader.exists(fruit) else null)
+		tree_sorts.append(Content.TREE_SEASONS.map(func(season): return load("res://assets/painted/baum/%s_%s.png" % [sort, season])))
 	trees = tree_sorts[0]
 	for file in Content.NATURE_FILES: nature[file] = load("res://assets/painted/natur/%s.png" % file)
 	art.Baum = trees[1]
@@ -152,6 +156,9 @@ func _ready() -> void:
 		art[Model.SPECIAL_HOUSES[index]] = house_tex
 	for kind in Model.DEFS:
 		if Model.DEFS[kind].has("file"): art[kind] = nature[Model.DEFS[kind].file]
+		if Model.DEFS[kind].has("tree"):
+			art[kind] = load("res://assets/painted/baum/%s_reif.png" % Model.DEFS[kind].tree)
+			own_art[kind] = true
 		# A building's own picture replaces the borrowed one (and its colour cast and sign).
 		var own := "res://assets/painted/haus/%s.png" % kind
 		if ResourceLoader.exists(own):
@@ -438,7 +445,7 @@ func _setup_ui() -> void:
 	for cat in CATEGORIES:
 		cat_buttons[cat] = _icon_button(CATEGORY_ICONS[cat], "Baumenü: " + cat, left, func(): open_drawer(cat))
 	left.add_child(HSeparator.new())
-	_icon_button("ernten", "Alle reifen Beete und Beerengärten sofort ernten", left, func(): village.harvest_all(); _update_ui())
+	_icon_button("ernten", "Alle reifen Beete, Beerengärten und Obstbäume sofort ernten", left, func(): village.harvest_all(); _update_ui())
 	_icon_button("sammeln", "Waldspaziergang: Holz, Stein, Nahrung und Münzen sammeln", left, func(): village.gather(); _update_ui())
 	_icon_button("verkaufen", "Händler: die vollste Ware verkaufen", left, func(): village.sell(); _update_ui())
 	# --- fold-out build menu
@@ -771,6 +778,7 @@ func _summary(kind: String) -> String:
 		"Schafweide": return "Schafe: 2 Korn → 3 Wolle"
 		"Ziegenstall": return "Ziegen: 1 Korn → 3 Milch"
 		"Eselstall": return "Lasten bremsen nicht mehr"
+	if d.has("tree"): return "Alle %d Minuten: %s" % [int(d.duration / 60), _cost(d.harvest)]
 	if d.has("gather"): return "Liefert %s je Arbeitsgang" % Model.NAMES[d.gather]
 	if d.has("output"):
 		var ins := _cost(d.input) if not d.input.is_empty() else "Wiese"
@@ -803,6 +811,7 @@ func _describe(kind: String) -> String:
 		"Bergwerk": text += "\nEin Waldling schürft hier Erz: %d je Gang, im Hügelland 2 mehr. Manchmal findet er dabei Gold, seltener einen Edelstein: wertvolle Handelsware, die Kristalllaterne braucht einen Edelstein." % Residents.LOAD_DIG
 		"Lehmgrube", "Sandgrube": text += "\nEin Waldling gräbt hier %s: %d je Gang." % [Model.NAMES[d.gather], Residents.LOAD_DIG]
 		_:
+			if d.has("tree"): text += "\nTrägt etwa alle %d Minuten %s, ganz ohne Aussaat. Im Winter reift das Obst langsamer. Wächst auch weiter, wenn das Spiel geschlossen ist." % [int(d.duration / 60), _cost(d.harvest)]
 			if d.has("output"): text += "\n%s → %s, %d Sekunden. Braucht einen Waldling." % [_cost(d.input) if not d.input.is_empty() else "Wiese", _cost(d.output), int(d.duration)]
 	return text
 
@@ -974,11 +983,12 @@ func _update_building_panel() -> void:
 			else: text += "Reif in %s%s" % [_real_time(village.time_left(b)), " · gegossen" if b.get("tended",false) else ""]
 			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 			text += "\nNächste Aussaat: %s" % Model.CROPS[b.get("next_crop","korn")].label
-		"Beeren":
+		"Beeren", "Apfelbaum", "Kirschbaum", "Pflaumenbaum":
 			text += "Reif! Anklicken erntet sofort, sonst kommt ein freier Waldling." if b.progress >= 1.0 else "Reif in %s" % _real_time(village.time_left(b))
 			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 		"Wildbaum":
 			text = "Waldbaum\n" + ("Holz für %d Gänge." % b.stock if b.stock > 0 else "Wächst nach: %d%%" % int(b.progress*100))
+			if village.wild_apples(inspected): text += "\nTrägt wilde Äpfel: anklicken zum Pflücken."
 		"Felsen":
 			text = "Findling\nStein für %d Gänge. Wächst langsam nach." % b.stock
 		"Haus":
@@ -1014,7 +1024,7 @@ func _update_building_panel() -> void:
 				text += "Ein schöner Ort für deine Waldlinge."
 	if b.tier < 3 and not b.type in Model.DECORATIONS: text += "\n\nNächster Ausbau: %s" % _cost(village.upgrade_cost(inspected))
 	if state == "full": text += "\nLager voll: Baue oder erweitere eine Vorratsscheune oder verkaufe Waren."
-	if state == "full" and b.type in Model.FIELD_TYPES: text += " Rechtsklick erntet trotzdem, der Überschuss geht verloren."
+	if state == "full" and d.has("harvest"): text += " Rechtsklick erntet trotzdem, der Überschuss geht verloren."
 	detail.text = text
 
 ## Minutes and seconds, e.g. 0:24.
@@ -1028,9 +1038,11 @@ func _real_time(seconds: float) -> String:
 	if village.speed == 0: return _clock(seconds) + " (Pause)"
 	return _clock(seconds / village.speed)
 
-## Short state of a bed or berry garden for the sign at the mouse.
+## Short state of a bed, berry garden or fruit tree for the sign at the mouse; empty for anything else.
 func harvest_text(b: Dictionary) -> String:
-	var label: String = village.crop_of(b).label if b.type == "Feld" else "Beeren"
+	if village.wild_apples(village.anchor_of(b.id)): return "Wilde Äpfel: reif!"
+	if not Model.DEFS[b.type].has("harvest"): return ""
+	var label: String = village.crop_of(b).label if b.type == "Feld" else Model.NAMES[Model.DEFS[b.type].harvest.keys()[0]]
 	if not b.get("sown", true): return "Wartet auf Aussaat"
 	if b.progress < 1.0: return "%s: reif in %s" % [label, _real_time(village.time_left(b))]
 	if building_state(b) == "full": return "%s: reif, aber Lager voll" % label
@@ -1403,14 +1415,17 @@ func _unhandled_input(event: InputEvent) -> void:
 					elif village.move_building(moving,c): moving = Vector2i(-1,-1)
 		_update_ui()
 
-## Left click: a ripe bed or berry garden is harvested by hand, everything
+## Left click: a ripe bed, berry garden or fruit tree is harvested by hand, everything
 ## else shows its information. An empty bed is sown by the second click, so
 ## the crop can be chosen first.
 func _click_info(c: Vector2i) -> void:
 	var before := inspected
 	_inspect(c)
 	var b: Dictionary = village.buildings.get(inspected, {})
-	if b.is_empty() or not b.type in Model.FIELD_TYPES: return
+	if village.wild_apples(inspected):
+		village.harvest(inspected)
+		return
+	if b.is_empty() or not Model.DEFS[b.type].has("harvest"): return
 	if b.get("sown", true) and b.progress >= 1.0:
 		if building_state(b) == "full": village.notice = "Kein Platz im Lager für die ganze Ernte. Verkaufe Waren oder baue eine Vorratsscheune (Rechtsklick erntet trotzdem)."
 		else: village.harvest(inspected)
@@ -1526,7 +1541,7 @@ func _welcome_back(saved_at: Variant) -> void:
 	# Loading right after saving gives back exactly the saved village.
 	if away < 5.0: return
 	var ripened: int = village.grow_offline(away)
-	if away >= 60.0: village.notice = "Willkommen zurück! Du warst %s weg. %s" % [_span(away), "%d Beete und Beerengärten sind inzwischen reif." % ripened if ripened > 1 else "Ein Beet ist inzwischen reif." if ripened == 1 else "Die Beete sind weitergewachsen."]
+	if away >= 60.0: village.notice = "Willkommen zurück! Du warst %s weg. %s" % [_span(away), "%d Beete, Beerengärten und Obstbäume sind inzwischen reif." % ripened if ripened > 1 else "Eine Ernte ist inzwischen reif." if ripened == 1 else "Alles ist weitergewachsen."]
 
 func _span(seconds: float) -> String:
 	var minutes := int(seconds / 60.0)

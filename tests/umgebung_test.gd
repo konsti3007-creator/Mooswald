@@ -39,12 +39,14 @@ func _initialize() -> void:
 		for file in Content.SURROUND_PROPS[tag]: verify(file in Content.NATURE_FILES, "Prop picture is loaded: %s" % file)
 	for file in Content.NATURE_FILES: verify(FileAccess.file_exists("res://assets/painted/natur/%s.png" % file), "Nature picture exists: %s" % file)
 	var View = load("res://scripts/view/world_view.gd")
-	for sort in Content.TREE_SORTS:
+	for sort in ["apfel"] + Content.ORCHARD_SORTS:
+		for part in ["reif", "fruechte"]: verify(FileAccess.file_exists("res://assets/painted/baum/%s_%s.png" % [sort, part]), "Fruit picture exists: %s %s" % [sort, part])
+	for sort in Content.TREE_SORTS + Content.ORCHARD_SORTS:
 		for season in Content.TREE_SEASONS: verify(FileAccess.file_exists("res://assets/painted/baum/%s_%s.png" % [sort, season]), "Tree picture exists: %s %s" % [sort, season])
 	var grown := {}
 	for x in range(-3, 40):
 		for y in range(-3, 30):
-			var sort: int = View.tree_sort(Vector2i(x, y), Content.TREE_SORTS.size())
+			var sort: int = Model.tree_sort(Vector2i(x, y))
 			grown[sort] = grown.get(sort, 0) + 1
 	for i in range(Content.TREE_SORTS.size()): verify(grown.get(i, 0) > 100, "Tree sort %s grows in the forest (%d)" % [Content.TREE_SORTS[i], grown.get(i, 0)])
 	verify(grown.keys().max() < Content.TREE_SORTS.size() and grown.keys().min() >= 0, "Only known tree sorts")

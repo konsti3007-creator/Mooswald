@@ -161,6 +161,13 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 		"tomaten", "erdbeeren":
 			_e(ci, P.call(12, 14), R.call(8, 7.5) if k == "tomaten" else R.call(6.5, 8), Color("d8473a") if k == "tomaten" else Color("e0405a"))
 			_p(ci, PackedVector2Array([P.call(8, 6), P.call(12, 8), P.call(16, 6), P.call(12, 4)]), Color("6f9a3f"))
+		"aepfel", "kirschen", "pflaumen":
+			var skin := Color("c8342c") if k == "aepfel" else Color("b01f38") if k == "kirschen" else Color("6a4a9c")
+			for q in [Vector2(12, 14)] if k == "aepfel" else [Vector2(7.5, 16), Vector2(16, 15)]:
+				ci.draw_line(P.call(q.x, q.y - 4), P.call(13, 3), Color("6b4a2a"), 1.4 * s, true)
+				_e(ci, P.call(q.x, q.y), R.call(7.5, 7) if k == "aepfel" else R.call(4.2, 4.2) if k == "kirschen" else R.call(4.2, 5.6), skin)
+				_e(ci, P.call(q.x - 1.6, q.y - 1.8), R.call(1.4, 1.1), skin.lightened(0.5), false)
+			_e(ci, P.call(16.5, 4.5), R.call(3.2, 1.6), Color("6f9a3f"))
 		"kraeuter":
 			for i in range(3):
 				ci.draw_line(P.call(12, 21), P.call(6 + i * 6, 6), Color("5f8a3a"), 1.6 * s, true)

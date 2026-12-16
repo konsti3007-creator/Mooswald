@@ -179,7 +179,7 @@ func sync() -> void:
 			node = ObjectNode.new()
 			node.world = self
 			var d: Dictionary = Model.DEFS[b.type]
-			if b.type in ["Wildbaum", "Baum"]: node.material = null
+			if b.type in ["Wildbaum", "Baum"] or d.has("tree"): node.material = null
 			elif b.type in FOLIAGE_TYPES: node.material = mat_foliage
 			elif game.looks.has(b.type) and d.size != Vector2i.ONE and not d.get("pen", false): node.material = mat_house
 			else: node.material = mat_building
@@ -283,7 +283,7 @@ func update(delta: float, game_delta: float) -> void:
 	_update_focus(v)
 	for node in building_nodes.values():
 		var target := 1.0
-		if focus_rect.size.x > 0 and node.rect.size.x > 0 and node.rect.intersects(focus_rect) and node.position.y > focus_rect.end.y - 6 and (node.data.type in ["Wildbaum", "Baum", "Laterne"] or (Model.DEFS.has(node.data.type) and Model.DEFS[node.data.type].size.x > 1 and not Model.DEFS[node.data.type].get("pen", false))):
+		if focus_rect.size.x > 0 and node.rect.size.x > 0 and node.rect.intersects(focus_rect) and node.position.y > focus_rect.end.y - 6 and (node.data.type in ["Wildbaum", "Baum", "Laterne"] or (Model.DEFS.has(node.data.type) and (Model.DEFS[node.data.type].size.x > 1 or Model.DEFS[node.data.type].has("tree")) and not Model.DEFS[node.data.type].get("pen", false))):
 			target = 0.38
 		node.fade = move_toward(node.fade, target, delta * 4.0)
 		node.modulate.a = node.fade
@@ -744,6 +744,8 @@ func draw_object(node: ObjectNode) -> void:
 	var big: bool = Model.DEFS[kind].size.x > 1
 	if kind in Model.FIELD_TYPES:
 		_field_crop(node, b, p)
+	elif Model.DEFS[kind].has("tree"):
+		_orchard_tree(node, b, kind, shift)
 	else:
 		_sprite_at(node, c, kind, shift, Color.WHITE if game.own_art.has(kind) else Content.TINTS.get(kind, Color.WHITE))
 	if not game.own_art.has(kind):
@@ -756,7 +758,7 @@ func draw_object(node: ObjectNode) -> void:
 		for i in range(b.tier):
 			node.draw_circle(p + Vector2(i * 7 - 4, -74 if big else -54), 2.3, Color("ffe49b"))
 	var d: Dictionary = Model.DEFS[kind]
-	if d.has("duration") and not kind in Model.FIELD_TYPES:
+	if d.has("duration") and not d.has("harvest"):
 		var at := p + Vector2(-18, 49 if big else 16)
 		node.draw_line(at, at + Vector2(36, 0), Color("506749"), 4)
 		node.draw_line(at, at + Vector2(36 * b.progress, 0), Color("e9d58a"), 3)
@@ -1346,8 +1348,10 @@ func front_cells(c: Vector2i, id: int) -> Array[Vector2i]:
 	return result
 
 ## Tree picture of the current season; the next season fades in over it.
-func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i) -> void:
-	var sort := tree_sort(c, game.tree_sorts.size())
+func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i, sort := -1, ripe := 0.0) -> void:
+	if sort < 0:
+		sort = Model.tree_sort(c)
+		if village().wild_apples(c): ripe = 1.0
 	var pictures: Array = game.tree_sorts[sort]
 	# Lifted a little, so the dark crowns match the bright painted houses.
 	tint *= Color(1.12, 1.12, 1.0) if sort == 0 else Color(0.96, 0.92, 0.92)
@@ -1355,17 +1359,29 @@ func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i) -> void:
 	tint = tint.darkened(0.3 * night)
 	# The green cast that varies the trees must not colour the snow.
 	tint = tint.lerp(Color(1, 1, 1, tint.a), season_w[3])
+	# Nor grey the blossoms.
+	if game.tree_fruits[sort] != null: tint = tint.lerp(Color(1, 1, 1, tint.a).darkened(0.3 * night), season_w[0])
 	var main := 0
 	for i in range(4):
 		if season_w[i] > season_w[main]: main = i
 	node.draw_texture_rect(pictures[main], rect, false, tint)
 	for i in range(4):
 		if i != main and season_w[i] > 0.01: node.draw_texture_rect(pictures[i], rect, false, Color(tint.r, tint.g, tint.b, season_w[i]))
+	# Unripe fruit is green in the pictures; the ripe colour fades in over it.
+	if ripe > 0.0: node.draw_texture_rect(game.tree_fruits[sort], rect, false, Color(tint.r, tint.g, tint.b, ripe))
 
-## Which sort of tree grows on a cell: mostly the old oaks, in small groups others.
-static func tree_sort(c: Vector2i, sorts: int) -> int:
-	if posmod(c.x * 5 + c.y * 3, 7) < 2: return 0
-	return posmod(floori(c.x / 3.0) * 7 + floori(c.y / 3.0) * 11 + posmod(c.x * 3 + c.y, 5) / 3, sorts)
+## Planted fruit tree: the fruit takes colour in the last third, full when ripe.
+func _orchard_tree(node: ObjectNode, b: Dictionary, kind: String, shift: Vector2) -> void:
+	var rect := sprite_rect(kind, _tree_scale(node.cell))
+	rect.position += cell_pos(node.cell) + shift
+	var ripe: float = 1.0 if b.progress >= 1.0 else smoothstep(0.65, 1.0, b.progress) * 0.5
+	var foot := Vector2(rect.get_center().x, rect.end.y)
+	if shakes.has(b.id): node.draw_set_transform(foot, sin(visual_time * 45.0) * 0.01, Vector2.ONE)
+	_tree(node, Rect2(rect.position - foot, rect.size) if shakes.has(b.id) else rect, Color.WHITE, node.cell, (Content.TREE_SORTS + Content.ORCHARD_SORTS).find(Model.DEFS[kind].tree), ripe)
+	node.draw_set_transform(Vector2.ZERO)
+	node.rect = Rect2(rect.position + node.position, rect.size)
+	node.pick_tex = game.art[kind]
+	if b.progress >= 1.0: node.draw_circle(Vector2(foot.x, rect.position.y - 4 + sin(visual_time * 3) * 2), 5, Color("ffedab"))
 
 func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -1378,7 +1394,7 @@ func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 func sprite_rect(kind: String, tree_scale := 1.0) -> Rect2:
 	var tex: Texture2D = game.art[kind]
 	var size := Vector2(140, 163) * tree_scale
-	if kind == "Baum": return Rect2(Vector2(-size.x / 2, 20.0 - size.y), size)
+	if kind == "Baum" or Model.DEFS[kind].has("tree"): return Rect2(Vector2(-size.x / 2, 20.0 - size.y), size)
 	if kind in Model.FIELD_TYPES: size = Vector2(73, 73.0 * tex.get_height() / tex.get_width())
 	elif Model.DEFS[kind].has("file"): size = Vector2(54.0 * tex.get_width() / tex.get_height(), 54.0)
 	elif art_key(kind) == "Laterne": size = Vector2(76, 100)
@@ -1535,8 +1551,9 @@ func _paint_overlay(ci: CanvasItem) -> void:
 	var signs := [game.inspected]
 	if hover != game.inspected and not game.mode in ["Bauen", "Bewegen"]: signs.append(hover)
 	for c in signs:
-		if not v.buildings.has(c) or not v.buildings[c].type in Model.FIELD_TYPES: continue
+		if not v.buildings.has(c): continue
 		var info: String = game.harvest_text(v.buildings[c])
+		if info == "": continue
 		var wide: float = ThemeDB.fallback_font.get_string_size(info, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0
 		var corner := cell_pos(c) + Vector2(-wide * 0.5, 20)
 		ci.draw_rect(Rect2(corner, Vector2(wide, 20)), Color(1, 0.96, 0.85, 0.92))

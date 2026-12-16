@@ -266,7 +266,7 @@ func surroundings(a: Vector2i) -> Dictionary:
 			var other: Vector2i = occupied[c]
 			var kind: String = buildings[other].type
 			var touching: bool = x >= a.x - 1 and x <= a.x + size.x and y >= a.y - 1 and y <= a.y + size.y
-			if kind in ["Wildbaum", "Baum"]: trees += 1
+			if kind in ["Wildbaum", "Baum"] or DEFS[kind].has("tree"): trees += 1
 			elif kind == "Felsen": s.rock = true
 			elif kind == "Weg": s.road = s.road or touching
 			elif touching and DEFS[kind].size.x > 1: s.neighbour = true
@@ -279,18 +279,32 @@ func crop_of(b: Dictionary) -> Dictionary:
 func grow_time(b: Dictionary) -> float:
 	return float(crop_of(b).duration) if b.type == "Feld" else float(DEFS[b.type].duration)
 
+## Which sort of tree grows wild on a cell: mostly the old oaks, in small groups others.
+static func tree_sort(c: Vector2i) -> int:
+	if posmod(c.x * 5 + c.y * 3, 7) < 2: return 0
+	return posmod(floori(c.x / 3.0) * 7 + floori(c.y / 3.0) * 11 + posmod(c.x * 3 + c.y, 5) / 3, Content.TREE_SORTS.size())
+
+func year() -> int:
+	return int(elapsed / (SEASON_LENGTH * 4)) + 1
+
+## A grown wild apple tree that still carries this year's apples.
+func wild_apples(c: Vector2i) -> bool:
+	var b: Dictionary = buildings.get(c, {})
+	if not b.get("type", "") in ["Wildbaum", "Baum"] or not season() in [1, 2]: return false
+	return Content.TREE_SORTS[tree_sort(c)] == "apfel" and int(b.get("stock", 1)) > 0 and int(b.get("picked", 0)) != year()
+
 ## Seconds a ripe bed keeps its full harvest: its own growing time, at least a minute.
 func ripe_window(b: Dictionary) -> float:
 	return maxf(60.0, grow_time(b)) * (3.0 if Society.researched(self, "haltbarkeit") else 1.0)
 
 func overripe(b: Dictionary) -> bool:
-	return b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > ripe_window(b)
+	return b.type == "Feld" and b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > ripe_window(b)
 
 func growth_rate(b: Dictionary) -> float:
 	var rate: float = (1 + 0.15*(b.tier-1)) * (1.2 if has_special("garten") else 1.0) * season_factor("growth") * Society.growth(self)
 	return rate * 1.35 if b.get("tended", false) else rate
 
-## Seconds at normal speed until a bed or berry garden is ripe.
+## Seconds at normal speed until a bed, berry garden or fruit tree is ripe.
 func time_left(b: Dictionary) -> float:
 	return (1.0 - float(b.progress)) * grow_time(b) / growth_rate(b)
 
@@ -375,12 +389,12 @@ func entrances(c: Vector2i) -> Array[Vector2i]:
 			if walkable(next) and not result.has(next): result.append(next)
 	return result
 
-## Beds and berry gardens keep growing while the game is closed. Nothing gets
+## Beds, berry gardens and fruit trees keep growing while the game is closed. Nothing gets
 ## overripe meanwhile. Returns how many became ripe.
 func grow_offline(seconds: float) -> int:
 	var ripened := 0
 	for b in buildings.values():
-		if not b.type in FIELD_TYPES or b.paused or not b.get("sown", true) or b.progress >= 1.0: continue
+		if not DEFS[b.type].has("harvest") or b.paused or not b.get("sown", true) or b.progress >= 1.0: continue
 		b.progress = minf(1.0, b.progress + maxf(0.0, seconds) * growth_rate(b) / grow_time(b))
 		if b.progress > 0.999999:
 			b.progress = 1.0
@@ -391,7 +405,7 @@ func grow_offline(seconds: float) -> int:
 ## larger field have no free neighbour: they are reached from the field's edge.
 func work_cells(c: Vector2i) -> Array[Vector2i]:
 	var result := entrances(c)
-	if not result.is_empty() or not buildings.has(c) or not buildings[c].type in FIELD_TYPES: return result
+	if not result.is_empty() or not buildings.has(c) or not DEFS[buildings[c].type].has("harvest"): return result
 	var field: Array[Vector2i] = [c]
 	var head := 0
 	while head < field.size():
@@ -474,6 +488,7 @@ func place(c: Vector2i, kind: String) -> bool:
 		notice = "%s, %s, zieht nach Mooswinkel! %s" % [sp.name,sp.role,sp.effect]
 	elif kind == "Feld": notice = "Kornbeet angelegt. Ein freier Waldling sät es ein."
 	elif kind == "Wildbaum": notice = "Jungbaum gepflanzt. In der Nähe einer Forsthütte wird er später geerntet."
+	elif DEFS[kind].has("tree"): notice = "%s gepflanzt. Trägt immer wieder, ganz ohne Aussaat." % DEFS[kind].label
 	elif is_workplace(kind): notice = "%s gebaut. Ein freier Waldling übernimmt die Arbeit." % DEFS[kind].label
 	else: notice = "%s gebaut." % DEFS[kind].label
 	check_quests()
@@ -666,15 +681,16 @@ func harvest_all() -> bool:
 	var full: Array[String] = []
 	for c in buildings.keys():
 		var b: Dictionary = buildings[c]
-		if not DEFS[b.type].has("harvest") or b.progress < 1.0 or not b.get("sown", true): continue
-		var goods := harvest_yield(b)
+		var wild := wild_apples(c)
+		if not wild and (not DEFS[b.type].has("harvest") or b.progress < 1.0 or not b.get("sown", true)): continue
+		var goods: Dictionary = Content.WILD_APPLES if wild else harvest_yield(b)
 		var main_good: String = goods.keys()[0]
 		if not has_space(main_good, int(goods[main_good])):
 			if not full.has(NAMES[main_good]): full.append(NAMES[main_good])
 			continue
 		if harvest(c): done += 1
 	if done == 0 and full.is_empty():
-		notice = "Gerade ist kein Beet und kein Beerengarten reif."
+		notice = "Gerade ist nichts reif: kein Beet, kein Beerengarten und kein Obstbaum."
 		return false
 	var summary: Array[String] = []
 	for k in produced:
@@ -690,6 +706,12 @@ func harvest(c: Vector2i) -> bool:
 	var a := anchor(c)
 	if not buildings.has(a): return false
 	var b: Dictionary = buildings[a]
+	if wild_apples(a):
+		b.picked = year()
+		var before: int = resources.aepfel
+		receive(Content.WILD_APPLES)
+		notice = "Wilde Äpfel gepflückt: %d Äpfel. Nächstes Jahr trägt der Baum wieder." % (int(resources.aepfel) - before)
+		return true
 	if not DEFS[b.type].has("harvest"): return false
 	if b.type == "Feld" and not b.sown:
 		if not sow(b):
@@ -949,6 +971,7 @@ func serialize() -> Dictionary:
 		var row := {"x":c.x,"y":c.y,"type":b.type,"progress":b.progress,"working":b.working,"tier":b.tier,"paused":b.paused,"id":b.id,"supply":b.supply}
 		if b.has("sown"): row.sown = b.sown; row.tended = b.get("tended", false); row.crop = b.get("crop", "korn"); row.next_crop = b.get("next_crop", "korn"); row.ripe_time = b.get("ripe_time", 0.0)
 		if b.has("stock"): row.stock = b.stock
+		if b.has("picked"): row.picked = b.picked
 		rows.append(row)
 	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self)}
 
@@ -968,7 +991,7 @@ func restore(data: Variant) -> bool:
 		if not _number(data.get(extra,0), 0, 100000000): return false
 	for k in INITIAL:
 		# Goods introduced in later versions start at zero in older saves.
-		var value: Variant = data.resources.get(k, 0) if (version < SCHEMA or k in ["honig","beeren","marmelade"]) else data.resources.get(k)
+		var value: Variant = data.resources.get(k, 0) if (version < SCHEMA or k in ["honig","beeren","marmelade","aepfel","kirschen","pflaumen"]) else data.resources.get(k)
 		if not _number(value, 0, 100000000): return false
 		candidate.resources[k] = int(value)
 	var ids := {}
@@ -1019,6 +1042,9 @@ func restore(data: Variant) -> bool:
 				if not _number(row.get("ripe_time", 0.0), 0, 100000000): return false
 				b.ripe_time = float(row.get("ripe_time", 0.0))
 			if b.has("stock"): b.stock = int(row.get("stock", b.stock))
+			if row.has("picked"):
+				if not _number(row.picked, 0, 100000000): return false
+				b.picked = int(row.picked)
 	for k in ["xp","quest","elapsed","gather_time","market_time","speed"]:
 		if not _number(data.get(k), 0, 100000000): return false
 	if data.quest > QUESTS.size() or float(data.speed) not in [0.0,1.0,2.0,4.0]: return false

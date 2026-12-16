@@ -2,6 +2,8 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Obstbäume**: Apfelbaum (ab Stufe 4), Kirschbaum (ab 6) und Pflaumenbaum (ab 8) im Baumenü unter Ernte. Sie tragen alle 15, 10 und 30 Minuten, ganz ohne Aussaat, wachsen auch bei geschlossenem Spiel weiter und verderben nicht. Unreifes Obst ist grün, reifes rot oder blauviolett. Wilde Apfelbäume kannst du im Sommer oder Herbst einmal im Jahr pflücken. Neue Waren: Äpfel, Kirschen, Pflaumen.
+- **Beeren verderben nicht mehr**: Reife Beerengärten brachten nach einer Minute ohne Hinweis nur noch die halbe Ernte. Überreif werden jetzt nur noch Beete.
 - **Alle Häuser neu gemalt**: 54 neue Bilder mit weichem Tageslicht, bunteren Dächern und Grassockel statt grauem Fels. Nachts leuchten Fenster, Laternen und Feuer, im Winter liegt auch auf roten, violetten und Strohdächern Schnee. Verkleinerte Bilder flimmern nicht mehr. Die Helligkeit der Häuser ist an einer Stelle einstellbar; im Winter bleiben sie so hell wie gemalt.
 - **Forschung kostet Münzen**: Alle Forschungen brauchen neben Wissen jetzt Münzen (150 bis 5000). Neu: Trockene Scheunen, Edle Zuchttiere, Gute Schuhe, Gemeindeordnung, Marktrecht und zwei weitere endlose Meisterforschungen (Lagerbau, Handel). Bereits Erforschtes bleibt.
 - **Großprojekte** (Dorfbuch, eigener Reiter, braucht das Rathaus): Großer Dorfbrunnen, Markthalle, Steinerne Handelsstraße, Uhrturm und das endlos erweiterbare Denkmal kosten 2500 bis 15 000 Münzen und viele Waren. Sie wirken im ganzen Dorf, sind auf der Karte aber noch nicht zu sehen.
