@@ -2039,7 +2039,7 @@ func _is_fullscreen() -> bool:
 func _set_fullscreen(on: bool) -> void:
 	var window := get_window()
 	if on:
-		window.mode = Window.MODE_FULLSCREEN
+		window.mode = Window.MODE_EXCLUSIVE_FULLSCREEN  # borderless fullscreen leaves an undrawn, flickering edge on Windows
 		return
 	var usable := DisplayServer.screen_get_usable_rect(window.current_screen)
 	window.mode = Window.MODE_WINDOWED

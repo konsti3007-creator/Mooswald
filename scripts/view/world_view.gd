@@ -43,6 +43,8 @@ var building_nodes: Dictionary = {}  # id -> ObjectNode
 var resident_nodes: Dictionary = {}  # rid -> WoodlingView
 var scenery_nodes: Array = []
 var ground_revision := -1
+## Season the paths were last painted for (they get leaves, snow ...).
+var road_season := 1
 var visual_time := 0.0
 var particles: Array = []
 var shakes: Dictionary = {}  # building id -> remaining shake time
@@ -235,8 +237,10 @@ func sync() -> void:
 			resident_nodes.erase(id)
 	_sync_scenery()
 	_sync_caravans(v)
-	if ground_revision != v.revision:
+	var season_now: int = v.season_weights().find(v.season_weights().max())
+	if ground_revision != v.revision or road_season != season_now:
 		ground_revision = v.revision
+		road_season = season_now
 		surround_cache.clear()
 		surround_taken.clear()
 		ground.queue_redraw()
@@ -459,11 +463,12 @@ func _paint_ground(ci: CanvasItem) -> void:
 						var a: Vector2 = d[i]
 						var b: Vector2 = d[(i + 1) % 4]
 						ci.draw_line(a, b, Color(1, 0.95, 0.7, 0.35), 2.0, true)
-	for c in v.road_masks: _road(ci, c, true)
+	for c in v.road_masks: _road(ci, c, 0)
 	for c in v.road_masks:
 		if v.has_road(c + Vector2i.RIGHT) and v.has_road(c + Vector2i.DOWN) and v.has_road(c + Vector2i.ONE):
-			ci.draw_colored_polygon(PackedVector2Array([cell_pos(c), cell_pos(c + Vector2i.RIGHT), cell_pos(c + Vector2i.ONE), cell_pos(c + Vector2i.DOWN)]), Color("7d6a4f"))
-	for c in v.road_masks: _road(ci, c, false)
+			ci.draw_colored_polygon(PackedVector2Array([cell_pos(c), cell_pos(c + Vector2i.RIGHT), cell_pos(c + Vector2i.ONE), cell_pos(c + Vector2i.DOWN)]), ROAD_LOOK[road_season].dirt)
+	for c in v.road_masks: _road(ci, c, 1)
+	for c in v.road_masks: _road(ci, c, 2)
 	# Flat crop beds belong to the ground (characters always stand on top).
 	_paint_fields(ci, v)
 
@@ -527,27 +532,125 @@ func _paint_hills(ci: CanvasItem, v) -> void:
 		elif h < 8:
 			for k in range(3): ci.draw_line(a + Vector2(k * 2.2, -0.5), a + Vector2(k * 2.6 - 0.6, 2.5 + (h + k) % 3), Color("7f9f48"), 1.3, true)
 
-func _road(ci: CanvasItem, c: Vector2i, border: bool) -> void:
+## Paths in three passes so neighbours join up: 0 grass edge, 1 soil, 2 the
+## details (worn track, flat stones, tufts and what the season brings).
+## Edges wobble with noise in world space, so both sides of a cell border agree.
+func _road(ci: CanvasItem, c: Vector2i, pass_no: int) -> void:
 	var v = village()
+	var look: Dictionary = ROAD_LOOK[road_season]
 	var p := cell_pos(c)
-	var color := Color("4f6a2f") if border else Color("7d6a4f")
-	var width := 26.0 if border else 20.0
-	ci.draw_circle(p, width / 2, color)
 	var bits: int = v.road_masks[c]
+	var ends: Array = []
 	for i in range(4):
-		if bits & (1 << i): ci.draw_line(p, (p + cell_pos(c + Model.DIRS[i])) / 2, color, width, true)
-	if not border:
-		# Cobblestones like the bases of the painted houses.
-		var stones := [p]
-		for i in range(4):
-			if bits & (1 << i): stones.append((p * 2.0 + cell_pos(c + Model.DIRS[i])) / 3.0)
-		for i in range(stones.size()):
-			for j in range(3):
-				var q: Vector2 = stones[i] + Vector2([-5, 4, -1][j], [-2, 0, 4][j]) + Vector2((c.x * 3 + i) % 3 - 1, (c.y * 5 + j) % 3 - 1)
-				ci.draw_set_transform(q, 0, Vector2(1, 0.62))
-				ci.draw_circle(Vector2.ZERO, 3.6, Color("595042"))
-				ci.draw_circle(Vector2(-0.4, -0.5), 3.0, Color("a29a86") if (i + j + c.x) % 3 else Color("8f8774"))
-				ci.draw_set_transform(Vector2.ZERO)
+		if bits & (1 << i):
+			var dir := (cell_pos(c + Model.DIRS[i]) - p).normalized()
+			ends.append((p + cell_pos(c + Model.DIRS[i])) / 2 + dir * 3.0)
+	if pass_no < 2:
+		var color: Color = look.edge if pass_no == 0 else look.dirt
+		var extra := 2.5 if pass_no == 0 else 0.0
+		ci.draw_circle(p, _road_hw(p) + extra, color)
+		for b in ends: _road_band(ci, p, b, 1.0, extra, color)
+		return
+	# Worn middle track.
+	ci.draw_circle(p, _road_hw(p) * 0.5, look.track)
+	for b in ends: _road_band(ci, p, b, 0.5, 0.0, look.track)
+	var spots: Array = [[p, Vector2.ZERO]]
+	for b in ends: spots.append([p.lerp(b, 0.55), (b - p).normalized()])
+	for k in range(spots.size()):
+		var q: Vector2 = spots[k][0]
+		var dir: Vector2 = spots[k][1]
+		var nrm := Vector2(-dir.y, dir.x) if dir != Vector2.ZERO else Vector2(0.9, 0.45)
+		var hw := _road_hw(q)
+		var h1 := _rh(q.x + 3.1 * k, q.y - 1.7 * k)
+		var h2 := _rh(q.y + 7.7, q.x - 4.3 * k)
+		if h1 > 0.3: _road_stone(ci, q + nrm * (h2 - 0.5) * hw * 0.9, 3.4 + 2.2 * h1, h2, road_season == 3)
+		if dir == Vector2.ZERO: continue
+		# Grass tufts hang over the edge; the ground shader colours them by season.
+		for t in [0.25, 0.85]:
+			var e: Vector2 = p.lerp(q, t / 0.55) if t < 0.55 else q.lerp(q + dir * 12.0, (t - 0.55) / 0.45)
+			var side := 1.0 if _rh(e.x, e.y) > 0.5 else -1.0
+			if road_season != 3: _road_tuft(ci, e + nrm * side * (_road_hw(e) + 0.5), look.tuft)
+		match road_season:
+			0:  # Spring: fresh sprouts and a few tiny flowers at the edge.
+				var f := q + nrm * (1.0 if h2 > 0.5 else -1.0) * (hw - 1.5)
+				_road_tuft(ci, f, Color("6f9b3b"))
+				if h1 > 0.45: ci.draw_circle(f + Vector2(1.5, -3.5), 1.4, Color("f6f1da") if h2 > 0.4 else Color("f2cf4a"))
+			1:  # Summer: dry pebbles in the dust.
+				for j in range(2):
+					var r := q + dir * (j * 6.0 - 3.0) + nrm * (_rh(q.x + j, q.y) - 0.5) * hw * 1.4
+					ci.draw_circle(r, 1.1, Color("bcb093"))
+			2:  # Autumn: fallen leaves.
+				for j in range(3):
+					var s := _rh(q.x * 1.3 + j, q.y * 0.7 - j)
+					var r := q + dir * (j * 7.0 - 7.0) + nrm * (s - 0.5) * hw * 1.6
+					_road_leaf(ci, r, s * TAU, AUTUMN_LEAVES[(j + int(s * 7.0)) % AUTUMN_LEAVES.size()])
+			3:  # Winter: trodden snow shows the soil here and there.
+				if h2 > 0.45:
+					ci.draw_set_transform(q + dir * (h1 * 8.0 - 4.0), 0, Vector2(1, 0.55))
+					ci.draw_circle(Vector2.ZERO, 2.5 + h1 * 1.5, Color("8a745899"))
+					ci.draw_set_transform(Vector2.ZERO)
+
+const ROAD_LOOK := [
+	# edge: a soft shadow where the grass meets the path; tuft: grass hanging over it
+	{dirt = Color("7b6446"), track = Color("8e7756"), edge = Color("2c331859"), tuft = Color("62803a")},  # spring: moist soil
+	{dirt = Color("95805c"), track = Color("ac9672"), edge = Color("2c331859"), tuft = Color("66843a")},  # summer: dry, light dust
+	{dirt = Color("7c6244"), track = Color("8f7453"), edge = Color("2c331859"), tuft = Color("66843a")},  # autumn: dark, wet
+	{dirt = Color("e3e9f0"), track = Color("c3cbd5"), edge = Color("9aa6b44d"), tuft = Color("00000000")},  # winter: snowed in
+]
+const AUTUMN_LEAVES := [Color("c8642a"), Color("d9a03a"), Color("a8452a"), Color("8b5a2b")]
+
+static func _rh(x: float, y: float) -> float:
+	return fposmod(sin(x * 127.1 + y * 311.7) * 43758.5453, 1.0)
+
+static func _rnoise(q: Vector2) -> float:
+	var i := q.floor()
+	var f := q - i
+	f = f * f * (Vector2(3, 3) - 2.0 * f)
+	return lerpf(lerpf(_rh(i.x, i.y), _rh(i.x + 1, i.y), f.x), lerpf(_rh(i.x, i.y + 1), _rh(i.x + 1, i.y + 1), f.x), f.y)
+
+## Half width of a path at a screen point.
+static func _road_hw(q: Vector2) -> float:
+	return 8.5 + 4.0 * _rnoise(q / 11.0)
+
+static func _road_band(ci: CanvasItem, a: Vector2, b: Vector2, scale: float, extra: float, color: Color) -> void:
+	var nrm := (b - a).normalized().orthogonal()
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for k in range(7):
+		var q := a.lerp(b, k / 6.0)
+		var w := _road_hw(q) * scale + extra
+		left.append(q + nrm * w)
+		right.append(q - nrm * w)
+	right.reverse()
+	ci.draw_colored_polygon(left + right, color)
+	ci.draw_polyline(left, color, 1.0, true)
+	ci.draw_polyline(right, color, 1.0, true)
+
+## Flat stepping stone, seen from above at the isometric angle.
+static func _road_stone(ci: CanvasItem, at: Vector2, size: float, twist: float, snowy: bool) -> void:
+	var pts := PackedVector2Array()
+	for k in range(7):
+		var a := TAU * k / 7.0 + twist
+		var r := size * (0.8 + 0.35 * _rh(twist * 13.0 + k, size))
+		pts.append(at + Vector2(cos(a) * r, sin(a) * r * 0.6))
+	var top: Color = Color("f3f6fa") if snowy else [Color("a39b88"), Color("958d7a"), Color("aaa595")][int(twist * 3.0) % 3]
+	ci.draw_colored_polygon(pts, Color("4f473b"))
+	var inner := PackedVector2Array()
+	for q in pts: inner.append(at + (q - at) * 0.86 + Vector2(-0.3, -0.9))
+	ci.draw_colored_polygon(inner, top)
+	ci.draw_polyline(inner + PackedVector2Array([inner[0]]), top, 1.0, true)
+	ci.draw_circle(at + Vector2(-size * 0.3, -size * 0.25), size * 0.22, top.lightened(0.25))
+
+static func _road_tuft(ci: CanvasItem, e: Vector2, color: Color) -> void:
+	ci.draw_colored_polygon(PackedVector2Array([e + Vector2(-3, 0.5), e + Vector2(-2.4, -3.2), e + Vector2(-1.2, -0.6),
+		e + Vector2(0, -4.6), e + Vector2(1.2, -0.6), e + Vector2(2.6, -3.0), e + Vector2(3, 0.5)]), color)
+
+static func _road_leaf(ci: CanvasItem, at: Vector2, angle: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in range(6):
+		var a := TAU * k / 6.0
+		pts.append(at + Vector2(cos(a) * 3.4, sin(a) * 1.6).rotated(angle) * Vector2(1, 0.7))
+	ci.draw_colored_polygon(pts, color)
 
 ## Neighbouring beds (and neighbouring berry gardens) form one field: soil
 ## without gaps and the wooden frame only around the outside.

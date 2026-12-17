@@ -44,7 +44,7 @@ try {
         Copy-Item -LiteralPath $GodotBinary -Destination (Join-Path $windowsDir 'Mooswinkel.exe') -Force
         Copy-Item -LiteralPath (Join-Path $buildDir 'Mooswinkel.pck') -Destination $windowsDir -Force
     }
-    # Per-user installer without admin rights: copies the game and adds a start menu entry.
+    # Per-user installer without admin rights: copies the game and adds a start menu and desktop shortcut.
     @'
 @echo off
 set "ZIEL=%LOCALAPPDATA%\Programs\Mooswinkel"
@@ -56,8 +56,8 @@ copy /Y "%~dp0README.md" "%ZIEL%\" >nul
 copy /Y "%~dp0GODOT-LICENSE.txt" "%ZIEL%\" >nul
 copy /Y "%~dp0GODOT-THIRD-PARTY.json" "%ZIEL%\" >nul
 copy /Y "%~dp0Deinstallieren.cmd" "%ZIEL%\" >nul
-powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'Mooswinkel.lnk')); $s.TargetPath=[IO.Path]::Combine($env:LOCALAPPDATA,'Programs\Mooswinkel\Mooswinkel.exe'); $s.WorkingDirectory=[IO.Path]::Combine($env:LOCALAPPDATA,'Programs\Mooswinkel'); $s.Save()" || goto fehler
-echo Fertig. Mooswinkel steht jetzt im Startmenue. Spielstaende bleiben bei Updates erhalten.
+powershell -NoProfile -Command "foreach ($f in 'Programs','Desktop') { $s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath($f),'Mooswinkel.lnk')); $s.TargetPath=[IO.Path]::Combine($env:LOCALAPPDATA,'Programs\Mooswinkel\Mooswinkel.exe'); $s.WorkingDirectory=[IO.Path]::Combine($env:LOCALAPPDATA,'Programs\Mooswinkel'); $s.Save() }" || goto fehler
+echo Fertig. Mooswinkel steht jetzt im Startmenue und auf dem Desktop. Spielstaende bleiben bei Updates erhalten.
 pause
 exit /b 0
 :fehler
@@ -69,6 +69,7 @@ exit /b 1
 @echo off
 echo Mooswinkel wird entfernt. Spielstaende unter %%APPDATA%%\Godot\app_userdata bleiben erhalten.
 del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Mooswinkel.lnk" 2>nul
+powershell -NoProfile -Command "Remove-Item -LiteralPath ([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'),'Mooswinkel.lnk')) -ErrorAction SilentlyContinue"
 cd /d "%TEMP%"
 start "" /b cmd /c "timeout /t 1 >nul & rmdir /s /q "%LOCALAPPDATA%\Programs\Mooswinkel""
 '@ | Set-Content -LiteralPath (Join-Path $windowsDir 'Deinstallieren.cmd') -Encoding Ascii
