@@ -34,7 +34,7 @@ var world: WorldView
 var camera: Camera2D
 var art: Dictionary = {}
 var selected := "Weg"
-var mode := "Bauen"
+var mode := "Info"  # nothing is built until the player opens the build menu
 var category := "Wege"
 var last_road := Vector2i(-1,-1)
 var hover := Vector2i(-1,-1)

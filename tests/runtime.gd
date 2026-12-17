@@ -197,6 +197,7 @@ func run() -> void:
 	var game = Game.instantiate()
 	root.add_child(game)
 	await process_frame
+	check(game.mode == "Info" and not game.drawer_open, "Starts without a building tool in hand")
 	game.tips.hide()
 	game.village = game.Model.new()
 	game.village.seed()
