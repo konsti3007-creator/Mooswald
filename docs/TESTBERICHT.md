@@ -162,3 +162,7 @@ Tiere: `tests/animal_sheet.gd` rendert alle 8 Arten in 8 Richtungen und alle Bew
 `tests/qa26.gd` nimmt das Dorf des Besitzers (Kopie) in allen vier Jahreszeiten auf, dazu Moor, Hügelland, Übersicht und Nahaufnahme; Vorher-Nachher-Bilder liegen in `assets/entwuerfe/gelaende/`. Bildzeit am selben Ausschnitt ohne Bildsynchronisation: 42 ms statt 70 ms. Uferkarte neu berechnen: 17 ms, Wiese neu bepflanzen: 5 ms (nur wenn sich das Dorf ändert). Alle 20 Tests ohne Fehler. Nicht geprüft: schwächere Grafikkarten.
 
 `tests/qa27.gd` nimmt Eichhörnchen und Hase im Sprung auf, Bild für Bild mit dem Lauftempo des Spiels.
+
+## Punkte 1 bis 6 (17. Dezember 2026)
+
+Tiere von hinten, gemalte Traglasten, eigene Bewegungen, Tümpel und Hänge, Sammelbuch mit Tagesaufgabe, Meisterausbau. Alle 20 Tests ohne Fehler, darunter `umgebung_test` (259 Prüfungen), `residents_test` (324), `progress_test` (505), `expansion` (192). Leistung: 32,55 ms je Spielsekunde bei 735 Gebäuden und 179 Waldlingen (Budget 82,5 ms). Die Kopie des Spielstands des Besitzers lädt (Stufe 31). Angesehen wurden Prüfbilder von Schmieden, Lehren, Graben und Hauen (`tests/rig_sheet.gd`), allen Traglasten, den Tieren von vorn und hinten (`tests/qa_tiere.gd`), dem Sammelbuch und den Geschenken (`tests/qa_sammel.gd`). Nicht geprüft: Hügel sind weiter flach gezeichnet, nur der Weg weicht aus; Beine der Tiere von hinten nur angedeutet; Touchscreen; echtes Spielen durch Menschen.

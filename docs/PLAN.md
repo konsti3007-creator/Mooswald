@@ -141,9 +141,9 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 5. **Hoftiere** nur mit Produkten, ohne Schlachtung (Vorschlag)?
 6. **Minispiele** (Angeln, Schürfen, Backen) gewünscht oder lieber alles automatisch?
 
-## 12. Minispiele ausbauen (M1, M2 und M4 gebaut, M3 geplant)
+## 12. Minispiele ausbauen (M1 bis M4 gebaut)
 
-**Stand Dezember 2026:** Alle sechs Spiele sind gebaut (M1, M2, M4). Auf Wunsch des Besitzers wurden M2 und M4 vor der Abnahme des Angelns gebaut; sein Urteil zu allen Spielen steht aus. Abweichungen vom Plan: neun statt zehn Rezepte und keine Stammgäste; das Meisterstück gibt der Schmiede eine Stunde Tempo statt allen Werkstätten einen Tag; die Wünsche beim Dorffest hängen nicht von der Jahreszeit ab. Offen sind M3 (Sammelbuch, Tagesaufgabe) und die Prüfung auf einem echten Touchscreen.
+**Stand Dezember 2026:** Alle sechs Spiele sind gebaut (M1, M2, M4). Auf Wunsch des Besitzers wurden M2 und M4 vor der Abnahme des Angelns gebaut; sein Urteil zu allen Spielen steht aus. Abweichungen vom Plan: neun statt zehn Rezepte und keine Stammgäste; das Meisterstück gibt der Schmiede eine Stunde Tempo statt allen Werkstätten einen Tag; die Wünsche beim Dorffest hängen nicht von der Jahreszeit ab. M3 ist seit dem 17. Dezember 2026 gebaut: Sammelbuch mit vier Seiten (Fische, Schätze, Rezepte, Sterne) und je einem Geschenk, Tagesaufgabe nach dem Kalendertag, die den Lohn der Runde verdoppelt. Statt „Kristalle“ zählt die Seite alle sechs Schätze beim Schürfen; die vierte Seite verlangt drei Sterne in jedem Spiel. Offen ist die Prüfung auf einem echten Touchscreen.
 
 **Ausgangslage vor M1.** Die drei Minispiele sind 460 × 320 Pixel große, im Code gezeichnete Kästchen. Angeln und Backen sind dasselbe Spiel: ein Strich läuft über einen Balken, man klickt einmal im richtigen Moment, dreimal hintereinander, nach 10 bis 15 Sekunden ist Schluss. Schürfen ist ein Suchfeld mit 12 Kacheln. Es gibt keine gemalten Bilder, keinen Waldling, keine Entscheidung und keinen Grund, es ein zweites Mal zu spielen. Die Belohnung (höchstens 8 Fische, 6 Erz oder 6 Brote) ist in einem großen Dorf bedeutungslos. Im Spielstand des Besitzers wurde in 110 Dorftagen genau eines gespielt.
 
@@ -188,7 +188,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 **Nächste Ideen, noch nicht gebaut:**
 
 1. Großprojekte auf der Karte sichtbar machen: Bauplatz, Waldlinge tragen die Waren hin, fertiges Wahrzeichen. Das braucht fünf Bilder.
-2. Ausbaustufen 4 und 5 für Gebäude, bezahlt mit verarbeiteten Waren (Ziegel, Glas, Werkzeug).
+2. ✓ Ausbaustufen 4 und 5 für Gebäude (ab Dorfstufe 14 und 20), bezahlt mit Münzen, Ziegeln, Glas und Werkzeug je Feld des Gebäudes (gebaut am 17. Dezember 2026). Besondere Häuser und Deko bleiben ohne Ausbau.
 3. Aufträge der Nachbardörfer über mehrere Tage (zum Beispiel 300 Brote für ein Fest).
 4. Dorfrang (Weiler, Dorf, Marktflecken, Waldstadt) mit Bedingungen aus Einwohnern, Forschung und Freundschaften statt nur Erfahrung.
 5. Die Auftragsreihe nicht mehr an einem einzelnen Auftrag hängen lassen: „Später“ verschiebt ihn.
