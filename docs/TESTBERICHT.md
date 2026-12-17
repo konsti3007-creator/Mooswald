@@ -158,3 +158,5 @@ Tiere: `tests/animal_sheet.gd` rendert alle 8 Arten in 8 Richtungen und alle Bew
 ## Gemaltes Gelände (17. Dezember 2026)
 
 `tests/qa26.gd` nimmt das Dorf des Besitzers (Kopie) in allen vier Jahreszeiten auf, dazu Moor, Hügelland, Übersicht und Nahaufnahme; Vorher-Nachher-Bilder liegen in `assets/entwuerfe/gelaende/`. Bildzeit am selben Ausschnitt ohne Bildsynchronisation: 42 ms statt 70 ms. Uferkarte neu berechnen: 17 ms, Wiese neu bepflanzen: 5 ms (nur wenn sich das Dorf ändert). Alle 20 Tests ohne Fehler. Nicht geprüft: schwächere Grafikkarten.
+
+`tests/qa27.gd` nimmt Eichhörnchen und Hase im Sprung auf, Bild für Bild mit dem Lauftempo des Spiels.

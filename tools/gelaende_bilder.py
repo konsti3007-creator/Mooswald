@@ -67,7 +67,7 @@ def teil(quelle, feld, zu):
     # Etwas gedeckter, wie die Haeuser und Baeume ringsum.
     farbe = np.asarray(bild).astype(float)
     grau = farbe[..., :3].mean(2, keepdims=True)
-    farbe[..., :3] = (grau + (farbe[..., :3] - grau) * .95) * 1.0
+    farbe[..., :3] = (grau + (farbe[..., :3] - grau) * 1.25)
     bild = Image.fromarray(np.clip(farbe, 0, 255).astype('uint8'), 'RGBA')
     return bild.resize((max(1, round(bild.width * f)), max(1, round(bild.height * f))), Image.LANCZOS)
 

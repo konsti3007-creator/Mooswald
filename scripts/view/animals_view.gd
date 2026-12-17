@@ -12,7 +12,8 @@ const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 ## Painted animal (assets/painted/tiere, all facing left), mirrored to the
 ## walking direction. Each picture is a sheet made by tools/tier_laufbilder.py:
 ## upper row one step cycle, lower row four pictures of the head going down
-## and four of it nibbling on the ground.
+## and four of it nibbling on the ground. Hares and squirrels hop: their
+## upper row holds the painted poses of one leap.
 class AnimalNode extends Node2D:
 	static var art := {}
 	const COLS := 12
@@ -22,7 +23,7 @@ class AnimalNode extends Node2D:
 	## On-screen height of each animal picture at zoom 1.
 	const HEIGHT := {"huhn": 20.0, "ente": 20.0, "schaf": 28.0, "ziege": 32.0, "esel": 40.0, "reh": 44.0, "hase": 18.0, "eichhoernchen": 17.0, "igel": 12.0}
 	## Ground covered by one step cycle, as a share of the height: the feet do not slide.
-	const STRIDE := {"huhn": 0.3, "ente": 0.3, "schaf": 0.24, "ziege": 0.26, "esel": 0.29, "reh": 0.34, "hase": 1.4, "eichhoernchen": 1.4, "igel": 0.4}
+	const STRIDE := {"huhn": 0.3, "ente": 0.3, "schaf": 0.24, "ziege": 0.26, "esel": 0.29, "reh": 0.34, "hase": 2.0, "eichhoernchen": 2.0, "igel": 0.4}
 	const HOPS := ["hase", "eichhoernchen"]
 	const PIXELS_PER_DIST := 40.0 / AnimDefs.GROUND_PER_CELL * AnimDefs.WORLD_SCALE
 	var a: Dictionary = {}
@@ -60,9 +61,10 @@ class AnimalNode extends Node2D:
 		match a.anim:
 			"walk":
 				if a.species in HOPS:
-					var u := float(at.x) / COLS * TAU
-					lift = maxf(0.0, sin(u)) * h * 0.35
-					tilt = cos(u) * 0.16 if lift > 0.0 else 0.0
+					# Duck and push off (0 to 2), fly (3 to 8), land and gather (9 to 11).
+					var u := (float(at.x) - 2.0) / 7.0 * PI
+					lift = maxf(0.0, sin(u)) * h * 0.5
+					tilt = cos(u) * 0.22 if lift > 0.0 else 0.0
 			"idle": squash = 1.0 + 0.012 * sin(int(a.t * 4.0) * 0.8)
 			"sleep":
 				# Lying down: the legs are tucked under.
