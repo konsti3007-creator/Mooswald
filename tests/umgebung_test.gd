@@ -97,6 +97,11 @@ func _initialize() -> void:
 	verify(moor.can_place(pond, "Weg"), "A pond cell can be built on")
 	moor.insert(pond, "Weg")
 	verify(not View.pond_cells(moor).has(pond) and View.pond_cells(moor).size() == ponds.size() - 1, "A pond gives way where something is built")
+	# Distance map of the shore: negative in the water, the shore half a cell from each centre.
+	var lake := {Vector2i(3, 2): true, Vector2i(4, 2): true, Vector2i(3, 3): true, Vector2i(4, 3): true, Vector2i(5, 3): true}
+	var far: PackedFloat32Array = load("res://scripts/view/terrain_view.gd").distances(lake, Vector2i(9, 7))
+	for i in range(far.size()): verify((far[i] < 0.0) == lake.has(Vector2i(i % 9, i / 9)), "Only water lies beyond the shore")
+	verify(is_equal_approx(far[2 * 9 + 2], 0.5) and is_equal_approx(far[2 * 9 + 3], -0.5) and is_equal_approx(far[2 * 9], 2.5), "Distances to the shore are counted in cells")
 	# The hills run out before the borders of their area.
 	verify(View.hill_height(Vector2(39.5, 20)) == 0.0 and View.hill_height(Vector2(45, 29.5)) == 0.0 and View.hill_height(Vector2(45, 10.5)) == 0.0 and View.hill_height(Vector2(51.5, 20)) == 0.0, "Hills end at the borders of the hill country")
 	print("MOOSWINKEL UMGEBUNG: %d checks, %d failures" % [checks, failures])

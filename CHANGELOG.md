@@ -2,6 +2,8 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Gemaltes Gelände**: Wiese, Moos, Ufer und Wasser bestehen aus gemalten Bildern statt aus Farbflächen. Das Ufer ist geschwungen, mit Kies, Schilf, Steinen und Treibholz, der See bewegt sich und trägt Seerosen, auf der Wiese wachsen Blumen und Kräuter. Im Herbst liegt Laub, im Winter geschlossener Schnee und Eis. Das Land läuft am Rand weich aus. Dazu wird das Bild schneller aufgebaut als vorher.
+- **Eichhörnchen und Hasen springen**: ducken, abstoßen, strecken, landen – mit eigenen gemalten Posen statt eines gleitenden Standbilds.
 - **Start ohne Bauwerkzeug**: Das Spiel beginnt im Info-Modus statt im Wegebau. Ein Klick wählt aus; gebaut wird erst, wenn du das Baumenü öffnest.
 - **Anliegen der Waldlinge** (ab Stufe 2): Bis zu drei Waldlinge tragen ein gelbes Ausrufezeichen. Ein Klick öffnet das Gespräch: Waren bringen, Verlorenes suchen (es glitzert auf der Karte), eine Deko beim Haus bauen, eine Sorte säen und ernten oder ein Minispiel schaffen. Kein Zeitlimit, „Ein andermal“ kostet nichts. Gefragt wird nur nach Dingen, die dein Dorf gerade kann. Angenommene Anliegen stehen mit Fortschritt im Reiter „Aufträge“.
 - **Freundschaft**: Jedes erfüllte Anliegen bringt Münzen, Erfahrung und ein Herz. Ab drei Herzen arbeitet der Waldling 10 % schneller, bei fünf schenkt er dir einen **Herzbaum**, den es nicht zu kaufen gibt.

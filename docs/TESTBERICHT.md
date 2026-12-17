@@ -16,7 +16,7 @@ Datum: 7. Dezember 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Zusam
 | `tests/angel_test.gd` | 271 Prüfungen, 0 Fehler: je 60 Angelrunden auf jeder Stufe mit aufmerksamem, nachlässigem und nur ziehendem Spieler, Fehler beim Anschlagen, Köder, Belohnung, Fischbuch, Speichern, Bühne mit erzeugten Berührungen |
 | `tests/minispiele_test.gd` | 863 Prüfungen, 0 Fehler: Schürfen, Backen, Schmieden, Hüten und Dorffest auf jeder Stufe von Computerspielern gespielt (sorgfältig, schlampig, gierig, wild klickend); jedes Rätsel lösbar; Belohnung, Verkauf bei vollem Lager, Bestwerte, Tempobonus in jedem Gebäude; alle Bühnen mit erzeugten Berührungen zu Ende gespielt |
 | `tests/society_test.gd` | 233 Prüfungen, 0 Fehler |
-| `tests/umgebung_test.gd` | 132 Prüfungen, 0 Fehler (Tierbögen, Tümpel, Hügel) |
+| `tests/umgebung_test.gd` | 230 Prüfungen, 0 Fehler (Tierbögen, Tümpel, Hügel, Uferkarte) |
 | `tests/anliegen_test.gd` | 171 Prüfungen, 0 Fehler: jede Art von Anliegen bis zur Belohnung gespielt; 1000 zufällige Dörfer ohne unlösbares Anliegen (zweiter, unabhängiger Rechenweg); „Ein andermal“; abgerissene Häuser; Herzen, Tempo, Herzbaum; Speichern mitten im Anliegen, alte und beschädigte Spielstände; Fenster und Klick auf das Glitzern |
 | `tests/leute_test.gd` | 74 Prüfungen, 0 Fehler: Symbol und Text für jeden Schritt jeder Aufgabe; Arbeitsplatz von Hand (voll, Pause, Abriss, Speichern, 600 zufällige Wechsel mitten in der Arbeit); Liste, Springen, Folgen; 180 Waldlinge: Liste 1,1 ms je Aktualisierung, Symbole 0,25 ms je Bild |
 | `tests/saat_test.gd` | 154 Prüfungen, 0 Fehler: angezeigte Ankunft auf 34 zufälligen Wegen höchstens 0,15 s daneben; jeder Grund für ein leeres Beet; Säen vor fester Arbeit; Fristen aller Sorten, Beeren und Obstbäume; Verderben bei geschlossenem Spiel; Laden alter Spielstände; eine Stunde ohne Ernte: das Dorf hungert und wird langsamer, bleibt aber nicht stehen; Ziehen mit gedrückter Maus; Kacheln und Schilder |
@@ -154,3 +154,9 @@ Tiere: `tests/animal_sheet.gd` rendert alle 8 Arten in 8 Richtungen und alle Bew
 - Keine Prüfung unterschiedlicher Monitorformate über 1600×900/1920×1080 hinaus in dieser Fassung.
 - Balance: Einführung weiterhin schnell (22 Spielminuten); Waren stapeln sich ohne Lagergrenzen. Übergänge der Jahreszeiten nur als Standbilder geprüft.
 - Kein Android/Touch.
+
+## Gemaltes Gelände (17. Dezember 2026)
+
+`tests/qa26.gd` nimmt das Dorf des Besitzers (Kopie) in allen vier Jahreszeiten auf, dazu Moor, Hügelland, Übersicht und Nahaufnahme; Vorher-Nachher-Bilder liegen in `assets/entwuerfe/gelaende/`. Bildzeit am selben Ausschnitt ohne Bildsynchronisation: 42 ms statt 70 ms. Uferkarte neu berechnen: 17 ms, Wiese neu bepflanzen: 5 ms (nur wenn sich das Dorf ändert). Alle 20 Tests ohne Fehler. Nicht geprüft: schwächere Grafikkarten.
+
+`tests/qa27.gd` nimmt Eichhörnchen und Hase im Sprung auf, Bild für Bild mit dem Lauftempo des Spiels.

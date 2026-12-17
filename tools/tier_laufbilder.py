@@ -54,16 +54,6 @@ TIERE = {
         (.5, 8.0, [(6.2, 8), (7.7, 8), (7.4, 8.8), (5.7, 8.8), (5.8, 8.3)]),
         (.25, 7.8, [(4.4, 7.8), (6, 7.8), (5, 10), (3.2, 10), (3.5, 9.4), (3.85, 9.1), (4.1, 8.6)]),
         (.0, 7.8, [(8.0, 7.8), (9.5, 7.8), (9.2, 9.6), (7.6, 9.6), (7.7, 9)])]),
-    'eichhoernchen': dict(swing=.1, lift=.05, neck=((4.2, 6.6), 22, .02, .25), legs=[
-        (.45, 7.8, [(2.2, 7.8), (2.9, 7.8), (2.85, 8.6), (2.7, 9.1), (2.2, 9.6), (1.1, 9.7), (1.1, 8.9)]),
-        (.05, 8.1, [(5.0, 8.1), (6.5, 8.1), (7.0, 8.7), (6.8, 9.4), (4.7, 9.4), (4.7, 8.7)]),
-        (.5, 7.8, [(2.9, 7.8), (4.4, 7.8), (3.6, 10), (1.9, 10), (2.2, 9.6), (2.7, 9.1), (2.85, 8.6)]),
-        (.0, 8.0, [(6.6, 8.0), (8.4, 8.0), (8.3, 9.9), (6.6, 9.9), (6.7, 9.3), (7.0, 8.7)])]),
-    'hase': dict(swing=.1, lift=.04, neck=((5, 6.2), 34, .04, .3), legs=[
-        (.45, 7.0, [(2.4, 7), (3.9, 7), (3.6, 9), (3.0, 9.75), (1.8, 9.75), (1.8, 9)]),
-        (.05, 7.3, [(5.5, 7.3), (7.2, 7.3), (7.5, 8), (6.6, 9.2), (4.6, 9.2), (4.6, 8.5)]),
-        (.5, 7.0, [(3.9, 7), (5.4, 7), (4.8, 10), (2.8, 10), (3.05, 9.7), (3.6, 9)]),
-        (.0, 6.9, [(7.2, 6.9), (9.3, 6.9), (9.4, 9.7), (6.9, 9.7), (6.9, 9), (7.7, 8.2)])]),
 }
 
 def premul(im):
@@ -119,6 +109,71 @@ def warp_mesh(img, mapping, step=5):
                 part[inside] = np.where(px[..., 3:] > part[..., 3:], px, over(part, px))[inside]
     return out
 
+# Hase und Eichhoernchen laufen nicht, sie springen: gemalte Posen aus FLUX-Bildern
+# (tools/bildplan.tsv, Abschnitt 20). posen: (Bild, Mitte der Figur in Zehnteln, gespiegelt,
+# Groesse). sprung: zwoelf Bilder ducken, abstossen, fliegen, landen, sammeln;
+# in der Luft sind die Bilder 3 bis 8 (animals_view.gd). neck wie oben, fuer Pose 's'.
+FLUX = ROOT / '.runtime/flux/sdcpp/out'
+HUEPFER = {
+    'eichhoernchen': dict(posen={
+        's': ('Szene_sprung_eichhoernchen_1', (1.5, 4.1), 0, .64), 'r': ('Szene_sprung_eichhoernchen_1', (5.8, 4.1), 0, .64),
+        'a': ('Szene_sprung_eichhoernchen_2', (1.8, 3.1), 0, .64), 'b': ('Szene_sprung_eichhoernchen_2', (4.8, 2.9), 0, .64),
+        'c': ('Szene_sprung_eichhoernchen_2', (8.2, 2.9), 0, .64), 'e': ('Szene_sprung_eichhoernchen_2', (5.9, 6.6), 0, .64)},
+        sprung='aarrbbbbccee'),  # ohne neck: gefressen wird in Pose 'a'
+    'hase': dict(posen={
+        's': ('Szene_sprung_hase_2', (1.5, 6.1), 0, .74), 'p': ('Szene_sprung_hase_2', (6.0, 6.3), 1, .79),
+        'b': ('Szene_sprung_hase_2', (5.0, 3.0), 0, .74), 'd': ('Szene_sprung_hase_2', (2.1, 4.1), 1, .8),
+        'e': ('Szene_sprung_hase_2', (8.5, 6.2), 0, .74)},
+        sprung='ssppbbbddees', neck=((3.9, 6.4), 40, .0, .3)),
+}
+
+def pose(quelle, mitte, gespiegelt, groesse):
+    im = Image.open(FLUX / f'{quelle}.png').convert('RGB')
+    a = np.asarray(im).astype(float)
+    abst = np.sqrt(((a - np.median(a, (0, 1))) ** 2).sum(2))
+    fest = ndimage.binary_fill_holes(abst > 42)
+    teile, n = ndimage.label(fest)
+    orte = ndimage.center_of_mass(fest, teile, range(1, n + 1)); gross = ndimage.sum(fest, teile, range(1, n + 1))
+    k = min((i for i in range(n) if gross[i] > 4000), key=lambda i: np.hypot(orte[i][1] - mitte[0] / 10 * im.width, orte[i][0] - mitte[1] / 10 * im.height))
+    al = ndimage.gaussian_filter(ndimage.binary_erosion(teile == k + 1, iterations=1).astype(float), .8)
+    im = Image.fromarray(np.dstack([a, al * 255]).astype('uint8'), 'RGBA')
+    im = im.crop(im.getchannel('A').point(lambda v: 255 * (v > 20)).getbbox())
+    if gespiegelt: im = im.transpose(Image.FLIP_LEFT_RIGHT)
+    return im.resize((round(im.width * groesse), round(im.height * groesse)), Image.LANCZOS)
+
+def build_huepfer(name):
+    t = HUEPFER[name]
+    posen = {k: pose(*v) for k, v in t['posen'].items()}
+    w, h = 320, HEIGHT + round(HEIGHT * PAD_TOP)
+    sheet = Image.new('RGBA', (w * FRAMES, h * 2))
+    def zelle(im):
+        z = Image.new('RGBA', (w, h)); z.paste(im, ((w - im.width) // 2, h - im.height)); return z
+    for f, k in enumerate(t['sprung']): sheet.paste(zelle(posen[k]), (f * w, 0))
+    s = posen['s']
+    at = lambda p: ((w - s.width) / 2 + p[0] / 10 * s.width, h - s.height + p[1] / 10 * s.height)
+    sitzend = premul(zelle(s))
+    for f in range(8):
+        share = f / 4 if f < 4 else .9 + .05 * (f - 4)
+        if 'neck' not in t:
+            im = posen['a' if f > 1 else 's']
+            sheet.paste(zelle(im.resize((im.width, round(im.height * (1 - .015 * max(0, f - 4)))), Image.LANCZOS)), (f * w, h))
+            continue
+        sheet.paste(to_image(lowered(sitzend, t['neck'], share, at, s.height) if f else sitzend), (f * w, h))
+    sheet.save(DST / f'{name}.png', optimize=True)
+    print(name, 'Feld', (w, h), 'Blatt', sheet.size, {k: v.size for k, v in posen.items()})
+
+def lowered(img, neck, share, at, H):
+    (nx, ny), angle, r0, r1 = neck
+    nx, ny = at((nx, ny))
+    turn = np.radians(angle) * share
+    def bend(x, y):
+        # Gewicht waechst in Blick- und Kopfrichtung (links oben)
+        d = ((nx - x) * .75 + (ny - y) * .66) / H
+        w = np.clip((d - r0) / (r1 - r0), 0, 1); w = w * w * (3 - 2 * w)
+        a = -turn * w
+        return nx + (x - nx) * np.cos(a) - (y - ny) * np.sin(a), ny + (x - nx) * np.sin(a) + (y - ny) * np.cos(a)
+    return warp_mesh(img, bend)
+
 def build(name):
     t = TIERE[name]
     im = Image.open(SRC / f'{name}.png').convert('RGBA')
@@ -157,22 +212,11 @@ def build(name):
             dx = sx * t['swing'] * H * q ** 1.4 + up * .03 * H * np.sin(np.pi * np.clip(q, 0, 1))
             out = over(out, sample(layer, np.where(yy > hip_y, sy, yy), xx - dx))
         put(out, f, 0)
-    def lowered(img, neck, share):
-        (nx, ny), angle, r0, r1 = neck
-        nx, ny = at((nx, ny))
-        turn = np.radians(angle) * share
-        def bend(x, y):
-            # Gewicht waechst in Blick- und Kopfrichtung (links oben)
-            d = ((nx - x) * .75 + (ny - y) * .66) / H
-            w = np.clip((d - r0) / (r1 - r0), 0, 1); w = w * w * (3 - 2 * w)
-            a = -turn * w
-            return nx + (x - nx) * np.cos(a) - (y - ny) * np.sin(a), ny + (x - nx) * np.sin(a) + (y - ny) * np.cos(a)
-        return warp_mesh(img, bend)
     gras = SRC / f'{name}_gras.png'
     for f in range(4):
         share = f / 4
         if gras.exists(): share = f * 5.5 / t['neck'][1]  # nur nicken, dann uebernimmt das Bild
-        put(lowered(base, t['neck'], share) if f else base, f, 1)
+        put(lowered(base, t['neck'], share, at, H) if f else base, f, 1)
     if gras.exists():
         scale, dx = t['gras']
         g = Image.open(gras).convert('RGBA'); g = g.crop(g.getbbox())
@@ -184,10 +228,10 @@ def build(name):
             pose = Image.new('RGBA', (cw, ch)); pose.paste(small_g, (round((cw - g.width) / 2 + dx * H), ch - small_g.height))
             put(premul(pose), 4 + f, 1)
     else:
-        for f in range(4): put(lowered(base, t['neck'], .85 + .05 * f), 4 + f, 1)
+        for f in range(4): put(lowered(base, t['neck'], .85 + .05 * f, at, H), 4 + f, 1)
     DST.mkdir(exist_ok=True)
     sheet.save(DST / f'{name}.png', optimize=True)
     print(name, 'Feld', small, 'Blatt', sheet.size)
 
 if __name__ == '__main__':
-    for n in sys.argv[1:] or TIERE: build(n)
+    for n in sys.argv[1:] or [*TIERE, *HUEPFER]: (build_huepfer if n in HUEPFER else build)(n)

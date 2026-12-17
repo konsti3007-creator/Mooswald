@@ -14,6 +14,7 @@
 | Navigation | `scripts/sim/navigation.gd` | 8-Nachbarn-A* mit Binärheap, Wegevorliebe, Erreichbarkeitsregionen, Pfadglättung, Cache |
 | Animations-Timing | `scripts/anim/anim_defs.gd` | Einzige Quelle für Bildanzahl, Bilddauer, Schrittzyklus und Ereignisbilder |
 | Figur | `scripts/anim/woodling_rig.gd` | 2D-Skelett, Posen aller Aktionen, Projektion und Zeichnung |
+| Gelände | `scripts/view/terrain_view.gd`, `assets/shaders/terrain.gdshader` | Wiese, Ufer und Wasser als eine Fläche mit Shader; eine Karte mit dem Abstand zum Ufer (ein Bildpunkt je Feld) wird nur neu berechnet, wenn sich Teiche oder Landbesitz ändern. Dazu Uferpflanzen in der Y-Sortierung und Wiesenblumen |
 | Darstellung | `scripts/view/world_view.gd`, `woodling_view.gd` | Ebenen, Y-Sortierung, Effekte, Statussymbole, Verdeckung, Bildauswahl |
 | Klang | `scripts/audio/sfx.gd` | Synthetisierte Aktionsgeräusche und Atmosphäre, Busse „Ambience“ und „SFX“ |
 | Spielhülle | `scripts/game.gd` | Oberfläche, Eingaben, Optionen, Speichern/Laden, Beenden |

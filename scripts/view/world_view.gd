@@ -1,7 +1,7 @@
 extends Node2D
 ## Renders the village. Layers:
-##   ground   – terrain, water bed, roads; re-recorded only when the world changes
-##   water    – animated waves and reeds (cheap, every frame)
+##   land     – painted meadow, shore and water (terrain_view.gd)
+##   ground   – hills, roads, beds; re-recorded only when the world changes
 ##   objects  – y-sorted buildings, nature and woodlings (correct front/back order)
 ##   overlay  – build preview, selection, effects, night light, birds
 ## Occluding buildings and trees in front of the selection fade out.
@@ -10,6 +10,7 @@ const Model = preload("res://scripts/village.gd")
 const WoodlingView = preload("res://scripts/view/woodling_view.gd")
 const Nav = preload("res://scripts/sim/navigation.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
+const TerrainView = preload("res://scripts/view/terrain_view.gd")
 const AnimalsView = preload("res://scripts/view/animals_view.gd")
 const Content = preload("res://scripts/data/content.gd")
 const Residents = preload("res://scripts/sim/residents.gd")
@@ -34,7 +35,7 @@ class ObjectNode extends Node2D:
 
 var game  # game.gd (village, art, settings)
 var ground: Layer
-var water_layer: Layer
+var land: TerrainView
 var objects: Node2D
 var overlay: Layer
 var building_nodes: Dictionary = {}  # id -> ObjectNode
@@ -45,7 +46,6 @@ var visual_time := 0.0
 var particles: Array = []
 var shakes: Dictionary = {}  # building id -> remaining shake time
 var pulses: Dictionary = {}  # building id -> remaining "produced" glow
-var terrain: FastNoiseLite
 var sparks: Array = []
 var selected_resident := -1
 var focus_rect := Rect2()
@@ -82,18 +82,14 @@ const FOLIAGE_TYPES := ["Wildbaum", "Baum", "Scenery", "Strauch", "Blumenbeet", 
 
 func setup(owner_game) -> void:
 	game = owner_game
-	terrain = FastNoiseLite.new()
-	terrain.seed = 1407
-	terrain.frequency = 0.035
 	for i in range(28): sparks.append(Vector2(randf_range(-650, 700), randf_range(140, 1100)))
+	land = TerrainView.new()
+	land.z_index = -21
+	add_child(land)
 	ground = Layer.new()
 	ground.painter = _paint_ground
 	ground.z_index = -20
 	add_child(ground)
-	water_layer = Layer.new()
-	water_layer.painter = _paint_water
-	water_layer.z_index = -19
-	add_child(water_layer)
 	objects = Node2D.new()
 	# Pictures are shown much smaller than painted: smooth them instead of sparkling.
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -113,7 +109,6 @@ func setup(owner_game) -> void:
 	mat_ground = ShaderMaterial.new()
 	mat_ground.shader = load("res://assets/shaders/seasonal_ground.gdshader")
 	ground.material = mat_ground
-	water_layer.material = mat_ground
 	overlay = Layer.new()
 	overlay.painter = _paint_overlay
 	overlay.z_index = 20
@@ -244,6 +239,7 @@ func sync() -> void:
 		surround_cache.clear()
 		surround_taken.clear()
 		ground.queue_redraw()
+		land.sync(v, pond_cells(v), _hill_light.bind(v.expansion), objects, mat_foliage)
 
 ## Dense forest edge beyond the purchasable land (purely decorative).
 func _sync_scenery() -> void:
@@ -305,7 +301,7 @@ func update(delta: float, game_delta: float) -> void:
 		view.selected = view.resident.id == selected_resident
 		_spread(view, game_delta)
 		view.refresh(visual_time)
-	water_layer.queue_redraw()
+	land.update(delta, season_w, visual_time)
 	overlay.queue_redraw()
 	for line in outlines: line.queue_redraw()
 	lights.queue_redraw()
@@ -441,76 +437,7 @@ func _leaf(at: Vector2) -> void:
 
 func _paint_ground(ci: CanvasItem) -> void:
 	var v = village()
-	var ponds := pond_cells(v)
-	for y in range(-3, Model.SIZE.y + 3):
-		for x in range(-3, Model.SIZE.x + 3):
-			var c := Vector2i(x, y)
-			var p := cell_pos(c)
-			if v.water(c):
-				ci.draw_colored_polygon(diamond(c), Color("3f7d84"))
-				continue
-			var poly := diamond(c)
-			var colors := PackedColorArray()
-			for vertex in poly:
-				var variation := terrain.get_noise_2d(vertex.x, vertex.y) * 0.11
-				var base := Color(0.36 + variation * 0.8, 0.56 + variation, 0.22 + variation * 0.6)
-				if not v.unlocked(c): base = base.darkened(0.2)
-				elif v.expansion >= 3 and x >= 40 and y < 30: base = _hill_tint(base, vertex)
-				elif y >= 30: base = base.lerp(Color(0.31, 0.4, 0.18), 0.55 * smoothstep(29.5, 32.0, _to_grid(vertex).y))  # damp moor grass
-				colors.append(base)
-			ci.draw_polygon(poly, colors)
-			if not v.inside(c): continue
-			if not v.occupied.has(c) and not ponds.has(c):
-				if (x * 13 + y * 7) % 9 == 0:
-					for i in range(3):
-						var flower := p + Vector2(i * 7 - 8, i % 2 * 4)
-						ci.draw_line(flower, flower + Vector2(0, -5), Color("3f6532"), 1)
-						ci.draw_circle(flower + Vector2(0, -6), 1.8, Color("f7e7ae") if i % 2 else Color("e1a5a1"))
-				if (x * 17 + y * 3) % 7 == 0: ci.draw_line(p + Vector2(-7, 1), p + Vector2(-5, -3), Color("4f7a38"), 1, true)
-				if (x * 5 + y * 11) % 6 == 0:
-					for i in range(4): ci.draw_line(p + Vector2(8 + i * 2, 4), p + Vector2(7 + i * 2.6, -1 - i % 2 * 2), Color("466f33"), 1, true)
-				if (x * 19 + y * 11) % 23 == 0 and (v.expansion < 3 or hill_height(Vector2(c)) < 0.1) and not (ponds.has(c + Vector2i.UP) or ponds.has(c + Vector2i.LEFT) or ponds.has(c - Vector2i.ONE)):
-					ci.draw_texture_rect(game.art["Blumenbeet"], Rect2(p - Vector2(24, 39), Vector2(48, 54)), false, Color(0.9, 1, 0.85, 0.7))
-				if (x * 11 + y * 7) % 47 == 0:
-					ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 1), p + Vector2(-6, -7), p + Vector2(2, -10), p + Vector2(10, -2), p + Vector2(6, 5)]), Color("7c7d70"))
-					ci.draw_line(p + Vector2(-5, -6), p + Vector2(2, -8), Color("a3a392"), 2, true)
-					ci.draw_colored_polygon(_blob(p + Vector2(-2, -7), 6, 2.5), Color("4f7a2e"))
-			# Soft muddy shore along the pond instead of a hard grid edge.
-			for direction in Model.DIRS:
-				if v.water(c + direction):
-					var edge_mid := (p + cell_pos(c + direction)) * 0.5
-					ci.draw_circle(edge_mid, 9.0, Color("4a6b34"))
-					var k := (x * 7 + y * 3) % 3
-					ci.draw_circle(edge_mid + Vector2(k * 3 - 3, 2), 5.0, Color("7d7b6c"))
-					ci.draw_circle(edge_mid + Vector2(k * 3 - 4, 0.5), 3.0, Color("a09d8a"))
-	# Moss and sunlight patches like on the painted building bases (own
-	# pass, so later tiles do not cut them into scales).
-	for y in range(-3, Model.SIZE.y + 3):
-		for x in range(-3, Model.SIZE.x + 3):
-			var c := Vector2i(x, y)
-			if v.water(c): continue
-			var h := (x * 73 + y * 151) % 17
-			if h >= 4 and h <= 13: continue
-			var near_water := false
-			for direction in Model.DIRS:
-				if v.water(c + direction): near_water = true
-			if near_water: continue
-			var dark := h < 4
-			ci.draw_set_transform(cell_pos(c) + Vector2(h * 5 - 40, (h % 3) * 4 - 4), 0, Vector2(1, 0.5))
-			ci.draw_circle(Vector2.ZERO, (30.0 + h * 4) if dark else (20.0 + h), Color(0.13, 0.33, 0.14, 0.13) if dark else Color(0.78, 0.86, 0.38, 0.09))
-			ci.draw_set_transform(Vector2.ZERO)
 	if v.expansion >= 3: _paint_hills(ci, v)
-	_paint_ponds(ci, ponds)
-	# Water bed with soft rounded banks.
-	for y in range(Model.SIZE.y):
-		for x in range(Model.SIZE.x):
-			var c := Vector2i(x, y)
-			if v.water(c):
-				var p := cell_pos(c)
-				for direction in Model.DIRS:
-					if not v.water(c + direction) and v.inside(c + direction):
-						var edge_mid := (p + cell_pos(c + direction)) * 0.5
-						ci.draw_circle(edge_mid.lerp(p, 0.25), 10.0, Color("4d8f92"))
 	if game.grid:
 		for y in range(Model.SIZE.y):
 			for x in range(Model.SIZE.x):
@@ -547,36 +474,6 @@ static func pond_cells(v) -> Dictionary:
 			if sin(x * 0.9 + sin(y * 1.7) * 1.3) * sin(y * 1.25 + sin(x * 0.55) * 1.6) > 0.4 and not v.occupied.has(c): cells[c] = true
 	return cells
 
-## Every shape stays inside its own cells: one ellipse per cell, joined by
-## ellipses on the way to neighbouring pond cells.
-func _paint_ponds(ci: CanvasItem, ponds: Dictionary) -> void:
-	var spots: Array = []
-	for c in ponds:
-		spots.append(cell_pos(c))
-		for d in [Vector2i.RIGHT, Vector2i.DOWN]:
-			if ponds.has(c + d):
-				for t in [0.25, 0.5, 0.75]: spots.append(cell_pos(c).lerp(cell_pos(c + d), t))
-		if ponds.has(c + Vector2i.RIGHT) and ponds.has(c + Vector2i.DOWN) and ponds.has(c + Vector2i.ONE): spots.append((cell_pos(c) + cell_pos(c + Vector2i.ONE)) * 0.5)
-	# Wet earth, muddy rim, shallow and deep water.
-	for ring in [[25.0, 0.0, Color("4a5a2b")], [23.0, 0.4, Color("5d5133")], [20.5, 0.7, Color("3f7276")], [16.0, 1.4, Color("2f5d68")]]:
-		for p in spots:
-			var wobble := 0.94 + 0.06 * sin(p.x * 0.13 + p.y * 0.31)
-			ci.draw_colored_polygon(_blob(p + Vector2(0, ring[1]), ring[0] * wobble, ring[0] * 0.5 * wobble), ring[2])
-	for c in ponds:
-		var p := cell_pos(c)
-		var h: int = (c.x * 31 + c.y * 17) % 7
-		# Sky reflection, lily pads and reeds on the far bank.
-		ci.draw_line(p + Vector2(-9 + h, -2), p + Vector2(3 + h, -2), Color("8fc4c4aa"), 1.2, true)
-		ci.draw_line(p + Vector2(-3 + h, 1), p + Vector2(5 + h, 1), Color("8fc4c466"), 1.0, true)
-		if h % 3 == 0:
-			for i in range(2): ci.draw_colored_polygon(_blob(p + Vector2(-8 + i * 7, 4 - i * 2), 3.4, 1.7), Color("6f9a44"))
-			ci.draw_circle(p + Vector2(-1, 1), 1.3, Color("f0d3dc"))
-		if h % 2 == 0 and not ponds.has(c + Vector2i.UP):
-			for i in range(4):
-				var reed := p + Vector2(8 + i * 3, -6 + i * 1.5)
-				ci.draw_line(reed, reed + Vector2(i - 1.5, -9 - i % 2 * 4), Color("566b34"), 1.4, true)
-				if i % 2: ci.draw_line(reed + Vector2(i - 1.5, -10), reed + Vector2(i - 1.5, -14), Color("7a5636"), 2.4, true)
-
 ## Drawn height (0..1) of the hill country at a grid position. The ground
 ## stays flat for clicks, paths and building; it runs out towards the borders.
 static func hill_height(g: Vector2) -> float:
@@ -586,15 +483,11 @@ static func hill_height(g: Vector2) -> float:
 static func _hill_slope(g: Vector2) -> Vector2:
 	return Vector2(hill_height(g + Vector2(0.2, 0)) - hill_height(g - Vector2(0.2, 0)), hill_height(g + Vector2(0, 0.2)) - hill_height(g - Vector2(0, 0.2))) / 0.4
 
-static func _to_grid(p: Vector2) -> Vector2:
-	return Vector2(p.x / TILE.x + p.y / TILE.y, p.y / TILE.y - p.x / TILE.x)
-
 ## Higher meadows are lighter; light from the upper left shades the slopes.
-func _hill_tint(base: Color, at: Vector2) -> Color:
-	var g := _to_grid(at)
-	var slope := _hill_slope(g)
-	var light := clampf(slope.x * 0.5 + slope.y * 0.2, -0.17, 0.14) + (hill_height(g) - 0.35) * 0.14
-	return Color(base.r + light, base.g + light, base.b + light * 0.5)
+func _hill_light(c: Vector2i, expansion: int) -> float:
+	if expansion < 3 or c.x < 40 or c.y >= 30: return 0.0
+	var slope := _hill_slope(c)
+	return clampf(slope.x * 0.5 + slope.y * 0.2, -0.17, 0.14) + (hill_height(c) - 0.35) * 0.14
 
 ## Contour lines as slope edges (marching squares over quarter cells): towards
 ## the viewer an earthy bank with a shadow, away from the viewer only a lit rim.
@@ -705,27 +598,6 @@ func _field_part(ci: CanvasItem, part: int, at: Vector2) -> void:
 func _crop_tex(crop: String) -> Texture2D:
 	if not crop_art.has(crop): crop_art[crop] = load("res://assets/painted/feld/%s.png" % crop)
 	return crop_art[crop]
-
-func _paint_water(ci: CanvasItem) -> void:
-	var v = village()
-	for y in range(0, 11):
-		for x in range(18, Model.SIZE.x):
-			var c := Vector2i(x, y)
-			if not v.water(c): continue
-			var p := cell_pos(c)
-			var wave := sin(visual_time * 1.4 + x + y) * 3
-			ci.draw_line(p + Vector2(-10, wave), p + Vector2(10, wave), Color("9fd6d466"), 1, true)
-			if (x * 3 + y * 7) % 9 == 0:
-				ci.draw_arc(p, 8, 0.3, 5.8, 16, Color("4f7f3a"), 3, true)
-				ci.draw_circle(p + Vector2(0, -2), 2, Color("e6c3b2"))
-			for direction in Model.DIRS:
-				var n: Vector2i = c + direction
-				if not v.water(n) and v.inside(n) and not v.occupied.has(n):
-					var reed_base := (p + cell_pos(n)) * 0.5
-					for i in range(3):
-						var reed := reed_base + Vector2(i * 6 - 6, i % 2 * 3)
-						ci.draw_line(reed, reed + Vector2(sin(visual_time + i + x) * 2, -12 - i % 2 * 5), Color("4d6a33"), 2, true)
-						ci.draw_line(reed + Vector2(0, -12), reed + Vector2(0, -17), Color("7a5636"), 3, true)
 
 # ------------------------------------------------------------- objects
 
