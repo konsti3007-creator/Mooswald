@@ -17,10 +17,9 @@ class Sheet extends Node2D:
 		if zoom_frame >= 0:
 			for d in range(8):
 				var o := Vector2(160 + (d % 4) * 300, 380 + (d / 4) * 420)
-				draw_set_transform(o)
 				var ex := {}
 				if anim == "carry_walk" or anim == "carry_idle": ex = {"item": "logs"}
-				rig.draw(self, Rig.pose(anim, zoom_frame, ex), float(d) / 8.0 * TAU, 7.0, palette)
+				rig.draw(self, Rig.pose(anim, zoom_frame, ex), float(d) / 8.0 * TAU, 7.0, palette, o)
 				draw_set_transform(Vector2.ZERO)
 			return
 		var frames := AnimDefs.frame_count(anim)
@@ -28,10 +27,9 @@ class Sheet extends Node2D:
 			var facing := float(d) / 8.0 * TAU
 			for k in range(frames):
 				var origin := Vector2(90 + k * cell.x, 150 + d * cell.y)
-				draw_set_transform(origin)
 				var extra := {}
 				if anim == "carry_walk" or anim == "carry_idle": extra = {"item": ["logs", "stone", "basket_grain", "sack"][d % 4]}
-				rig.draw(self, Rig.pose(anim, k, extra), facing, scale_value, palette)
+				rig.draw(self, Rig.pose(anim, k, extra), facing, scale_value, palette, origin)
 				draw_set_transform(Vector2.ZERO)
 		for d in range(8):
 			draw_string(ThemeDB.fallback_font, Vector2(4, 110 + d * cell.y), ["S", "SO", "O", "NO", "N", "NW", "W", "SW"][d], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.BLACK)
@@ -54,6 +52,7 @@ func run() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.size = Vector2i(1300, 1500)
 	var sheet := Sheet.new()
+	sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sheet.palette = palette
 	sheet.zoom_frame = zoom
 	root.add_child(sheet)

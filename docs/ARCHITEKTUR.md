@@ -54,9 +54,9 @@ Aufgaben sind Schrittlisten (`STEPS` in residents.gd), z. B. Holz: `go_work, dra
 
 ## Figur und Animation
 
-Gewählt wurde ein **prozedurales 2D-Skelett** statt Einzelbildfolgen: Gelenke (Füße, Hüfte, Becken, Rumpf, Schultern, Ellbogen, Hände, Kopf) liegen in einem kleinen lokalen 3D-Raum und werden pro Blickrichtung isometrisch projiziert. Körperteile (Stiefel, Beine, Tunika, Blattumhang aus 12 Segmenten, Arme, Kopf mit Gesicht, Haar, Blattohren, Eichelkappe, Werkzeuge, Lasten) werden nach Tiefe sortiert gezeichnet. Beine und Arme nutzen Zwei-Knochen-IK.
+Gewählt wurde ein **prozedurales 2D-Skelett** statt Einzelbildfolgen: Gelenke (Füße, Hüfte, Becken, Rumpf, Schultern, Ellbogen, Hände, Kopf) liegen in einem kleinen lokalen 3D-Raum und werden pro Blickrichtung isometrisch projiziert. An diesem Skelett hängen gemalte Teile aus `assets/painted/waldling/` (ein Bogen je Kleiderfarbe: Kopf und Rumpf in fünf Ansichten, Stiefel, Unterarm, Ärmel, Hosenbein; dazu `werkzeug.png`), nach Tiefe sortiert. Die linken Ansichten sind gespiegelte rechte. Angelrute und einige Lasten (Waben, Teig, Brot, Bretter) sind weiter gezeichnet. Beine und Arme nutzen Zwei-Knochen-IK.
 
-Folgen: identische Proportionen, Kleidung und Fußpunkt in allen Richtungen; das Werkzeug bleibt immer in der rechten Hand (nichts wird gespiegelt); 8 Blickrichtungen mit weichem Drehen über Zwischenrichtungen (Drehrate begrenzt). Gehen: 8 Phasen pro Zyklus, Standfuß bewegt sich linear mit Körpergeschwindigkeit zurück, Phase aus zurückgelegter Bodenstrecke → keine rutschenden Füße bei Wege-/Wiesentempo, Tragen und 1×–4×. Arbeitsanimationen: je 8 Bilder mit unterschiedlichen Bilddauern (Ausholen langsam, Schlag schnell).
+Folgen: identische Proportionen, Kleidung und Fußpunkt in allen Richtungen; das Werkzeug bleibt immer in der rechten Hand (nur Kopf- und Rumpfbilder werden gespiegelt); 8 Blickrichtungen mit weichem Drehen über Zwischenrichtungen (Drehrate begrenzt). Gehen: 8 Phasen pro Zyklus, Standfuß bewegt sich linear mit Körpergeschwindigkeit zurück, Phase aus zurückgelegter Bodenstrecke → keine rutschenden Füße bei Wege-/Wiesentempo, Tragen und 1×–4×. Arbeitsanimationen: je 8 Bilder mit unterschiedlichen Bilddauern (Ausholen langsam, Schlag schnell).
 
 `woodling_view.gd` zeichnet nur neu, wenn sich Animation, Bild, Richtung, Last oder Werkzeug ändern.
 

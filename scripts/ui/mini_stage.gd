@@ -56,6 +56,7 @@ func setup(model, game_kind: String, building := {}, resident := {}) -> void:
 	dim.size = SIZE * 7
 	dim.show_behind_parent = true
 	add_child(dim)
+	figure.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	figure.draw.connect(_draw_figure)
 	add_child(figure)
 	overlay.draw.connect(_draw_front)

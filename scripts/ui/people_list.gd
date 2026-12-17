@@ -21,6 +21,7 @@ var hovered := -1
 
 func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_exited.connect(func(): hovered = -1; queue_redraw())
 	var scroll := _scroll()
 	if scroll != null: scroll.get_v_scroll_bar().value_changed.connect(func(_value): queue_redraw())
@@ -92,8 +93,7 @@ func _row(i: int) -> void:
 		return
 	draw_style_box(Look.tile("hover" if i == hovered else "normal", r.id == game.inspected_resident), box)
 	# Picture
-	draw_set_transform(box.position + Vector2(25, 48))
-	WoodlingView.rig.draw(self, WoodlingView.Rig.pose("idle", 0), 0.6, 0.8, int(r.variant))
+	WoodlingView.rig.draw(self, WoodlingView.Rig.pose("idle", 0), 0.6, 0.8, int(r.variant), box.position + Vector2(25, 48))
 	draw_set_transform(Vector2.ZERO)
 	var f: Dictionary = Favors.of(game.village, r.id)
 	if not f.is_empty(): Icons.draw_icon(self, "anliegen_an" if f.taken else "anliegen", Rect2(box.position + Vector2(33, 3), Vector2(16, 16)))

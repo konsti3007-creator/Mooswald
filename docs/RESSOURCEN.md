@@ -24,7 +24,7 @@ Godot 4.7.2 stable wurde aus dem vorhandenen Download verwendet. Die Windows-Spi
 
 ## Ergänzung 0.4.0
 
-- **Waldlinge**: vollständig im Code gezeichnet (`scripts/anim/woodling_rig.gd`), eigenes Design nach dem bisherigen Mooswinkel-Waldling (Eichelkappe, Blattohren, Blattumhang). Das frühere Bildatlas `assets/painted/woodling-atlas.png` wird nicht mehr verwendet und bleibt nur als Referenz im Projekt.
+- **Waldlinge**: bis Dezember 2026 im Code gezeichnet, seitdem gemalte Teile aus eigenen FLUX-Bildern (`assets/painted/waldling/`, siehe [ART.md](ART.md)), bewegt vom Skelett in `scripts/anim/woodling_rig.gd`; eigenes Design (Eichelkappe, Blattkragen). Das frühere Bildatlas `assets/painted/woodling-atlas.png` wird nicht mehr verwendet und bleibt nur als Referenz im Projekt.
 - **Findlinge, Baumstümpfe, Setzlinge, Werkzeuge, Lasten, Hausschilder, Partikel**: Vektorzeichnung im Code. Waldbäume nutzen das vorhandene eigene Baum-Motiv.
 - **Geräusche**: alle zur Laufzeit synthetisiert (`scripts/audio/sfx.gd`), keine Audiodateien.
 - **Besondere Bewohner**: Namen (Birka, Ilvi, Kolbo, Zimmerling, Mehlwin, Summa, Salbei, Taler), Rollen und Effekte sind eigene Erfindungen.

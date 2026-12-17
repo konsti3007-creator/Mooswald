@@ -7,9 +7,10 @@ extends RefCounted
 ## (ground plane squashed 2:1, like the buildings) for the current facing
 ## angle, and body parts are drawn back-to-front by depth.
 ##
-## Because every view is produced from the same skeleton, proportions,
-## clothing, foot baseline and the tool hand are identical in all eight
-## directions. Nothing is ever mirrored: the axe stays in the right hand.
+## The body parts are painted pictures (assets/painted/waldling, one sheet per
+## outfit, tools/waldling_teile.py) laid along the bones. Head, body and boots
+## exist in five views facing left and are mirrored for the right; the skeleton
+## itself is never mirrored, so the axe stays in the right hand.
 ##
 ## Poses are authored as discrete frames (see pose()); the timing of these
 ## frames is defined in anim_defs.gd.
@@ -20,35 +21,46 @@ const ISO := 0.5
 const OUTLINE := Color("4b2f1e")
 const PIV_Z := 10.0
 const HIP_W := 2.5
-const THIGH := 5.4
-const SHIN := 5.2
+const THIGH := 4.4
+const SHIN := 4.2
 const ANKLE_Z := 1.5
-const UPPER_ARM := 4.6
-const FOREARM := 4.5
+const UPPER_ARM := 3.8
+const FOREARM := 4.0
 const SHOULDER := Vector3(5.2, 0.0, 10.0)
-const HEAD_C := Vector3(0.0, 0.3, 20.6)
-const HEAD_R := 8.4
-const CAPE_SEGMENTS := 12
+const TOOLS: Texture2D = preload("res://assets/painted/waldling/werkzeug.png")
+# Column in the sheet of tools and length from the end of the grip to the top;
+# the tools after the trowel lie on their side, their size is the width.
+const TOOL_ART := {"axe": [0, 16.0], "pick": [1, 16.0], "hammer": [2, 9.0], "sickle": [3, 10.0], "ladle": [4, 11.5], "trowel": [5, 8.0],
+	"can": [6, 9.5], "smoker": [7, 7.0], "saw": [8, 13.0]}
 const TOOL_LEN := {"rod": 19.0, "axe": 12.5, "pick": 12.5, "sickle": 6.0, "can": 4.0, "saw": 11.0, "ladle": 10.0, "smoker": 4.0, "hammer": 8.0, "trowel": 6.0}
 
 const PALETTES := [
-	{"cloak": Color("7f9c3d"), "cloak2": Color("5f8b57"), "cap": Color("8b5a2e"), "hair": Color("b4652d"), "tunic": Color("cfae66"), "skin": Color("f2c897"), "boot": Color("7a4a2a"), "pants": Color("7d6a3e")},
-	{"cloak": Color("4f8f85"), "cloak2": Color("6ea489"), "cap": Color("7b4c29"), "hair": Color("8d4c27"), "tunic": Color("d8bd7d"), "skin": Color("eec08e"), "boot": Color("6b4127"), "pants": Color("6f6440")},
-	{"cloak": Color("c47b33"), "cloak2": Color("a9612c"), "cap": Color("704427"), "hair": Color("cf913d"), "tunic": Color("d6b878"), "skin": Color("f4cfa2"), "boot": Color("74462a"), "pants": Color("6e5b38")},
-	{"cloak": Color("9c5560"), "cloak2": Color("7e9047"), "cap": Color("8a5934"), "hair": Color("6c3e22"), "tunic": Color("cdb07a"), "skin": Color("e9b98a"), "boot": Color("6a3f26"), "pants": Color("72603b")},
-	{"cloak": Color("6c8f3a"), "cloak2": Color("b39a3e"), "cap": Color("94603a"), "hair": Color("a05a2c"), "tunic": Color("c9a35d"), "skin": Color("f0c28f"), "boot": Color("7c4b2b"), "pants": Color("6a5e3a")},
+	{"cloak": Color("7f9c3d"), "cap": Color("8b5a2e"), "hair": Color("b4652d"), "tunic": Color("cfae66")},
+	{"cloak": Color("4f8f85"), "cap": Color("7b4c29"), "hair": Color("8d4c27"), "tunic": Color("d8bd7d")},
+	{"cloak": Color("c47b33"), "cap": Color("704427"), "hair": Color("cf913d"), "tunic": Color("d6b878")},
+	{"cloak": Color("9c5560"), "cap": Color("8a5934"), "hair": Color("6c3e22"), "tunic": Color("cdb07a")},
+	{"cloak": Color("6c8f3a"), "cap": Color("94603a"), "hair": Color("a05a2c"), "tunic": Color("c9a35d")},
 	# Specialists: distinct, recognisable outfits.
-	{"cloak": Color("3f6b33"), "cloak2": Color("53803c"), "cap": Color("5e3a20"), "hair": Color("d0a050"), "tunic": Color("a0743e"), "skin": Color("eec08e"), "boot": Color("4e2f1b"), "pants": Color("5a4a2c")},
-	{"cloak": Color("8dbb52"), "cloak2": Color("e0b8c8"), "cap": Color("a8743e"), "hair": Color("e2b45a"), "tunic": Color("f0dca0"), "skin": Color("f6d2a8"), "boot": Color("8a5a34"), "pants": Color("7d7046")},
-	{"cloak": Color("7d8783"), "cloak2": Color("98a19a"), "cap": Color("6a5a4a"), "hair": Color("5a4636"), "tunic": Color("b9a78a"), "skin": Color("e4b487"), "boot": Color("4f4034"), "pants": Color("5f584c")},
-	{"cloak": Color("b5682f"), "cloak2": Color("8a4e26"), "cap": Color("7a4a26"), "hair": Color("8a3f1e"), "tunic": Color("d9b77a"), "skin": Color("efc392"), "boot": Color("5d3820"), "pants": Color("6b5634")},
-	{"cloak": Color("efe6cf"), "cloak2": Color("d8c9a4"), "cap": Color("c9945a"), "hair": Color("b3743a"), "tunic": Color("f4ead2"), "skin": Color("f3c99c"), "boot": Color("7a4a2a"), "pants": Color("8a7a5a")},
-	{"cloak": Color("e3a72f"), "cloak2": Color("4a3a24"), "cap": Color("b07a2e"), "hair": Color("6b3d22"), "tunic": Color("e9d08e"), "skin": Color("f0c28f"), "boot": Color("6a4426"), "pants": Color("5e4c30")},
-	{"cloak": Color("6f8f7a"), "cloak2": Color("9a7fb0"), "cap": Color("7c6a8a"), "hair": Color("c4c0b0"), "tunic": Color("d8d0b8"), "skin": Color("ecc090"), "boot": Color("5a4434"), "pants": Color("6a6252")},
-	{"cloak": Color("3f5f8a"), "cloak2": Color("c9a03f"), "cap": Color("3a3048"), "hair": Color("2e2218"), "tunic": Color("cdb57a"), "skin": Color("e8b888"), "boot": Color("3a2a1c"), "pants": Color("4a4436")},
+	{"cloak": Color("3f6b33"), "cap": Color("5e3a20"), "hair": Color("d0a050"), "tunic": Color("a0743e")},
+	{"cloak": Color("8dbb52"), "cap": Color("a8743e"), "hair": Color("e2b45a"), "tunic": Color("f0dca0")},
+	{"cloak": Color("7d8783"), "cap": Color("6a5a4a"), "hair": Color("5a4636"), "tunic": Color("b9a78a")},
+	{"cloak": Color("b5682f"), "cap": Color("7a4a26"), "hair": Color("8a3f1e"), "tunic": Color("d9b77a")},
+	{"cloak": Color("efe6cf"), "cap": Color("c9945a"), "hair": Color("b3743a"), "tunic": Color("f4ead2")},
+	{"cloak": Color("e3a72f"), "cap": Color("b07a2e"), "hair": Color("6b3d22"), "tunic": Color("e9d08e")},
+	{"cloak": Color("6f8f7a"), "cap": Color("7c6a8a"), "hair": Color("c4c0b0"), "tunic": Color("d8d0b8")},
+	{"cloak": Color("3f5f8a"), "cap": Color("3a3048"), "hair": Color("2e2218"), "tunic": Color("cdb57a")},
 ]
 
+# Sheet of painted parts: 8 picture pixels per rig unit, a part stands 8 pixels
+# above the lower edge of its cell.
+const SHEET_SCALE := 8.0
+const BODY_HEIGHT := 14.6  # rig units from the hem to the collar
+enum {FOREARM_PART = 5, SLEEVE_PART, LEG_PART}
+static var sheets := {}
+
 # Per-draw state.
+var sheet: Texture2D
+var base := Transform2D.IDENTITY  # transform of the canvas when draw() is called
 var f := Vector2(0, 1)
 var r := Vector2(-1, 0)
 var s := 1.0
@@ -468,6 +480,9 @@ func _setup(canvas: CanvasItem, facing: float, scale_value: float, palette: int,
 	s = scale_value
 	pal = PALETTES[posmod(palette, PALETTES.size())]
 	pd = pose_data
+	var outfit := posmod(palette, PALETTES.size())
+	if not sheets.has(outfit): sheets[outfit] = load("res://assets/painted/waldling/%d.png" % outfit)
+	sheet = sheets[outfit]
 
 func P(v: Vector3) -> Vector2:
 	var g := r * v.x + f * v.y
@@ -502,9 +517,11 @@ static func ik(a: Vector3, target: Vector3, l1: float, l2: float, hint: Vector3)
 
 # ------------------------------------------------------------------ drawing
 
-## Draws one woodling with its feet at the canvas origin.
-func draw(canvas: CanvasItem, pose_data: Dictionary, facing: float, scale_value := 1.0, palette := 0) -> void:
+## Draws one woodling with its feet at `at`. Leaves the drawing transform there.
+func draw(canvas: CanvasItem, pose_data: Dictionary, facing: float, scale_value := 1.0, palette := 0, at := Vector2.ZERO) -> void:
 	_setup(canvas, facing, scale_value, palette, pose_data)
+	base = Transform2D(0.0, at)
+	ci.draw_set_transform_matrix(base)
 	var parts: Array = []
 	# Shadow first, always.
 	_shadow()
@@ -520,40 +537,47 @@ func draw(canvas: CanvasItem, pose_data: Dictionary, facing: float, scale_value 
 		legs.append([depth(ankle), hip, knee, ankle, foot])
 	legs.sort_custom(func(a, b): return a[0] < b[0])
 	for leg in legs: _leg(leg[1], leg[2], leg[3], leg[4])
-	# Upper body parts are depth sorted.
-	parts.append([0.0, "torso"])
-	parts.append([6.0, "head"])
+	# Upper arms come out from under the cloak, so they lie behind the body
+	# unless the elbow is raised or held towards the viewer.
 	for side in [-1, 1]:
-		var sh := T(Vector3(side * SHOULDER.x, SHOULDER.y, SHOULDER.z))
+		var sh := T(Vector3(side * 4.4, SHOULDER.y, SHOULDER.z - 0.6))
 		var hand: Vector3 = T(pd.hl if side < 0 else pd.hr)
 		var elbow := ik(sh, hand, UPPER_ARM, FOREARM, TD(Vector3(side * 0.9, -0.5, -0.4)))
 		var dep := (depth(hand) + depth(elbow)) * 0.5
+		parts.append([-0.1 if elbow.z < sh.z else dep, "sleeve", sh, elbow])
 		parts.append([dep * 1.4 + (0.05 if side > 0 else 0.0), "arm", sh, elbow, hand, side])
-	for i in range(CAPE_SEGMENTS):
-		var phi := (float(i) + 0.5) / CAPE_SEGMENTS * TAU
-		var anchor := T(Vector3(sin(phi) * 5.6, cos(phi) * 4.8, 8.0))
-		parts.append([depth(anchor), "cape", i])
-	if f.y > 0.05: parts.append([5.9, "clasp"])
+	parts.append([0.0, "torso"])
+	parts.append([6.0, "head"])
 	if pd.get("scarf", false): parts.append([5.95, "scarf"])
 	if pd.item != "":
 		var ia := T(pd.ia)
 		parts.append([depth(ia) * 1.3 + 0.3, "item", ia])
 	if pd.back_tool != "":
 		parts.append([depth(T(Vector3(0, -5, 6))) * 1.1, "back_tool"])
-	var bag := T(Vector3(-5.2, 1.6, 2.4))
-	parts.append([depth(bag) * 1.1 + 0.01, "bag", bag])
 	parts.sort_custom(func(a, b): return a[0] < b[0])
 	for part in parts:
 		match part[1]:
 			"torso": _torso()
 			"head": _head()
-			"arm": _arm(part[2], part[3], part[4], part[5])
-			"cape": _cape(part[2])
-			"clasp": _clasp()
+			"sleeve": _bone(SLEEVE_PART, part[2], part[3], 8.0)
+			"arm": _arm(part[3], part[4], part[5])
 			"scarf": _scarf()
 			"item": _item(part[2])
 			"back_tool": _back_tool()
-			"bag": _bag(part[2])
+
+## Column of the five views for a ground direction, and -1 if mirrored.
+func _view(dir: Vector2) -> Vector2i:
+	var angle := atan2(dir.x, dir.y)  # 0 towards the viewer, positive to the right
+	return Vector2i(roundi(absf(angle) / PI * 4.0), -1 if angle > 0.01 else 1)
+
+## Draws a cell of the sheet standing at `foot`, turned and stretched so that
+## its upper end, `height` rig units above, points along `up`. `wide` mirrors
+## the picture (negative) or narrows it when its plane is seen from the edge.
+func _stand(cell: Rect2, foot: Vector2, up: Vector2, height: float, wide := 1.0, tex: Texture2D = null) -> void:
+	var k := s / SHEET_SCALE
+	ci.draw_set_transform_matrix(base * Transform2D(Vector2(-up.y, up.x).normalized() * k * wide, -up / height * k / s, foot))
+	ci.draw_texture_rect_region(tex if tex else sheet, Rect2(-cell.size.x * 0.5, 8.0 - cell.size.y, cell.size.x, cell.size.y), cell)
+	ci.draw_set_transform_matrix(base)
 
 ## Fan-triangulated fill: robust for thin or self-overlapping projections
 ## (an edge-on cape segment must never make the renderer reject a polygon).
@@ -576,109 +600,33 @@ func _ellipse(c: Vector2, rx: float, ry: float, n := 14) -> PackedVector2Array:
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
 	return pts
 
-func _capsule(a: Vector2, b: Vector2, width: float, color: Color) -> void:
-	ci.draw_line(a, b, OUTLINE, (width + 1.2) * s, true)
-	ci.draw_circle(a, (width + 1.2) * 0.5 * s, OUTLINE)
-	ci.draw_circle(b, (width + 1.2) * 0.5 * s, OUTLINE)
-	ci.draw_line(a, b, color, width * s, true)
-	ci.draw_circle(a, width * 0.5 * s, color)
-	ci.draw_circle(b, width * 0.5 * s, color)
-
 func _shadow() -> void:
 	var c := P(Vector3(pd.sway * 0.5, 0.5, 0))
 	var size := 1.0 if not pd.sit else 1.15
-	_fan(_ellipse(c, 8.6 * s * size, 4.2 * s * size, 16), Color(0.16, 0.22, 0.12, 0.30))
+	_fan(_ellipse(c, 7.4 * s * size, 3.5 * s * size, 20), Color(0.10, 0.16, 0.06, 0.30))
+
+## Limb picture along a bone; its round ends reach `over` beyond both joints.
+func _bone(column: int, from: Vector3, to: Vector3, length: float, over := 1.6) -> void:
+	var a := P(to)
+	var up := P(from) - a
+	var more := up.normalized() * over * s
+	_stand(Rect2(column * 96, 384, 96, 96), a - more, up + more * 2.0, length)
 
 func _leg(hip: Vector3, knee: Vector3, ankle: Vector3, foot: Vector3) -> void:
-	var a := P(hip)
-	var b := P(knee)
-	var c := P(ankle)
-	for seg in [[a, b], [b, c]]:
-		ci.draw_line(seg[0], seg[1], OUTLINE, 4.6 * s, true)
-	for pnt in [a, b, c]: ci.draw_circle(pnt, 2.3 * s, OUTLINE)
-	for seg in [[a, b], [b, c]]:
-		ci.draw_line(seg[0], seg[1], pal.pants, 3.4 * s, true)
-	for pnt in [a, b, c]: ci.draw_circle(pnt, 1.7 * s, pal.pants)
-	# Boot: rounded heel-to-toe capsule along the facing, then the shaft.
-	var heel := P(foot + Vector3(0, -0.7, 1.1))
-	var toe := P(foot + Vector3(0, 2.3, 0.9))
-	ci.draw_line(heel, toe, OUTLINE, 4.4 * s, true)
-	ci.draw_circle(heel, 2.2 * s, OUTLINE)
-	ci.draw_circle(toe, 2.2 * s, OUTLINE)
-	ci.draw_line(heel, toe, pal.boot, 3.2 * s, true)
-	ci.draw_circle(heel, 1.6 * s, pal.boot)
-	ci.draw_circle(toe, 1.6 * s, pal.boot)
-	var top := P(ankle + Vector3(0, 0.2, 0.6))
-	ci.draw_circle(top, 2.1 * s, OUTLINE)
-	ci.draw_circle(top, 1.55 * s, pal.boot.darkened(0.08))
-	ci.draw_circle(toe + Vector2(-0.5, -0.7) * s, 0.7 * s, pal.boot.lightened(0.28))
+	_bone(LEG_PART, hip, knee, 8.0)
+	_bone(LEG_PART, knee, ankle + Vector3(0, 0, 1.5), 8.0)
+	var view := _view(f)
+	# The shaft follows the shin, half as much as it leans.
+	var at := P(foot)
+	_stand(Rect2(view.x * 96, 384, 96, 96), at, Vector2((P(knee) - P(ankle)).x * 0.25, -5.0 * s), 5.0, view.y)
 
 func _torso() -> void:
-	var bottom := T(Vector3(0, 0.3, -0.6))
-	var top := T(Vector3(0, 0.0, 10.4))
-	var b := P(bottom)
-	var t := P(top)
-	# Silhouette width depends on how much of the front/side we see.
-	var view_cos := absf(f.y)
-	var wb := lerpf(4.8, 5.9, view_cos) * s
-	var wt := lerpf(3.8, 4.7, view_cos) * s
-	var pts := PackedVector2Array()
-	var cols := PackedColorArray()
-	var light: Color = pal.tunic.lightened(0.12)
-	var dark: Color = pal.tunic.darkened(0.18)
-	for i in range(7):
-		var a := PI + float(i) / 6.0 * PI
-		pts.append(t + Vector2(cos(a) * wt, sin(a) * wt * 0.8))
-		cols.append(light if i < 3 else dark)
-	for i in range(9):
-		var a := float(i) / 8.0 * PI
-		pts.append(b + Vector2(cos(a) * wb, sin(a) * wb * 0.42))
-		cols.append(dark if i < 4 else light)
-	ci.draw_polygon(pts, cols)
-	var closed := pts.duplicate()
-	closed.append(pts[0])
-	ci.draw_polyline(closed, OUTLINE, 0.7 * s, true)
-	# Strap across the chest and the acorn clasp, only from the front.
-	if f.y > 0.15:
-		var strap_a := T(Vector3(3.4, 3.9, 9.6))
-		var strap_b := T(Vector3(-4.6, 3.6, 1.8))
-		ci.draw_line(P(strap_a), P(strap_b), Color("6e4527"), 1.1 * s, true)
-
-func _cape_ring(phi: float, radius: float, z: float, ry := 0.86) -> Vector3:
-	return T(Vector3(sin(phi) * radius, cos(phi) * radius * ry, z))
-
-func _cape_drop(phi: float) -> float:
-	var back := (1.0 - cos(phi)) * 0.5
-	return 4.6 + 7.6 * pow(back, 1.15)
-
-## One segment of the leaf cape: continuous surface from the shoulders,
-## ending in a pointed leaf at the hem. Segments facing away show the darker
-## lining and are drawn behind the body.
-func _cape(i: int) -> void:
-	var p0 := float(i) / CAPE_SEGMENTS * TAU
-	var p1 := float(i + 1) / CAPE_SEGMENTS * TAU
-	var pm := (p0 + p1) * 0.5
-	var top_z := 11.0
-	var a0 := _cape_ring(p0, 4.4, top_z)
-	var a1 := _cape_ring(p1, 4.4, top_z)
-	var h0 := _cape_ring(p0, 7.0, top_z - _cape_drop(p0))
-	var h1 := _cape_ring(p1, 7.0, top_z - _cape_drop(p1))
-	var tip := _cape_ring(pm, 7.5, top_z - _cape_drop(pm) - 1.9)
-	var normal := TD(Vector3(sin(pm), cos(pm), 0.25))
-	var facing_cam := depth(normal) / maxf(normal.length(), 0.001)
-	var base: Color = pal.cloak if i % 2 == 0 else pal.cloak2
-	var color: Color
-	if facing_cam < 0.0:
-		color = base.darkened(0.42)
-	else:
-		# Soft light from the upper left of the screen.
-		var lit := clampf(-P(normal).x / (s * 1.4), -1.0, 1.0)
-		color = base.lightened(0.10 * lit) if lit > 0 else base.darkened(-0.14 * lit)
-	var pts := PackedVector2Array([P(a0), P(a1), P(h1), P(tip), P(h0)])
-	_fan(pts, color)
-	ci.draw_polyline(PackedVector2Array([P(h0), P(tip), P(h1)]), OUTLINE, 0.6 * s, true)
-	if facing_cam > 0.15:
-		ci.draw_line(P(a0.lerp(a1, 0.5).lerp(tip, 0.45)), P(tip.lerp(a0.lerp(a1, 0.5), 0.12)), Color(color.lightened(0.25), 0.55), 0.5 * s, true)
+	var view := _view(f)
+	var bottom := P(T(Vector3(0, 0.3, -1.2)))
+	var top := P(T(Vector3(0, 0.0, 12.4)))
+	var up := top - bottom
+	up = up.normalized() * maxf(up.length(), 10.0 * s)
+	_stand(Rect2(view.x * 192, 192, 192, 192), bottom, up, BODY_HEIGHT, view.y)
 
 ## Knitted winter scarf around the neck with a hanging end.
 func _scarf() -> void:
@@ -701,87 +649,31 @@ func _scarf() -> void:
 		ci.draw_line(P(end_b) + Vector2(-1.2, 0) * s, P(end_b) + Vector2(1.2, 0.6) * s, c.lightened(0.3), 0.8 * s, true)
 	var _unused := center
 
-func _clasp() -> void:
-	var clasp := P(T(Vector3(0, 3.9, 10.4)))
-	ci.draw_circle(clasp, 1.5 * s, OUTLINE)
-	ci.draw_circle(clasp, 1.1 * s, Color("b98b3e"))
-	ci.draw_circle(clasp + Vector2(-0.35, -0.35) * s, 0.4 * s, Color("e4c27a"))
-
-func _arm(sh: Vector3, elbow: Vector3, hand: Vector3, side: int) -> void:
-	var sleeve: Color = pal.tunic.darkened(0.08) if side > 0 else pal.tunic.darkened(0.14)
-	var a := P(sh)
-	var b := P(elbow)
-	var c := P(hand)
-	var tool_drawn := false
+func _arm(elbow: Vector3, hand: Vector3, side: int) -> void:
 	var tool: String = pd.tool
-	var held_left := tool == "smoker"
-	var behind_tool := tool != "" and ((side > 0 and not held_left) or (side < 0 and held_left)) and depth(hand + TD(pd.td) * 4.0) < depth(hand) - 0.5
-	if behind_tool:
-		_tool(hand)
-		tool_drawn = true
-	for seg in [[a, b], [b, c]]:
-		ci.draw_line(seg[0], seg[1], OUTLINE, 4.2 * s, true)
-	for pnt in [a, b]: ci.draw_circle(pnt, 2.1 * s, OUTLINE)
-	for seg in [[a, b], [b, c]]:
-		ci.draw_line(seg[0], seg[1], sleeve, 3.0 * s, true)
-	for pnt in [a, b]: ci.draw_circle(pnt, 1.5 * s, sleeve)
-	ci.draw_circle(c, 2.2 * s, OUTLINE)
-	ci.draw_circle(c, 1.7 * s, pal.skin)
-	if tool != "" and not tool_drawn and ((side > 0 and not held_left) or (side < 0 and held_left)):
-		_tool(hand)
+	var mine: bool = tool != "" and (side < 0) == (tool == "smoker")
+	var behind := mine and depth(hand + TD(pd.td) * 4.0) < depth(hand) - 0.5
+	if behind: _tool(hand)
+	# The elbow stays hidden in the sleeve, the fist closes around the hand.
+	var dir := (hand - elbow).normalized()
+	_bone(FOREARM_PART, elbow - dir * 0.8, hand + dir * 1.2, 6.6, 0.0)
+	if mine and not behind: _tool(hand)
 
 func _tool(hand: Vector3) -> void:
 	var tool: String = pd.tool
 	var d := TD(pd.td).normalized()
 	var length: float = TOOL_LEN.get(tool, 8.0)
-	var handle_a := hand - d * 1.6
-	var end := hand + d * length
-	var wood := Color("8a5a32")
+	if tool != "rod":
+		var art: Array = TOOL_ART[tool]
+		if art[0] <= 5:
+			# Blade and points lie in the swing plane, beside the handle.
+			var plane := TD(Vector3(1, 0, 0)).normalized().cross(d).normalized()
+			if tool == "sickle": plane = Vector3(0, 0, 1).cross(d).normalized()
+			_held(art[0], P(hand - d * 1.6), P(hand + d * (art[1] - 1.6)), plane, art[1])
+		else:
+			_lying(art[0], hand + d * (art[1] * 0.35 if tool != "smoker" else 1.0), d, art[1])
+		return
 	match tool:
-		"axe", "pick":
-			ci.draw_line(P(handle_a), P(end), OUTLINE, 2.4 * s, true)
-			ci.draw_line(P(handle_a), P(end), wood, 1.4 * s, true)
-			# Swing normal: perpendicular to the handle in the swing plane.
-			var side := TD(Vector3(1, 0, 0)).normalized()
-			var n := side.cross(d).normalized()
-			if tool == "axe":
-				var blade := PackedVector2Array([P(end - d * 0.6 - n * 1.0), P(end + d * 1.2 - n * 1.0), P(end + d * 2.6 + n * 4.0), P(end - d * 2.4 + n * 4.0), P(end - d * 1.6 + n * 1.0)])
-				_poly(blade, Color("9aa3a8"))
-				ci.draw_line(P(end + d * 2.4 + n * 3.8), P(end - d * 2.2 + n * 3.8), Color("e6ecee"), 0.8 * s, true)
-			else:
-				var head := PackedVector2Array([P(end - n * 5.0 - d * 1.2), P(end - d * 0.2 - n * 1.0), P(end + n * 5.0 - d * 1.2), P(end + n * 1.0 + d * 0.8), P(end - n * 1.0 + d * 0.8)])
-				_poly(head, Color("8d969b"))
-		"sickle":
-			ci.draw_line(P(hand - d * 1.0), P(hand + d * 2.0), wood, 1.6 * s, true)
-			var up := Vector3(0, 0, 1)
-			var arc := PackedVector2Array()
-			for i in range(7):
-				var a := float(i) / 6.0 * PI * 0.9
-				arc.append(P(hand + d * (2.0 + sin(a) * 3.6) + up * 0.4 + d.cross(up).normalized() * (cos(a) * 3.6 - 3.6)))
-			ci.draw_polyline(arc, OUTLINE, 2.0 * s, true)
-			ci.draw_polyline(arc, Color("c9d0d2"), 1.2 * s, true)
-		"can":
-			var body := hand + d * 1.2 + Vector3(0, 0, -1.2)
-			var c := P(body)
-			_poly(_ellipse(c, 3.0 * s, 2.4 * s, 10), Color("6f8f8a"))
-			var spout := body + d * 5.0 + Vector3(0, 0, 1.4)
-			ci.draw_line(c, P(spout), OUTLINE, 1.8 * s, true)
-			ci.draw_line(c, P(spout), Color("86a7a0"), 1.0 * s, true)
-		"saw":
-			var a := hand
-			var b := hand + d * length
-			var low := Vector3(0, 0, -2.6)
-			ci.draw_line(P(a), P(b), wood, 1.4 * s, true)
-			ci.draw_line(P(a + low), P(b + low), Color("b9c1c3"), 1.2 * s, true)
-			ci.draw_line(P(a), P(a + low), wood, 1.2 * s, true)
-			ci.draw_line(P(b), P(b + low), wood, 1.2 * s, true)
-		"ladle":
-			ci.draw_line(P(hand - d * 1.5), P(end), Color("9b7146"), 1.2 * s, true)
-			ci.draw_circle(P(end), 1.4 * s, Color("7b5434"))
-		"smoker":
-			var c := P(hand + Vector3(0, 0.6, 1.4))
-			_poly(_ellipse(c, 1.8 * s, 2.6 * s, 8), Color("a07a4a"))
-			ci.draw_circle(c + Vector2(0, -3.0) * s, 1.0 * s, Color(0.9, 0.9, 0.86, 0.6))
 		"rod":
 			var tip := hand + d * length
 			ci.draw_line(P(hand - d * 1.6), P(tip), OUTLINE, 1.8 * s, true)
@@ -802,23 +694,29 @@ func _tool(hand: Vector3) -> void:
 				_poly(body, Color("8fa8b8"))
 				_fan(PackedVector2Array([f + Vector2(0, 2.4) * s, f + Vector2(1.6, 4.4) * s, f + Vector2(-1.6, 4.4) * s]), Color("6f8a9c"))
 				ci.draw_line(P(tip), f + Vector2(0, -2.6) * s, Color(0.95, 0.95, 0.9, 0.8), 0.5 * s, true)
-		"hammer", "trowel":
-			ci.draw_line(P(hand - d), P(end), wood, 1.3 * s, true)
-			ci.draw_circle(P(end), 1.4 * s, Color("8d969b"))
+
+## Tool picture from the end of its grip to its top; `plane` is the direction
+## its right side shows to. All tools are 22 units (176 pixels) high in the sheet.
+func _held(column: int, grip: Vector2, top: Vector2, plane: Vector3, length: float) -> void:
+	var up := top - grip
+	var side := P(plane).dot(Vector2(-up.y, up.x).normalized()) / s
+	var wide := (1.0 if side >= 0.0 else -1.0) * maxf(absf(side), 0.45)
+	_stand(Rect2(column * 128, 0, 128, 192), grip, up, 22.0, wide * length / 22.0, TOOLS)
+
+## Can, smoker and saw: upright, the right end turned towards `d`.
+func _lying(column: int, centre: Vector3, d: Vector3, width: float) -> void:
+	var along := P(d) / s
+	var wide := (1.0 if along.x >= 0.0 else -1.0) * maxf(absf(along.x), 0.5)
+	var k := width * SHEET_SCALE / 124.0
+	_stand(Rect2(column * 128, 0, 128, 192), P(centre) + Vector2(0, width * 0.35) * s, Vector2(0, -s), 1.0 / k, wide * k, TOOLS)
 
 func _back_tool() -> void:
-	var a := P(T(Vector3(-3.6, -4.8, 1.0)))
-	var b := P(T(Vector3(3.8, -4.8, 12.2)))
-	ci.draw_line(a, b, OUTLINE, 2.2 * s, true)
-	ci.draw_line(a, b, Color("8a5a32"), 1.3 * s, true)
-	var head := P(T(Vector3(4.2, -4.9, 12.6)))
-	ci.draw_circle(head, 2.0 * s, OUTLINE)
-	ci.draw_circle(head, 1.5 * s, Color("98a1a6"))
-
-func _bag(at: Vector3) -> void:
-	var c := P(at)
-	_poly(_ellipse(c, 2.3 * s, 2.0 * s, 10), Color("8c5a33"))
-	ci.draw_line(c + Vector2(-1.8, -0.6) * s, c + Vector2(1.8, -0.6) * s, Color("6a3f22"), 0.7 * s, true)
+	var a := T(Vector3(-3.6, -4.8, 1.0))
+	var b := T(Vector3(4.4, -4.8, 14.0))
+	if TOOL_ART.has(pd.back_tool): _held(TOOL_ART[pd.back_tool][0], P(a), P(b), TD(Vector3(1, 0, -0.6)).normalized(), 15.3)
+	else:
+		ci.draw_line(P(a), P(b), OUTLINE, 1.8 * s, true)
+		ci.draw_line(P(a), P(b), Color("8a5a32"), 1.1 * s, true)
 
 ## Painted carried load (assets/painted/teile), `width` in rig units, centred on c.
 static var part_art := {}
@@ -845,12 +743,7 @@ func _item(at: Vector3) -> void:
 		"basket_grain":
 			_part("garbe", c, 6.0)
 		"stone":
-			var pts := PackedVector2Array()
-			for i in range(9):
-				var a := float(i) / 9.0 * TAU
-				pts.append(c + Vector2(cos(a) * (3.6 + 0.5 * sin(a * 3.0)), sin(a) * 2.8 - 0.5) * s)
-			_poly(pts, Color("9ea3a0"))
-			ci.draw_circle(c + Vector2(-1.2, -1.4) * s, 1.1 * s, Color("c3c7c2"))
+			_part("../mini/stein", c, 7.0)
 		"basket", "basket_berries":
 			var body := PackedVector2Array()
 			for i in range(9):
@@ -916,161 +809,24 @@ func _item(at: Vector3) -> void:
 			for i in range(3): ci.draw_circle(c + Vector2(-1.6 + i * 1.6, -i * 0.4) * s, 1.3 * s, Color("e8c24a"))
 
 func _head() -> void:
-	var hc := T(HEAD_C)
-	var c := P(hc)
-	var R := HEAD_R * s
-	# Head yaw relative to the body; features live on the sphere surface.
 	var yaw: float = pd.hy
-	var hf := Vector2(sin(yaw), cos(yaw))
-	var fx := f * hf.y - r * hf.x * -1.0
-	fx = (f * cos(yaw) + r * sin(yaw)).normalized()
-	var rx := Vector2(-fx.y, fx.x) * -1.0
-	rx = (r * cos(yaw) - f * sin(yaw)).normalized()
-	var face_view := fx.y  # >0: face turned towards the camera
+	var view := _view(f * cos(yaw) + r * sin(yaw))
+	var neck := P(T(Vector3(0, 0.0, 11.6)))
+	var crown := P(T(Vector3(0, 0.0, 27.0)))
+	# Nodding sinks the head a little towards the side it looks to.
 	var pitch: float = pd.hp + pd.lean * 0.4
-	# Ears: far one before the head, near one after.
-	var ears: Array = []
-	for side in [-1, 1]:
-		var base3 := _head_point(hc, rx, fx, side * 6.6, -1.4, 1.2)
-		var tip3 := _head_point(hc, rx, fx, side * 11.8, -10.6, 7.2)
-		ears.append([depth(tip3) - depth(hc), base3, tip3, side])
-	for e in ears:
-		if e[0] < 0: _ear(e[1], e[2])
-	# Head ball with soft shading.
-	ci.draw_circle(c, R + 0.75 * s, OUTLINE)
-	ci.draw_circle(c, R, pal.skin.darkened(0.10))
-	ci.draw_circle(c + Vector2(-0.9, -1.0) * s, R * 0.86, pal.skin)
-	# Hair: soft blobs on the lower back hemisphere (the cap covers the top),
-	# drawn only where that part of the sphere faces the camera.
-	for el in [-0.46, -0.10]:
-		for k in range(6):
-			var a := PI * 0.66 + float(k) / 5.0 * PI * 0.68
-			var spot := _surface(hc, rx, fx, a, el, 0.78)
-			if spot[1] > 0.05:
-				ci.draw_circle(spot[0], R * 0.27, pal.hair)
-	for side in [-1, 1]:
-		var tuft := _surface(hc, rx, fx, side * 1.75, -0.18, 0.86)
-		if tuft[1] > 0.0:
-			ci.draw_circle(tuft[0], R * 0.22, pal.hair)
-	for k in range(4):
-		var a := PI * 0.75 + float(k) / 3.0 * PI * 0.5
-		var spot := _surface(hc, rx, fx, a, -0.62, 0.86)
-		if spot[1] > 0.15:
-			var sp: Vector2 = spot[0]
-			ci.draw_line(sp + Vector2(0, -1.2) * s, sp + Vector2(0, 1.2) * s, pal.hair.darkened(0.25), 0.6 * s, true)
-	# Face.
-	if face_view > -0.25:
-		var squash := clampf(face_view, 0.0, 1.0)
-		for side in [-1, 1]:
-			var eye := _surface(hc, rx, fx, side * 0.50, -0.05 - pitch * 0.5)
-			if eye[1] > 0.12:
-				var e: Vector2 = eye[0]
-				var w := 1.15 * s * clampf(eye[1] * 1.2, 0.3, 1.0)
-				if pd.blink:
-					ci.draw_line(e + Vector2(-w, 0), e + Vector2(w, 0), Color("3b2414"), 0.8 * s, true)
-				else:
-					_fan(_ellipse(e, w, 1.6 * s, 10), Color("3b2414"))
-					ci.draw_circle(e + Vector2(-0.35, -0.55) * s, 0.42 * s, Color("fff6e6"))
-			var cheek := _surface(hc, rx, fx, side * 0.62, -0.32 - pitch * 0.5)
-			if cheek[1] > 0.15:
-				ci.draw_circle(cheek[0], 1.3 * s, Color(0.93, 0.5, 0.42, 0.35))
-		var mouth := _surface(hc, rx, fx, 0.0, -0.40 - pitch * 0.5)
-		if mouth[1] > 0.2:
-			var m: Vector2 = mouth[0]
-			var mw := 1.6 * s * clampf(mouth[1] * 1.3, 0.35, 1.0)
-			var smile := PackedVector2Array()
-			for i in range(6):
-				var t := float(i) / 5.0
-				smile.append(m + Vector2(lerpf(-mw, mw, t), sin(t * PI) * 0.75 * s - 0.25 * s))
-			ci.draw_polyline(smile, Color("6b3622"), 0.75 * s, true)
-		var nose := _surface(hc, rx, fx, 0.0, -0.27 - pitch * 0.5, 1.02)
-		if nose[1] > -0.05:
-			var side_view := 1.0 - clampf(nose[1], 0.0, 1.0)
-			ci.draw_circle(nose[0], (0.55 + side_view * 0.4) * s, pal.skin.darkened(0.04 + 0.12 * (1.0 - side_view)))
-		# Fringe of hair below the cap, rotates with the head.
-		for i in range(7):
-			var a := -0.95 + i * 0.32
-			var tuft := _surface(hc, rx, fx, a, 0.52)
-			if tuft[1] > 0.0:
-				var tp: Vector2 = tuft[0]
-				_fan(PackedVector2Array([tp + Vector2(-1.6, -1.2) * s, tp + Vector2(1.6, -1.2) * s, tp + Vector2(0.3, 1.8) * s]), pal.hair)
-	for e in ears:
-		if e[0] >= 0: _ear(e[1], e[2])
-	_cap(hc, c, R, fx, rx)
+	var up := crown - neck + Vector2(-view.y * absf(f.x) * pitch * -6.0, -pitch * 4.0 * f.y) * s
+	# Seen from above a bowed head keeps its size.
+	up = up.normalized() * clampf(up.length(), 14.0 * s, 15.4 * s)
+	_stand(Rect2(view.x * 192, 0, 192, 192), neck, up, 15.4, view.y)
+	if pd.blink and view.x < 3: _blink(view, neck, up)
 
-## Point on a sphere around hc: horizontal angle a (radians, 0 = facing),
-## elevation el (radians). Returns [screen point, view factor].
-func _surface(hc: Vector3, rx: Vector2, fx: Vector2, a: float, el: float, radius := 1.0) -> Array:
-	var gx := (fx * cos(a) + rx * sin(a)) * cos(el)
-	var point := Vector2(hc.x, hc.y) * 0.0
-	var g := Vector2(0, 0)
-	var center := r * hc.x + f * hc.y
-	g = center + gx * HEAD_R * radius
-	var z := hc.z + sin(el) * HEAD_R * radius
-	var screen := Vector2(g.x, g.y * ISO - z) * s
-	return [screen, gx.y / maxf(cos(el), 0.01)]
-
-## Head-relative point given in head-local x (right), y (forward), z (up).
-func _head_point(hc: Vector3, rx: Vector2, fx: Vector2, x: float, y: float, z: float) -> Vector3:
-	var g := rx * x + fx * y
-	# Convert ground vector back to local frame (inverse of r/f basis).
-	var lx := g.dot(r)
-	var ly := g.dot(f)
-	return hc + Vector3(lx, ly, z)
-
-func _ear(base: Vector3, tip: Vector3) -> void:
-	var mid := base.lerp(tip, 0.45)
-	var up := Vector3(0, 0, 1)
-	var pts := PackedVector2Array([P(base + up * 1.4), P(mid + up * 2.6), P(tip), P(mid - up * 1.4), P(base - up * 1.6)])
-	_poly(pts, Color("b9c27a"), true, 0.8)
-	ci.draw_line(P(base), P(tip), Color("8f9a52"), 0.6 * s, true)
-
-func _cap(hc: Vector3, c: Vector2, R: float, fx: Vector2, rx: Vector2) -> void:
-	var cc := c + Vector2(0, -R * 0.42)
-	var w := R * 1.14
-	var h := R * 1.05
-	var cap: Color = pal.cap
-	var pts := PackedVector2Array()
-	var cols := PackedColorArray()
-	for i in range(11):
-		var a := PI + float(i) / 10.0 * PI
-		pts.append(cc + Vector2(cos(a) * w, sin(a) * h))
-		cols.append(cap.lightened(0.18) if i < 4 else cap)
-	for i in range(9):
-		var a := float(i) / 8.0 * PI
-		pts.append(cc + Vector2(cos(a) * w, sin(a) * w * 0.32))
-		cols.append(cap.darkened(0.15))
-	ci.draw_polygon(pts, cols)
-	var closed := pts.duplicate()
-	closed.append(pts[0])
-	ci.draw_polyline(closed, OUTLINE, 0.8 * s, true)
-	# Scale texture: rows of little arcs fixed to the cap, so they rotate.
-	for row in range(3):
-		var el := 0.25 + row * 0.42
-		var ring_w := cos(el) * w * 0.92
-		var y := cc.y - sin(el) * h * 0.9
-		for j in range(8):
-			var a := float(j) / 8.0 * TAU + row * 0.4
-			var gdir := fx * cos(a) + rx * sin(a)
-			if gdir.y < 0.05: continue
-			var p := Vector2(cc.x + gdir.x * ring_w, y + gdir.y * w * 0.12)
-			var sw := 1.6 * s * clampf(gdir.y + 0.3, 0.4, 1.0)
-			ci.draw_arc(p, sw, 0.2, PI - 0.2, 5, cap.darkened(0.3), 0.7 * s, true)
-	# Rim band.
-	var rim := PackedVector2Array()
-	for i in range(13):
-		var a := float(i) / 12.0 * PI
-		rim.append(cc + Vector2(cos(a) * w, sin(a) * w * 0.32))
-	ci.draw_polyline(rim, cap.darkened(0.35), 1.4 * s, true)
-	# Stem and leaf, attached to the cap's own frame (direction cue).
-	var top := cc + Vector2(0, -h + 0.6 * s)
-	var stem_dir := (-fx * 0.35 + rx * 0.25)
-	var stem_end := top + Vector2(stem_dir.x * 2.0, stem_dir.y * ISO * 2.0 - 3.2) * s
-	ci.draw_line(top, stem_end, OUTLINE, 2.2 * s, true)
-	ci.draw_line(top, stem_end, Color("6b4426"), 1.4 * s, true)
-	var leaf_dir := rx * 1.0 - fx * 0.4
-	var leaf_tip := top + Vector2(leaf_dir.x * 6.0, leaf_dir.y * ISO * 6.0 - 2.4) * s
-	var leaf_mid := top.lerp(leaf_tip, 0.5)
-	var nrm := (leaf_tip - top).orthogonal().normalized() * 1.9 * s
-	_poly(PackedVector2Array([top, leaf_mid + nrm, leaf_tip, leaf_mid - nrm]), Color("8eaa48"), true, 0.7)
-	ci.draw_line(top, leaf_tip, Color("b8cc6a"), 0.5 * s, true)
+## Closed eyelids over the painted eyes; positions in sheet pixels.
+const EYES := [[Vector2(-25, -45), Vector2(17.5, -45)], [Vector2(-38, -46), Vector2(2, -46)], [Vector2(-34, -46)]]
+func _blink(view: Vector2i, neck: Vector2, up: Vector2) -> void:
+	var k := s / SHEET_SCALE
+	ci.draw_set_transform_matrix(base * Transform2D(Vector2(-up.y, up.x).normalized() * k * view.y, -up / 15.4 * k / s, neck))
+	for eye in EYES[view.x]:
+		ci.draw_circle(eye, 11.5 if view.x < 2 else 9.0, Color("f7b48a"))
+		ci.draw_arc(eye, 8.0 if view.x < 2 else 6.0, 0.3, PI - 0.3, 6, Color("5a2f1c"), 2.2, true)
+	ci.draw_set_transform_matrix(base)

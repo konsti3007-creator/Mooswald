@@ -639,12 +639,12 @@ func _setup_favor(layer: CanvasLayer) -> void:
 	favor_window.add_child(row)
 	var picture := Control.new()
 	picture.custom_minimum_size = Vector2(130, 190)
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	picture.draw.connect(func():
 		picture.draw_style_box(Look.slip(Color("dfe8c0"), Color("8a5f38"), 2), Rect2(Vector2.ZERO, picture.size))
 		for r in village.residents:
 			if r.id != favor_rid: continue
-			picture.draw_set_transform(Vector2(65, 168))
-			world.WoodlingView.rig.draw(picture, world.WoodlingView.Rig.pose("idle", 0), 0.5, 2.7, int(r.variant)))
+			world.WoodlingView.rig.draw(picture, world.WoodlingView.Rig.pose("idle", 0), 0.5, 2.7, int(r.variant), Vector2(65, 168)))
 	row.add_child(picture)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
