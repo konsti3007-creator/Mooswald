@@ -236,12 +236,12 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 - Prüfen: Reicht die Nahrung ohne automatische Ernte? Wenn der Spieler länger nicht erntet und alles verwelkt, soll das Dorf langsamer werden, aber nicht stehen bleiben (Langzeit-Bot mit und ohne Handernte).
 - **Abnahme:** Die angezeigte Ankunft weicht in der Simulation höchstens zwei Sekunden vom wirklichen Eintreffen ab, solange der Weg nicht umgebaut wird; jeder Grund kommt in einem Test vor.
 
-### W4 Wer macht was
+### W4 Wer macht was (✓ gebaut)
 
 - **Liste aller Waldlinge** (Reiter „Bewohner“, groß als eigenes Fenster): Bild, Name, Arbeitsplatz, aktuelle Tätigkeit als Symbol und Text, Kraft. Sortierbar nach Arbeitsplatz oder Tätigkeit, Untätige oben. Klick springt zum Waldling, „Folgen“ hält ihn im Bild.
 - **Auf der Karte:** kleines Symbol über dem Kopf (Axt, Korb, Gießkanne, Brot …), abschaltbar. Beim ausgewählten Waldling Name, Tätigkeit und eine Linie zu Ziel und Arbeitsplatz.
 - **Am Gebäude:** Wer arbeitet hier, tut gerade was, ist wo? Klick auf den Namen springt hin; freie Plätze sind sichtbar.
-- Offen: Arbeitsplatz von Hand zuweisen (siehe Frage unten).
+- Arbeitsplatz von Hand zuweisen, wie vorgeschlagen; ohne Zuweisung verteilt das Spiel selbst.
 - **Abnahme:** Symbol und Text stimmen für jede Tätigkeit; 180 Waldlinge bleiben im Leistungsbudget.
 
 ### W5 Aufgaben der Waldlinge
@@ -266,4 +266,4 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 
 W1 → W2 → W3 → W4 → W5, jede Stufe einzeln getestet und hochgeladen. W1 zuerst, weil es beim Spielen am meisten stört. W2 vor den neuen Fenstern, damit diese gleich richtig aussehen. W5 zuletzt, weil es Auswahl, Fenster und Waldling-Liste benutzt.
 
-**Offene Frage an den Besitzer:** Soll man Waldlinge auch von Hand einem Arbeitsplatz zuweisen können (Vorschlag: ja, als Teil von W4; ohne Zuweisung verteilt das Spiel weiter selbst)?
+**Frage von Hand zuweisen:** nach dem Vorschlag gebaut (Teil von W4).

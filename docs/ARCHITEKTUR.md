@@ -26,7 +26,8 @@ Ablauf: Ruht → sucht Aufgabe → geht zum Arbeitsplatz → richtet sich aus �
 
 Aufgaben sind Schrittlisten (`STEPS` in residents.gd), z. B. Holz: `go_work, draw, chop, stow, pickup, go_drop, putdown`. Weitere: Stein (Findling oder eigene Felswand), Pflanzen, Säen, Gießen, Waren holen, Werkstattarbeit, Ruhen, Leerlauf/Schlendern.
 
-- **Arbeitsplätze**: Jede Werkstatt, Forsthütte und jeder Steinbruch hat so viele Plätze wie Ausbaustufen. Zuteilung automatisch, Spezialisten zuerst in ihr Handwerk. Pausieren gibt Plätze frei.
+- **Arbeitsplätze**: Jede Werkstatt, Forsthütte und jeder Steinbruch hat so viele Plätze wie Ausbaustufen. Zuteilung automatisch, Spezialisten zuerst in ihr Handwerk. Pausieren gibt Plätze frei. `Residents.assign(v, r, id)` legt einen Platz von Hand fest (`r.pin`, gespeichert); `assign_jobs` besetzt diese Plätze zuerst.
+- **Wer macht was**: `Residents.doing(v, r)` liefert Symbol und Text für jede Tätigkeit; Liste (`scripts/ui/people_list.gd`, zeichnet nur sichtbare Zeilen), Kopf-Symbole und Schilder fragen nur dort.
 - **Säen geht vor**: `choose_task` fragt zuerst nach leeren oder verwelkten Beeten, erst danach nach dem eigenen Arbeitsplatz; gegossen wird nur ohne andere Arbeit. Geerntet wird nur vom Spieler (`village.harvest`). `Residents.sowing(v, beet)` sagt, wer kommt und wann, oder warum niemand kommt.
 - **Verderben**: `ripe_time` zählt echte Sekunden seit der Reife (`ripe_window` frisch, danach gleich lange `overripe`, danach `withered` bzw. `_drop_fruit`); `grow_offline` rechnet die Abwesenheit nach. Spielstände vor Version 11 beginnen bei null.
 - **Aussehen der Oberfläche**: nur `scripts/ui/look.gd`. `theme()` liefert alles für Fenster und Knöpfe, `card()` und `sign_board()` zeichnen dieselben Teile auf Bühnen und Karte. Fenster brauchen `Look.dress()` und öffnen über `Look.open()`, damit Rahmen und Titelschild auf den Bildschirm passen.

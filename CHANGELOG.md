@@ -2,6 +2,9 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Wer macht was?** Im Reiter „Bewohner“ und groß in einem eigenen Fenster stehen alle Waldlinge mit Bild, Arbeitsplatz, Tätigkeit und Kraft, Untätige zuerst; sortierbar nach Arbeitsplatz, Tätigkeit, Name und Müdigkeit. Ein Klick springt hin, „Folgen“ hält den Waldling im Bild. Über den Köpfen zeigt ein kleines Symbol die Tätigkeit (abschaltbar in den Optionen). Beim ausgewählten Waldling sieht man seinen Weg, das Ziel und eine Linie zum Arbeitsplatz; am Gebäude steht, wer dort arbeitet und welche Plätze frei sind.
+- **Arbeitsplatz von Hand wählen**: Jeder Waldling lässt sich fest einem Betrieb zuteilen oder auf „Automatisch“ lassen. Die Wahl bleibt gespeichert, auch wenn der Betrieb pausiert.
+- **Behoben**: Wer in einem Betrieb ohne Zutaten arbeitete (Imkerei), ging nie nach Hause ausruhen.
 - **Moos und Holz**: Alle Fenster, Leisten, Knöpfe, Reiter, Regler, Listen, Hinweise, Schilder auf der Karte und Karten in den Minispielen haben jetzt gemalte Holzrahmen mit Farn, Moos und Pilzen, Titel auf einem Holzschild und Knöpfe aus Brettern. Die grauen Standard-Titelleisten sind weg.
 - **Ernten ist Handarbeit**: Waldlinge säen und gießen nur noch. Reifes erntest du per Klick; mit gedrückter Maus oder dem Finger über mehrere Beete ziehen erntet alle auf einmal.
 - **Ernten verderben in echter Zeit**, auch bei geschlossenem Spiel: Beete, Beeren und Obst bleiben so lange frisch, wie sie zum Wachsen brauchten (mindestens 10 Minuten). Danach gibt es genauso lange halben Ertrag. Dann verwelkt das Beet und muss neu gesät werden; Beeren und Obst fallen ab und wachsen neu. Das runde Zeichen über reifen Pflanzen zeigt die Restzeit. Schnelleres Spieltempo verkürzt die Frist nicht, im Winter ruhen Obstbäume weiterhin. Bei vorhandenen Dörfern beginnt die Frist mit dem ersten Laden dieser Fassung.

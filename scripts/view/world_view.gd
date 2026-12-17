@@ -1595,6 +1595,7 @@ func _paint_overlay(ci: CanvasItem) -> void:
 		if c == target or c == game.inspected or not Residents.wants_seed(v, v.buildings[c]): continue
 		var short: String = game.sowing_short(v.buildings[c])
 		if short != "": _sign(ci, cell_pos(c) + Vector2(0, -22), short)
+	_paint_way(ci)
 	if game.hover_resident >= 0 and resident_nodes.has(game.hover_resident):
 		var feet: Vector2 = resident_nodes[game.hover_resident].position
 		ci.draw_set_transform(feet, 0, Vector2(1, 0.5))
@@ -1678,6 +1679,25 @@ func _paint_overlay(ci: CanvasItem) -> void:
 			var bird := Vector2(fmod(visual_time * 18 + i * 370, 1600) - 800, 200 + i * 180 + sin(visual_time + i) * 12)
 			var flap := sin(visual_time * 6 + i) * 4
 			ci.draw_polyline(PackedVector2Array([bird + Vector2(-7, -flap), bird, bird + Vector2(7, -flap)]), Color("52694088"), 1.7, true)
+
+## The selected woodling: its way to the goal, a thin line to its workplace
+## and a sign with name and activity.
+func _paint_way(ci: CanvasItem) -> void:
+	if not resident_nodes.has(selected_resident): return
+	var r: Dictionary = resident_nodes[selected_resident].resident
+	var feet: Vector2 = resident_nodes[selected_resident].position
+	var place: Vector2i = village().anchor_of(r.job)
+	if place.x >= 0:
+		var door := grid_to_screen(Vector2(place) + Vector2(Model.DEFS[village().buildings[place].type].size - Vector2i.ONE) * 0.5)
+		ci.draw_dashed_line(feet, door, Color(1, 0.95, 0.75, 0.55), 1.5, 8.0)
+		ci.draw_circle(door, 4.0, Color(1, 0.95, 0.75, 0.8))
+	if not r.path.is_empty():
+		var way := PackedVector2Array([feet])
+		for p in r.path: way.append(grid_to_screen(p))
+		ci.draw_polyline(way, Color(0.23, 0.15, 0.09, 0.5), 5.0, true)
+		ci.draw_polyline(way, Color("ffd35c"), 2.5, true)
+		ci.draw_circle(way[-1], 5.0, Color("ffd35c"))
+	if game.hover_resident != selected_resident: _sign(ci, feet + Vector2(0, 12), "%s: %s" % [game.resident_name(r), game.doing_text(r)])
 
 ## Small sign on the map, centred below `at`.
 func _sign(ci: CanvasItem, at: Vector2, text: String, color := Look.INK) -> void:

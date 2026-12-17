@@ -7,6 +7,7 @@ const Residents = preload("res://scripts/sim/residents.gd")
 const Sfx = preload("res://scripts/audio/sfx.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Look = preload("res://scripts/ui/look.gd")
+const PeopleList = preload("res://scripts/ui/people_list.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Content = preload("res://scripts/data/content.gd")
@@ -47,6 +48,14 @@ var status: Label
 var quest_label: Label
 var detail: Label
 var people_label: Label
+var people_tools: Control      # follow and workplace, for the selected woodling
+var follow_button: CheckBox
+var job_choice: OptionButton
+var people_lists: Array = []   # in the tab and in the window of their own
+var people_window: AcceptDialog
+var crew_list: Control         # who works in the selected building
+var following := false         # the camera stays with the selected woodling
+var show_doing := true         # what everybody does, as an icon over the head
 var catalog: VBoxContainer
 var xp_bar: ProgressBar
 var clock_label: Label
@@ -460,6 +469,11 @@ func _setup_ui() -> void:
 			upgrade_button.custom_minimum_size.x = 250
 			production_button = _button("Betrieb pausieren / fortsetzen",content,func(): village.toggle_production(inspected); _update_ui())
 			production_button.add_theme_font_size_override("font_size",12)
+			crew_list = PeopleList.new()
+			crew_list.game = self
+			crew_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			crew_list.chosen.connect(_select_resident.bind(true))
+			content.add_child(crew_list)
 			mini_button = _button("Minispiel",content,_start_minigame)
 			mini_button.add_theme_font_size_override("font_size",12)
 			crop_tiles = GridContainer.new()
@@ -475,8 +489,26 @@ func _setup_ui() -> void:
 			crop_all_button.add_theme_font_size_override("font_size",12)
 		elif page == "Bewohner":
 			people_label = _label("",content,14)
-			people_label.custom_minimum_size = Vector2(209,260)
+			people_label.custom_minimum_size.x = 209
 			people_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			people_tools = VBoxContainer.new()
+			content.add_child(people_tools)
+			follow_button = CheckBox.new()
+			follow_button.text = "Folgen"
+			follow_button.tooltip_text = "Die Ansicht bleibt bei diesem Waldling, bis du sie selbst verschiebst."
+			follow_button.toggled.connect(func(on): following = on)
+			people_tools.add_child(follow_button)
+			_label("Arbeitsplatz",people_tools,12)
+			job_choice = OptionButton.new()
+			job_choice.tooltip_text = "Automatisch: Das Spiel verteilt die Waldlinge selbst. Ein gewählter Arbeitsplatz bleibt, bis du ihn änderst."
+			job_choice.fit_to_longest_item = false
+			job_choice.clip_text = true
+			job_choice.custom_minimum_size.x = 240
+			job_choice.add_theme_font_size_override("font_size",12)
+			job_choice.item_selected.connect(_choose_job)
+			people_tools.add_child(job_choice)
+			_button("Alle Waldlinge groß zeigen",content,func(): _popup(people_window, Vector2i(820,620)); _update_ui())
+			_people_list(content, Vector2(250, 290))
 		else:
 			stock_label = _label("",content,13)
 			stock_label.custom_minimum_size.x = 209
@@ -557,8 +589,36 @@ func _setup_ui() -> void:
 	_label(tips_text, tips_scroll)
 	layer.add_child(tips)
 	_setup_options(layer)
+	people_window = AcceptDialog.new()
+	Look.dress(people_window, ui_theme)
+	people_window.title = "Wer macht was?"
+	people_window.ok_button_text = "Schließen"
+	var people_box := VBoxContainer.new()
+	people_window.add_child(people_box)
+	_label("Ein Klick springt zum Waldling.", people_box, 13)
+	_people_list(people_box, Vector2(560, 300))
+	layer.add_child(people_window)
 	_setup_book(layer)
 	_catalog()
+
+## Choice of the order and the list below it.
+func _people_list(box: Container, extent: Vector2) -> void:
+	var order := OptionButton.new()
+	for key in PeopleList.ORDERS: order.add_item(PeopleList.ORDERS[key])
+	order.add_theme_font_size_override("font_size",12)
+	box.add_child(order)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = extent
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := PeopleList.new()
+	list.game = self
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.chosen.connect(_select_resident.bind(true))
+	scroll.add_child(list)
+	people_lists.append(list)
+	order.item_selected.connect(func(i): list.order = PeopleList.ORDERS.keys()[i]; _update_ui())
 
 func _setup_options(layer: CanvasLayer) -> void:
 	options = AcceptDialog.new()
@@ -607,7 +667,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 	scale_slider.drag_ended.connect(func(_changed): ui_scale = scale_slider.value; _apply_scale(); _save_settings())
 	box.add_child(scale_slider)
 	options.about_to_popup.connect(func(): scale_slider.set_value_no_signal(ui_scale))
-	for flag in [["Vollbild (F11)","fullscreen"],["Nachtlicht: Nächte bleiben hell","dark"],["Raster anzeigen (G)","grid"],["Statussymbole über Gebäuden","status"]]:
+	for flag in [["Vollbild (F11)","fullscreen"],["Nachtlicht: Nächte bleiben hell","dark"],["Raster anzeigen (G)","grid"],["Statussymbole über Gebäuden","status"],["Tätigkeit über den Waldlingen","doing"]]:
 		var check := CheckBox.new()
 		check.text = flag[0]
 		check.set_meta("flag",flag[1])
@@ -618,6 +678,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 				"dark": dark = on
 				"grid": grid = on; world.ground_revision = -1
 				"status": show_status = on
+				"doing": show_doing = on
 			_save_settings())
 	options.about_to_popup.connect(func():
 		sound.set_pressed_no_signal(sound_on)
@@ -629,6 +690,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 					"dark": value = dark
 					"grid": value = grid
 					"status": value = show_status
+					"doing": value = show_doing
 				child.set_pressed_no_signal(value))
 	layer.add_child(options)
 
@@ -763,8 +825,42 @@ func resident_name(r: Dictionary) -> String:
 	return NAMES[(int(r.id) * 7) % NAMES.size()] + ("" if r.id < NAMES.size() else " %d" % (r.id / NAMES.size() + 1))
 
 func doing_text(r: Dictionary) -> String:
-	if r.task.get("good","stein") != "stein": return "Gräbt nach %s" % Model.NAMES[r.task.good]
-	return Residents.STATE_LABEL.get(r.task.get("type","idle"),"Ruht")
+	return Residents.doing(village, r)[1]
+
+## Label of the workplace; several of the same kind are numbered.
+func workplace_name(r: Dictionary) -> String:
+	return _place_name(int(r.job)) if r.job >= 0 else "Hilft auf den Beeten"
+
+func _place_name(id: int) -> String:
+	var b: Dictionary = village.building_by_id(id)
+	if b.is_empty(): return ""
+	var n := 1
+	for other in village.buildings.values():
+		if other.type == b.type and other.id < id: n += 1
+	return "%s%s" % [Model.DEFS[b.type].label, " %d" % n if village.count(b.type) > 1 else ""]
+
+## Shows a woodling; from a list the camera jumps there as well.
+func _select_resident(rid: int, jump := false) -> void:
+	if rid != inspected_resident: following = false
+	inspected_resident = rid
+	world.selected_resident = rid
+	inspected = Vector2i(-1,-1)
+	right_tabs.current_tab = 2
+	if jump and world.resident_nodes.has(rid):
+		people_window.hide()
+		camera.position = world.resident_nodes[rid].position
+		camera.zoom = Vector2.ONE * maxf(camera.zoom.x, 1.0)
+	_update_ui()
+
+func _choose_job(index: int) -> void:
+	for r in village.residents:
+		if r.id != inspected_resident: continue
+		var id: int = job_choice.get_item_metadata(index)
+		var issue: String = Residents.assign(village, r, id)
+		if issue != "": village.notice = issue
+		elif id < 0: village.notice = "%s bekommt die Arbeit wieder vom Dorf zugeteilt." % resident_name(r)
+		else: village.notice = "%s arbeitet ab jetzt hier: %s." % [resident_name(r), _place_name(id)]
+	_update_ui()
 
 func _workers_of(id: int) -> Array:
 	var list: Array = []
@@ -898,7 +994,12 @@ func _update_building_panel() -> void:
 			elif not village.afford(uc): upgrade_button.text = village.missing_text(uc)
 	var is_bed: bool = village.buildings.has(inspected) and village.buildings[inspected].type == "Feld"
 	crop_tiles.visible = is_bed
-	detail.custom_minimum_size.y = 0 if is_bed else 220
+	var is_work: bool = village.buildings.has(inspected) and village.is_workplace(village.buildings[inspected].type)
+	detail.custom_minimum_size.y = 0 if is_bed or is_work else 220
+	crew_list.visible = is_work
+	if is_work:
+		var hands := _workers_of(village.buildings[inspected].id)
+		crew_list.fill(hands, 0 if village.buildings[inspected].paused else maxi(0, int(village.buildings[inspected].tier) - hands.size()))
 	crop_all_button.visible = is_bed and village.count("Feld") > 1
 	if is_bed: _fill_crop_tiles(village.buildings[inspected])
 	production_button.disabled = not village.buildings.has(inspected) or not village.is_workplace(village.buildings[inspected].type)
@@ -948,9 +1049,7 @@ func _update_building_panel() -> void:
 		_:
 			if village.is_workplace(b.type):
 				var crew := _workers_of(b.id)
-				var names: Array[String] = []
-				for res in crew: names.append(resident_name(res))
-				text += "Arbeitsplätze: %d/%d%s\n" % [crew.size(),b.tier,(" (" + ", ".join(names) + ")") if not names.is_empty() else ""]
+				text += "Arbeitsplätze: %d/%d\n" % [crew.size(),b.tier]
 				if d.has("gather"):
 					text += "Liefert %s durch Arbeitsgänge.\n" % Model.NAMES[d.gather]
 				else:
@@ -1078,20 +1177,42 @@ func _update_people_panel() -> void:
 	var r: Dictionary = {}
 	for res in village.residents:
 		if res.id == inspected_resident: r = res
+	for list in people_lists:
+		if list.is_visible_in_tree(): list.fill(village.residents)
+	people_tools.visible = not r.is_empty()
 	if r.is_empty():
+		following = false
 		var working := 0
 		for res in village.residents:
 			if not res.task.is_empty() and res.task.type in ["wood","stone","fish","sow","tend","fetch","work","plant"]: working += 1
 		people_label.text = "%d Waldlinge, %d gerade bei der Arbeit.\n\nKlicke im Info-Modus auf einen Waldling, um zu sehen, was er gerade tut." % [village.residents.size(),working]
 		return
-	var job := "Helfer auf den Beeten"
-	if r.job >= 0:
-		var b: Dictionary = village.building_by_id(r.job)
-		if not b.is_empty(): job = Model.DEFS[b.type].label
+	follow_button.set_pressed_no_signal(following)
+	_fill_job_choice(r)
+	var job := workplace_name(r) + (" (von dir gewählt)" if r.get("pin", -1) >= 0 and r.pin == r.job else "")
 	var doing := doing_text(r)
 	var carry := ""
 	for k in r.carry: carry += "%d %s " % [r.carry[k],Model.NAMES.get(k,k)]
 	people_label.text = "%s\n\nArbeit: %s\nTut gerade: %s\nTrägt: %s\nKraft: %d%%%s%s" % [resident_name(r),job,doing,carry if carry != "" else "nichts",int(r.energy*100),"\nHungrig" if village.hungry else "",("\n" + str(r.status)) if r.get("status","") != "" and r.task.is_empty() else ""]
+
+## Every workplace with its places; not rebuilt while the list is open.
+func _fill_job_choice(r: Dictionary) -> void:
+	if job_choice.get_popup().visible: return
+	job_choice.clear()
+	job_choice.add_item("Automatisch")
+	job_choice.set_item_metadata(0, -1)
+	var ids: Array = []
+	for b in village.buildings.values():
+		if village.is_workplace(b.type): ids.append(b.id)
+	var crowd := {}
+	for res in village.residents: crowd[res.job] = crowd.get(res.job, 0) + 1
+	var names := {}
+	for id in ids: names[id] = _place_name(id)
+	ids.sort_custom(func(a, b): return names[a].naturalnocasecmp_to(names[b]) < 0)
+	for id in ids:
+		job_choice.add_item("%s (%d/%d besetzt)" % [names[id], crowd.get(id, 0), village.building_by_id(id).tier])
+		job_choice.set_item_metadata(-1, id)
+		if id == r.get("pin", -1): job_choice.select(job_choice.item_count - 1)
 
 # ------------------------------------------------------------------ guidance
 
@@ -1360,7 +1481,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_F11: _set_fullscreen(not _is_fullscreen())
 		if event.keycode == KEY_SPACE: village.speed = 1 if village.speed == 0 else 0
 		if event.keycode == KEY_G: grid = not grid; world.ground_revision = -1
-		if event.keycode == KEY_HOME: camera.position = cell_pos(Vector2i(14,11))
+		if event.keycode == KEY_HOME: camera.position = cell_pos(Vector2i(14,11)); following = false
 		if event.keycode == KEY_TAB:
 			panels_visible = not panels_visible
 			for panel in main_panels: panel.visible = panels_visible
@@ -1381,9 +1502,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.zoom = Vector2.ONE * clampf(camera.zoom.x * after / before, 0.45, 2.2)
 		elif not sweeping and not (mode == "Bauen" and selected == "Weg"):
 			camera.position -= event.relative / camera.zoom
+			following = false
 		touches[event.index] = event.position
 	if event is InputEventMouseMotion:
-		if dragging: camera.position -= event.relative / camera.zoom
+		if dragging:
+			camera.position -= event.relative / camera.zoom
+			following = false
 		elif sweeping and event.button_mask & MOUSE_BUTTON_MASK_LEFT: _sweep(get_canvas_transform().affine_inverse() * event.position)
 		elif mode == "Bauen" and selected == "Weg" and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_paint_roads(last_road,world_cell(get_global_mouse_position()))
@@ -1409,11 +1533,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT and mode == "Info":
 			var rid: int = world.resident_at(world_pos)
 			if rid >= 0:
-				inspected_resident = rid
-				world.selected_resident = rid
-				inspected = Vector2i(-1,-1)
-				right_tabs.current_tab = 2
-				_update_ui()
+				_select_resident(rid)
 				return
 			var animal: Dictionary = world.animals_view.animal_at(world_pos)
 			if not animal.is_empty():
@@ -1531,6 +1651,8 @@ func _process(delta: float) -> void:
 	_update_hover()
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): dragging = false
 	var direction := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
+	if direction != Vector2.ZERO: following = false
+	if following and world.resident_nodes.has(inspected_resident): camera.position = camera.position.lerp(world.resident_nodes[inspected_resident].position, 1.0 - exp(-delta * 6.0))
 	camera.position += direction * delta*650 / camera.zoom.x
 	camera.position.x = clampf(camera.position.x,-1550,1950)
 	camera.position.y = clampf(camera.position.y,100,1800)
@@ -1653,6 +1775,7 @@ func _save_settings() -> void:
 	for k in volumes: cfg.set_value("audio",k,volumes[k])
 	cfg.set_value("audio","on",sound_on)
 	cfg.set_value("display","status",show_status)
+	cfg.set_value("display","doing",show_doing)
 	cfg.set_value("display","nightlight",dark)
 	cfg.set_value("display","scale",ui_scale)
 	cfg.save(SETTINGS)
@@ -1665,6 +1788,7 @@ func _load_settings() -> void:
 	for k in volumes: volumes[k] = clampf(float(cfg.get_value("audio",k,volumes[k])),0.0,1.0)
 	sound_on = cfg.get_value("audio","on",false) == true
 	show_status = cfg.get_value("display","status",true) == true
+	show_doing = cfg.get_value("display","doing",true) == true
 	dark = cfg.get_value("display","nightlight",false) == true
 	ui_scale = clampf(float(cfg.get_value("display","scale",1.0)),0.8,1.5)
 	_apply_scale()

@@ -85,7 +85,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 - **Aufgabensystem**: Holzfäller fällen Bäume und tragen das Holz zur Forsthütte, Kieselsammler holen Stein von Findlingen, Waldlinge säen leere Beete vor jeder anderen Arbeit und gießen sie, Werkstätten brauchen einen Waldling, der Rohstoffe holt und vor Ort arbeitet. Erträge zählen erst bei der Übergabe.
 - Bäume wachsen nach (Stumpf → Setzling → Baum), Förster pflanzen neu, Jungbäume kann man selbst pflanzen.
 - **Besondere Bewohnerhäuser** (Kategorie „Bewohner“): jedes bringt einen bestimmten Waldling mit eigener Fähigkeit ins Dorf.
-- Gebäude per Klick auf ihr Bild auswählen; Waldlinge anklicken (Reiter „Bewohner“).
+- Gebäude per Klick auf ihr Bild auswählen; Waldlinge anklicken (Reiter „Bewohner“): Liste aller Waldlinge mit Tätigkeit, „Folgen“ und Arbeitsplatz von Hand.
 - Beschrifteter **Beenden**-Knopf oben rechts, Esc oder Strg+Q öffnen das Menü: speichern, Optionen, Hilfe, „Speichern und beenden“. Pausiert das Spiel, steht das groß über der Karte. Leisten und Fenster passen auf jeden Bildschirm ab 1024 × 768, auch bei größerer Oberfläche. Optionen mit Gesamt-, Atmosphären- und Effektlautstärke, Statussymbolen, Nachtlicht, Raster, Vollbild.
 - Synthetisierte Arbeitsgeräusche, Holzsplitter, Funken, Staub, Ernte- und Wassereffekte.
 - Bestehende Spielstände (0.2/0.3) werden übernommen.

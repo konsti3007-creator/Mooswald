@@ -10,6 +10,9 @@ extends Node2D
 const Rig = preload("res://scripts/anim/woodling_rig.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 
+const Residents = preload("res://scripts/sim/residents.gd")
+const Icons = preload("res://scripts/ui/icons.gd")
+
 const NO_PLACE := Vector3i(-1, -1, -1)
 
 static var rig = Rig.new()
@@ -48,11 +51,9 @@ func refresh(time: float) -> void:
 	position = world.grid_to_screen(Vector2(r.x, r.y) + offset)
 	display_dir = _quantise(r.facing)
 	var info := frame_info()
-	var b := ""
-	if r.get("trapped", false): b = "!"
-	elif r.anim == "rest" and int(time * 1.5) % 2 == 0: b = "z"
-	elif r.anim == "rest": b = "Z"
-	elif r.task.is_empty() and r.get("blocked", 0) > 0: b = "?"
+	# What it is doing; too small to see from far away.
+	var b: String = Residents.doing(world.village(), r)[0] if world.game.camera.zoom.x >= 0.8 else ""
+	if not world.game.show_doing and not b in ["schlaf", "frage"]: b = ""
 	var item: String = r.get("item", "")
 	var tool: String = r.task.get("tool", "") if not r.task.is_empty() else ""
 	var winter: bool = world.season_w[3] > 0.5
@@ -86,8 +87,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	rig.draw(self, pose, display_dir, AnimDefs.WORLD_SCALE, int(r.variant))
 	if bubble != "":
-		var at := Vector2(0, -78)
-		draw_circle(at, 9.0, Color("fff4d9"))
-		draw_arc(at, 9.0, 0, TAU, 20, Color("4b2f1e"), 1.2, true)
-		var col := Color("b0433a") if bubble in ["!", "?"] else Color("4d6b8a")
-		draw_string(ThemeDB.fallback_font, at + Vector2(-4, 5), bubble, HORIZONTAL_ALIGNMENT_CENTER, -1, 14, col)
+		var at := Vector2(0, -80)
+		draw_circle(at, 10.5, Color("fff4d9"))
+		draw_arc(at, 10.5, 0, TAU, 20, Color("4b2f1e"), 1.2, true)
+		Icons.draw_icon(self, bubble, Rect2(at - Vector2(7.5, 7.5), Vector2(15, 15)))

@@ -17,6 +17,7 @@ Datum: 7. Dezember 2026. Windows 11, Godot 4.7.2 stable, GL Compatibility. Zusam
 | `tests/minispiele_test.gd` | 863 Prüfungen, 0 Fehler: Schürfen, Backen, Schmieden, Hüten und Dorffest auf jeder Stufe von Computerspielern gespielt (sorgfältig, schlampig, gierig, wild klickend); jedes Rätsel lösbar; Belohnung, Verkauf bei vollem Lager, Bestwerte, Tempobonus in jedem Gebäude; alle Bühnen mit erzeugten Berührungen zu Ende gespielt |
 | `tests/society_test.gd` | 233 Prüfungen, 0 Fehler |
 | `tests/umgebung_test.gd` | 132 Prüfungen, 0 Fehler (Tierbögen, Tümpel, Hügel) |
+| `tests/leute_test.gd` | 74 Prüfungen, 0 Fehler: Symbol und Text für jeden Schritt jeder Aufgabe; Arbeitsplatz von Hand (voll, Pause, Abriss, Speichern, 600 zufällige Wechsel mitten in der Arbeit); Liste, Springen, Folgen; 180 Waldlinge: Liste 1,1 ms je Aktualisierung, Symbole 0,25 ms je Bild |
 | `tests/saat_test.gd` | 154 Prüfungen, 0 Fehler: angezeigte Ankunft auf 34 zufälligen Wegen höchstens 0,15 s daneben; jeder Grund für ein leeres Beet; Säen vor fester Arbeit; Fristen aller Sorten, Beeren und Obstbäume; Verderben bei geschlossenem Spiel; Laden alter Spielstände; eine Stunde ohne Ernte: das Dorf hungert und wird langsamer, bleibt aber nicht stehen; Ziehen mit gedrückter Maus; Kacheln und Schilder |
 | `tests/display.gd` (echtes Fenster) | 0 Fehler mit dem neuen Rahmen: 1024 × 768 bis 1920 × 1200, Oberfläche 100 % und 150 % |
 | `tests/longplay.gd` | 0 Fehler: zehn Spielstunden mit Ernte von Hand (alle 30 s), Stufe 22 |

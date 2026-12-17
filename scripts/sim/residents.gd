@@ -65,11 +65,9 @@ const STEP_ANIM := {
 	"cast": "cast", "angle": "fish_wait", "reel": "reel",
 }
 const LOOPS := {"chop": HITS_TREE, "mine": HITS_ROCK, "sow": 3, "water": 2, "plant": 2}
-const STATE_LABEL := {
-	"idle": "Ruht", "rest": "Erholt sich zu Hause", "stroll": "Schlendert",
-	"wood": "Holzfäller", "stone": "Steinsammler", "plant": "Pflanzt einen Baum",
-	"sow": "Sät aus",
-	"tend": "Gießt ein Beet", "fetch": "Holt Waren", "work": "Arbeitet", "fish": "Angelt",
+const CRAFT := {
+	"saw": "Sägt und hämmert", "pour": "Füllt ab", "knead": "Arbeitet mit den Händen", "bees": "Schaut nach den Bienen",
+	"stir": "Rührt um", "serve": "Bedient Gäste", "sow": "Streut Futter",
 }
 const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "stone", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries", "saft": "jar"}
 const SOURCES := {
@@ -139,6 +137,24 @@ static func _place_at_home(v, r: Dictionary) -> void:
 static func _drop_resident(v, r: Dictionary) -> void:
 	abort_task(v, r, "Bewohner ist ausgezogen")
 
+## Gives a woodling a fixed workplace (-1: the game decides again).
+## Returns why not, "" = done.
+static func assign(v, r: Dictionary, id: int) -> String:
+	if id >= 0:
+		var b: Dictionary = v.building_by_id(id)
+		if b.is_empty() or not v.is_workplace(b.type): return "Das ist kein Arbeitsplatz."
+		var pinned := 0
+		for other in v.residents:
+			if other.id != r.id and other.get("pin", -1) == id: pinned += 1
+		if pinned >= int(b.tier): return "Alle Plätze sind schon von Hand vergeben."
+	r.pin = id
+	assign_jobs(v)
+	return ""
+
+static func _leave_job(v, r: Dictionary) -> void:
+	if r.job >= 0 and r.task.get("type", "") in ["work", "fetch", "wood", "stone", "plant"]: abort_task(v, r, "")
+	r.job = -1
+
 static func assign_jobs(v) -> void:
 	var slots: Array = []
 	for c in v.buildings:
@@ -148,14 +164,27 @@ static func assign_jobs(v) -> void:
 	slots.sort()
 	var open := {}
 	for id in slots: open[id] = open.get(id, 0) + 1
+	# Places given by hand come first; a paused workplace keeps its woodling
+	# for later, who helps elsewhere meanwhile.
+	var settled := {}
+	for r in v.residents:
+		var pin: int = r.get("pin", -1)
+		if pin < 0: continue
+		if v.building_by_id(pin).is_empty(): r.pin = -1
+		elif open.get(pin, 0) > 0:
+			open[pin] -= 1
+			settled[r.id] = true
+			if r.job != pin:
+				_leave_job(v, r)
+				if not r.task.is_empty() and r.task.type in ["tend", "stroll", "idle"]: abort_task(v, r, "")
+				r.job = pin
 	var free: Array = []
 	for r in v.residents:
+		if settled.has(r.id): continue
 		if r.job >= 0 and open.get(r.job, 0) > 0:
 			open[r.job] -= 1
 		else:
-			if r.job >= 0:
-				if r.task.get("type", "") in ["work", "fetch", "wood", "stone", "plant"]: abort_task(v, r, "")
-				r.job = -1
+			_leave_job(v, r)
 			free.append(r)
 	var vacancies: Array = []
 	for id in slots:
@@ -762,6 +791,36 @@ static func sowing(v, b: Dictionary) -> Dictionary:
 		wait = minf(wait, _free_in(v, r) + near / 0.65)
 	return {"kind": "busy", "time": wait + ahead / maxi(1, hands) * SOW_ROUND} if way else {"kind": "no_way"}
 
+## What a woodling is doing right now: [icon, text].
+static func doing(v, r: Dictionary) -> Array:
+	if r.trapped: return ["frage", "Kommt nicht aus dem Haus"]
+	var t: Dictionary = r.task
+	if t.is_empty(): return ["frage", "Findet keinen Weg"] if r.get("blocked", 0) > 0 else ["", "Schaut, was zu tun ist"]
+	var step: String = STEPS[t.type][mini(int(t.step), STEPS[t.type].size() - 1)]
+	var there: bool = step != "go_work"
+	var load_kind: String = r.carry.keys()[0] if not r.carry.is_empty() else ""
+	if step in ["go_drop", "putdown", "pickup"] and t.type != "fetch":
+		return [load_kind if load_kind != "" else "sammeln", "Trägt %s heim" % v.NAMES.get(load_kind, "Waren")]
+	match t.type:
+		"wood": return ["axt", "Fällt einen Baum" if there else "Geht zum Holzfällen"]
+		"stone":
+			var good: String = t.get("good", "stein")
+			if good == "stein": return ["hacke", "Klopft Steine" if there else "Geht Steine sammeln"]
+			return ["hacke", ("Gräbt nach %s" if there else "Geht nach %s graben") % v.NAMES[good]]
+		"plant": return ["natur", "Pflanzt einen Baum" if there else "Geht einen Baum pflanzen"]
+		"sow": return ["saat", "Sät aus" if there else "Geht zum Säen"]
+		"tend": return ["giessen", "Gießt ein Beet" if there else "Geht zum Gießen"]
+		"fish": return ["angel", "Angelt" if there else "Geht zum Angeln"]
+		"rest": return ["schlaf", "Ruht sich zu Hause aus" if step == "rest" else "Geht nach Hause ausruhen"]
+		"stroll": return ["frei", "Geht spazieren"]
+		"idle": return ["frei", "Hat gerade frei"]
+		"fetch":
+			var what: String = v.NAMES.get(str(t.get("kind", load_kind)), "Waren")
+			return [str(t.get("kind", load_kind if load_kind != "" else "sammeln")), ("Holt %s" if step in ["go_src", "pickup"] else "Bringt %s in die Werkstatt") % what]
+	var b: Dictionary = v.building_by_id(t.get("target", -1))
+	if not there: return ["handwerk", "Geht zur Arbeit"]
+	return ["handwerk", CRAFT.get(AnimDefs.WORK_ANIM.get(b.get("type", ""), ""), "Arbeitet")]
+
 static func _segment_free(v, a: Vector2, b: Vector2) -> bool:
 	var steps := int(ceil(a.distance_to(b) * 8.0)) + 1
 	for k in range(steps + 1):
@@ -1009,7 +1068,8 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 static func _work(v, r: Dictionary, dt: float) -> void:
 	var t: Dictionary = r.task
 	var b: Dictionary = v.building_by_id(t.target)
-	if b.is_empty() or b.paused:
+	# Workshops without ingredients never run out of work; tired hands go home.
+	if b.is_empty() or b.paused or r.energy <= 0.0:
 		t.step += 1
 		_finish(v, r)
 		return
@@ -1108,7 +1168,7 @@ static func _revalidate(v, r: Dictionary) -> void:
 
 # ------------------------------------------------------------- persistence
 
-const SAVE_KEYS := ["id", "home", "job", "x", "y", "facing", "anim", "at", "walk", "task", "carry", "item", "energy", "think", "variant", "ev", "status", "special"]
+const SAVE_KEYS := ["id", "home", "job", "x", "y", "facing", "anim", "at", "walk", "task", "carry", "item", "energy", "think", "variant", "ev", "status", "special", "pin"]
 
 static func serialize(v) -> Array:
 	var rows: Array = []
@@ -1162,6 +1222,7 @@ static func restore(v, rows: Variant) -> void:
 			"ev": float(row.get("ev", -1.0)) if (row.get("ev") is float or row.get("ev") is int) else -1.0,
 			"path": [], "rev": -1, "blocked": 0, "trapped": false, "status": str(row.get("status", "")),
 		}
+		if row.get("pin") is int or row.get("pin") is float: r.pin = int(row.pin)
 		if v.SPECIALISTS.has(str(row.get("special", ""))): r.special = str(row.special)
 		seen[r.id] = true
 		v.next_rid = maxi(v.next_rid, r.id + 1)

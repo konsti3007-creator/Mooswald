@@ -193,6 +193,45 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 			ci.draw_line(P.call(5, 20), P.call(15, 9), INK, 4.0 * s, true)
 			ci.draw_line(P.call(5, 20), P.call(15, 9), Color("a8733f"), 2.6 * s, true)
 			_p(ci, PackedVector2Array([P.call(11, 5), P.call(20, 7), P.call(18, 12), P.call(13, 10)]), Color("8d969b"))
+		"axt":
+			ci.draw_line(P.call(6, 21), P.call(15, 4), INK, 4.0 * s, true)
+			ci.draw_line(P.call(6, 21), P.call(15, 4), Color("a8733f"), 2.6 * s, true)
+			_p(ci, PackedVector2Array([P.call(12, 4), P.call(18, 3), P.call(22, 10), P.call(18, 14), P.call(11, 9)]), Color("aab4ba"))
+		"hacke":
+			ci.draw_line(P.call(7, 21), P.call(13, 6), INK, 4.0 * s, true)
+			ci.draw_line(P.call(7, 21), P.call(13, 6), Color("a8733f"), 2.6 * s, true)
+			_p(ci, PackedVector2Array([P.call(2, 10), P.call(8, 4), P.call(15, 3), P.call(22, 9), P.call(15, 7), P.call(9, 8)]), Color("8d969b"))
+		"angel":
+			ci.draw_line(P.call(3, 21), P.call(17, 3), INK, 3.2 * s, true)
+			ci.draw_line(P.call(3, 21), P.call(17, 3), Color("a8733f"), 1.8 * s, true)
+			ci.draw_line(P.call(17, 3), P.call(19, 14), INK, 1.0 * s, true)
+			_e(ci, P.call(19, 16), R.call(2.6, 3), Color("d8473a"))
+		"giessen":
+			ci.draw_line(P.call(13, 14), P.call(21, 7), INK, 3.4 * s, true)
+			ci.draw_line(P.call(13, 14), P.call(21, 7), Color("6a9ac0"), 2.0 * s, true)
+			_p(ci, PackedVector2Array([P.call(4, 10), P.call(14, 10), P.call(15, 20), P.call(3, 20)]), Color("6a9ac0"))
+			ci.draw_arc(P.call(9, 10), 4.5 * s, PI, TAU, 14, INK, 1.6 * s, true)
+			for q in [Vector2(21, 12), Vector2(19, 15), Vector2(22, 17)]: ci.draw_circle(P.call(q.x, q.y), 1.1 * s, Color("3f86c4"))
+		"saat":
+			_p(ci, PackedVector2Array([P.call(3, 17), P.call(21, 17), P.call(19, 22), P.call(5, 22)]), Color("7a5030"))
+			ci.draw_line(P.call(12, 17), P.call(12, 9), Color("5f8a3a"), 2.0 * s, true)
+			_e(ci, P.call(8, 8), R.call(4, 2.6), Color("8fc04a"))
+			_e(ci, P.call(16, 6), R.call(4, 2.6), Color("8fc04a"))
+		"schlaf":
+			for q in [[4.0, 19.0, 5.0], [11.0, 12.0, 6.0]]:
+				var z := PackedVector2Array([P.call(q[0], q[1] - q[2]), P.call(q[0] + q[2], q[1] - q[2]), P.call(q[0], q[1]), P.call(q[0] + q[2], q[1])])
+				ci.draw_polyline(z, INK, 3.6 * s, true)
+				ci.draw_polyline(z, Color("8fb4d8"), 1.9 * s, true)
+		"frei":
+			_e(ci, P.call(12, 12), R.call(9, 9), Color("f6e3a4"))
+			ci.draw_circle(P.call(9, 10), 1.2 * s, INK)
+			ci.draw_circle(P.call(15, 10), 1.2 * s, INK)
+			ci.draw_arc(P.call(12, 12), 4.6 * s, 0.35, PI - 0.35, 12, INK, 1.5 * s, true)
+		"frage":
+			_e(ci, P.call(12, 12), R.call(9.5, 9.5), Color("f4d9c6"))
+			ci.draw_arc(P.call(12, 9.5), 3.2 * s, PI, TAU + 1.3, 12, Color("b0433a"), 2.2 * s, true)
+			ci.draw_line(P.call(12.6, 12.6), P.call(12, 15), Color("b0433a"), 2.2 * s, true)
+			ci.draw_circle(P.call(12, 18), 1.4 * s, Color("b0433a"))
 		"info":
 			_e(ci, P.call(12, 12), R.call(9, 9), Color("6a9ac0"))
 			ci.draw_circle(P.call(12, 7.5), 1.6 * s, Color.WHITE)
