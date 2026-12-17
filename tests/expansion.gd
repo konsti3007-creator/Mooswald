@@ -29,13 +29,33 @@ func upgrades() -> void:
  verify(m.population() == 4,"House upgrade increases population")
  verify(m.resources.bretter < before,"Upgrade costs boards")
  verify(m.upgrade(Vector2i(5,5)),"Tier three upgrade")
- verify(not m.upgrade(Vector2i(5,5)),"Maximum tier enforced")
+ verify(not m.upgrade(Vector2i(5,5)),"Master upgrades need a larger village")
  verify(m.population() == 6,"Tier three housing")
  verify(m.move_building(Vector2i(5,5),Vector2i(7,7)),"Upgraded house moves")
  verify(m.buildings[Vector2i(7,7)].tier == 3,"Move preserves upgrade")
  var n = Model.new()
  verify(n.restore(JSON.parse_string(JSON.stringify(m.serialize()))),"Upgraded save roundtrip")
  verify(n.population() == 6,"Upgrade persists")
+ # Master upgrades: coins and processed goods, up to tier five.
+ var rich = Model.new()
+ rich.insert(Vector2i(5,5),"Haus")
+ rich.buildings[Vector2i(5,5)].tier = 3
+ rich.xp = Model.xp_for_level(14)
+ for k in rich.resources: rich.resources[k] = 5000
+ rich.resources.glas = 3
+ verify(not rich.upgrade(Vector2i(5,5)),"Master upgrade needs glass")
+ rich.resources.glas = 5000
+ var bill: Dictionary = rich.upgrade_cost(Vector2i(5,5))
+ verify(bill.muenzen >= 600 and bill.ziegel >= 12 and bill.glas >= 4,"Master upgrade costs coins and goods")
+ verify(rich.upgrade(Vector2i(5,5)) and rich.resources.muenzen == 5000 - bill.muenzen,"Tier four paid")
+ verify(not rich.upgrade(Vector2i(5,5)),"Tier five needs level twenty")
+ rich.xp = Model.xp_for_level(20)
+ bill = rich.upgrade_cost(Vector2i(5,5))
+ verify(bill.muenzen >= 1800 and bill.werkzeug >= 4 and rich.upgrade(Vector2i(5,5)),"Tier five")
+ verify(rich.population() == 10 and not rich.upgrade(Vector2i(5,5)),"Maximum tier enforced")
+ rich.resources.muenzen = 100
+ var back = Model.new()
+ verify(back.restore(JSON.parse_string(JSON.stringify(rich.serialize()))) and back.population() == 10,"Master upgrade persists")
  m.insert(Vector2i(10,10),"Saegewerk")
  m.resources.holz = 100
  m.tick(4)

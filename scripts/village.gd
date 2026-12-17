@@ -380,6 +380,13 @@ func building_by_id(id: int) -> Dictionary:
 	var a: Vector2i = id_index.get(id, Vector2i(-1,-1))
 	return buildings.get(a, {})
 
+## Village level each upgrade needs, by the current level of the building.
+## The last two are master upgrades: they cost coins and processed goods per
+## cell, so that the wealth of a large village has a use.
+const UPGRADE_LEVEL := {1: 3, 2: 4, 3: 14, 4: 20}
+const MASTER_COST := {3: {"muenzen": 150, "ziegel": 3, "glas": 1}, 4: {"muenzen": 450, "ziegel": 6, "glas": 2, "werkzeug": 1}}
+const MAX_TIER := 5
+
 func upgrade_cost(c: Vector2i) -> Dictionary:
 	var a := anchor(c)
 	if not buildings.has(a): return {}
@@ -387,6 +394,8 @@ func upgrade_cost(c: Vector2i) -> Dictionary:
 	var cost := {}
 	for k in DEFS[b.type].cost: cost[k] = maxi(1,int(DEFS[b.type].cost[k]*(b.tier+1)*0.6))
 	cost.bretter = cost.get("bretter",0)+b.tier*4
+	var master: Dictionary = MASTER_COST.get(int(b.tier), {})
+	for k in master: cost[k] = cost.get(k,0)+int(master[k])*DEFS[b.type].size.x*DEFS[b.type].size.y
 	if has_special("bau"):
 		for k in cost: cost[k] = maxi(1,int(cost[k]*0.8))
 	return cost
@@ -397,8 +406,8 @@ func upgrade(c: Vector2i) -> bool:
 	var b: Dictionary = buildings[a]
 	if b.type in DECORATIONS: notice = "Diese Dekoration braucht keinen Ausbau."; return false
 	if DEFS[b.type].has("special"): notice = "Besondere Häuser haben genau einen Bewohner und keinen Ausbau."; return false
-	if b.tier >= 3: notice = "Die höchste Ausbaustufe ist erreicht."; return false
-	if level() < b.tier+2: notice = "Nächster Ausbau ab Dorfstufe %d." % (b.tier+2); return false
+	if b.tier >= MAX_TIER: notice = "Die höchste Ausbaustufe ist erreicht."; return false
+	if level() < UPGRADE_LEVEL[int(b.tier)]: notice = "Nächster Ausbau ab Dorfstufe %d." % UPGRADE_LEVEL[int(b.tier)]; return false
 	var cost := upgrade_cost(a)
 	if not afford(cost): notice = "Ausbau nicht möglich: %s Tipp: Im Reiter Lager Waren verkaufen." % missing_text(cost); return false
 	exchange(cost,-1)
@@ -1118,7 +1127,7 @@ func restore(data: Variant) -> bool:
 		var progress: Variant = row.get("progress",0.0)
 		if not _number(progress, 0, 1): return false
 		var tier: Variant = row.get("tier",1)
-		if not _number(tier, 1, 3) or float(tier) != floorf(float(tier)): return false
+		if not _number(tier, 1, MAX_TIER) or float(tier) != floorf(float(tier)): return false
 		if not row.get("paused",false) is bool: return false
 		var id := -1
 		if version >= 3:

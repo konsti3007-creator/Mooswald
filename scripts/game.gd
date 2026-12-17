@@ -593,7 +593,7 @@ func _setup_ui() -> void:
 	Look.dress(tips, ui_theme)
 	tips.title = "Willkommen in Mooswinkel"
 	tips.ok_button_text = "Los geht's"
-	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Leere Beete ruft der nächste\nfreie Waldling zum Säen, gegossen wird auch. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. \nERNTEN ist deine Aufgabe: Reifes anklicken oder mit gedrückter Maus darüberziehen.\nAlles wächst weiter, auch wenn das Spiel geschlossen ist. Reifes bleibt so lange frisch,\nwie es zum Wachsen brauchte (mindestens 10 Minuten), danach gibt es halben Ertrag,\nund am Ende verwelkt das Beet oder das Obst fällt ab.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
+	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Leere Beete ruft der nächste\nfreie Waldling zum Säen, gegossen wird auch. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. \nERNTEN ist deine Aufgabe: Reifes anklicken oder mit gedrückter Maus darüberziehen.\nAlles wächst weiter, auch wenn das Spiel geschlossen ist. Reifes bleibt so lange frisch,\nwie es zum Wachsen brauchte (mindestens 10 Minuten), danach gibt es halben Ertrag,\nund am Ende verwelkt das Beet oder das Obst fällt ab.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Ab Dorfstufe 14 und 20 gibt es Meisterausbauten\n(Stufe 4 und 5) mit Ziegeln, Glas und Werkzeug. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
 	var tips_scroll := ScrollContainer.new()
 	tips_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tips.add_child(tips_scroll)
@@ -1129,13 +1129,13 @@ func _update_building_panel() -> void:
 		if bb.type in Model.DECORATIONS or Model.DEFS[bb.type].has("special"):
 			upgrade_button.disabled = true
 			upgrade_button.text = "Kein Ausbau möglich"
-		elif bb.tier >= 3:
+		elif bb.tier >= Model.MAX_TIER:
 			upgrade_button.disabled = true
 			upgrade_button.text = "Höchste Stufe erreicht"
 		else:
 			var uc: Dictionary = village.upgrade_cost(inspected)
 			upgrade_button.text = "Ausbauen: " + _cost(uc)
-			if village.level() < bb.tier + 2: upgrade_button.text = "Ausbau ab Dorfstufe %d" % (bb.tier + 2)
+			if village.level() < Model.UPGRADE_LEVEL[int(bb.tier)]: upgrade_button.text = "Ausbau ab Dorfstufe %d" % Model.UPGRADE_LEVEL[int(bb.tier)]
 			elif not village.afford(uc): upgrade_button.text = village.missing_text(uc)
 	var is_bed: bool = village.buildings.has(inspected) and village.buildings[inspected].type == "Feld"
 	crop_tiles.visible = is_bed
@@ -1153,7 +1153,7 @@ func _update_building_panel() -> void:
 		return
 	var b: Dictionary = village.buildings[inspected]
 	var d: Dictionary = Model.DEFS[b.type]
-	var text := "%s · Ausbau %d/3\n" % [d.label,b.tier]
+	var text := "%s · Ausbau %d/%d\n" % [d.label,b.tier,Model.MAX_TIER]
 	var state := building_state(b)
 	match ("Besonders" if d.has("special") else b.type):
 		"Feld":
@@ -1203,7 +1203,7 @@ func _update_building_panel() -> void:
 				text += {"paused":"Pausiert.","no_worker":"Kein Waldling frei – baue ein weiteres Haus.","blocked":"Kein Weg zum Arbeitsort!","waiting":"Wartet auf Rohstoffe.","working":"Arbeitet.","":"Bereit."}.get(state,"")
 			else:
 				text += "Ein schöner Ort für deine Waldlinge."
-	if b.tier < 3 and not b.type in Model.DECORATIONS: text += "\n\nNächster Ausbau: %s" % _cost(village.upgrade_cost(inspected))
+	if b.tier < Model.MAX_TIER and not b.type in Model.DECORATIONS and not d.has("special"): text += "\n\nNächster Ausbau: %s" % _cost(village.upgrade_cost(inspected))
 	if state == "full": text += "\nLager voll: Baue oder erweitere eine Vorratsscheune oder verkaufe Waren."
 	if state == "full" and d.has("harvest"): text += " Rechtsklick erntet trotzdem, der Überschuss geht verloren."
 	detail.text = text
@@ -1436,6 +1436,10 @@ func spending_idea() -> String:
 		if v.count(step[0]) == 0 and v.level() >= int(Model.DEFS[step[0]].level): return "Du hast %d Münzen gespart. Baue: %s (Kategorie %s) für %s." % [v.resources.muenzen, Model.DEFS[step[0]].label, Model.DEFS[step[0]].category, step[1]]
 	for key in Content.RESEARCH:
 		if Society.research_issue(v, key) == "": return "Du kannst dir leisten: %s (%d Münzen). Dorfbuch (B), Reiter %s." % [Content.RESEARCH[key].label, Society.research_coins(v, key), "Großprojekte" if Content.RESEARCH[key].has("goods") else "Forschung"]
+	for c in v.buildings:
+		var b: Dictionary = v.buildings[c]
+		if b.tier < 3 or b.tier >= Model.MAX_TIER or b.type in Model.DECORATIONS or v.level() < Model.UPGRADE_LEVEL[int(b.tier)]: continue
+		if v.afford(v.upgrade_cost(c)): return "Meisterausbau möglich: %s auf Stufe %d, mit Ziegeln, Glas und Münzen. Gebäude anklicken und ausbauen." % [Model.DEFS[b.type].label, b.tier + 1]
 	return ""
 
 # ------------------------------------------------------------------ Dorfbuch

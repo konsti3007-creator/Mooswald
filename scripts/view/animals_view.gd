@@ -123,7 +123,7 @@ func _remove(a: Dictionary) -> void:
 ## Keeps pen herds and wild animals in line with the village.
 func sync() -> void:
 	var v = village()
-	# Pen herds: 2 + upgrade level animals.
+	# Pen herds: 2 + upgrade level animals; more than five do not fit the yard.
 	var wanted := {}
 	for c in v.buildings:
 		var b: Dictionary = v.buildings[c]
@@ -133,7 +133,7 @@ func sync() -> void:
 	for id in wanted:
 		var c: Vector2i = wanted[id][0]
 		var b: Dictionary = wanted[id][1]
-		var want := 2 + int(b.tier)
+		var want := 2 + mini(3, int(b.tier))
 		var have := 0
 		for a in animals:
 			if a.pen == id: have += 1
