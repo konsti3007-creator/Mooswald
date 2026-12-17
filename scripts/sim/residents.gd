@@ -69,9 +69,9 @@ const STEP_ANIM := {
 const LOOPS := {"chop": HITS_TREE, "mine": HITS_ROCK, "sow": 3, "water": 2, "plant": 2}
 const CRAFT := {
 	"saw": "Sägt und hämmert", "pour": "Füllt ab", "knead": "Arbeitet mit den Händen", "bees": "Schaut nach den Bienen",
-	"stir": "Rührt um", "serve": "Bedient Gäste", "sow": "Streut Futter",
+	"stir": "Rührt um", "forge": "Schmiedet am Amboss", "teach": "Liest vor und erklärt", "serve": "Bedient Gäste", "sow": "Streut Futter",
 }
-const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "stone", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries", "saft": "jar"}
+const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "ore", "lehm": "clay", "sand": "sack", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries", "saft": "jar"}
 const SOURCES := {
 	"holz": ["Forsthaus", "Haus"], "stein": ["Steinbruch", "Haus"], "getreide": ["Haus", "Muehle"],
 	"mehl": ["Muehle", "Haus"], "brot": ["Baeckerei", "Haus"], "honig": ["Imkerei", "Haus"],
@@ -440,7 +440,7 @@ static func _job_dig(v, r: Dictionary, a: Vector2i, b: Dictionary) -> bool:
 		return false
 	var spot := work_spot(v, r, a)
 	if spot.is_empty(): return false
-	var task := {"type": "stone", "drop": r.job, "hits": 0, "tool": "pick", "target": r.job, "face": true, "good": good}
+	var task := {"type": "stone", "drop": r.job, "hits": 0, "tool": "pick" if good == "erz" else "shovel", "target": r.job, "face": true, "good": good}
 	_reserve_spot(v, r, task, spot)
 	return _start(v, r, task)
 
@@ -756,7 +756,7 @@ static func _free_in(v, r: Dictionary) -> float:
 			time += (1.0 - float(b.progress) + int(b.supply)) * float(v.DEFS[b.type].duration)
 		else:
 			var loops: int = int(t.get("loops", 3)) if name == "angle" else HITS_FACE if t.get("face", false) and name == "mine" else int(LOOPS.get(name, 1))
-			time += maxf(0.0, AnimDefs.length(STEP_ANIM[name]) * loops - (r.at if now else 0.0))
+			time += maxf(0.0, AnimDefs.length(_step_anim(t, name)) * loops - (r.at if now else 0.0))
 	return time
 
 ## Why an empty bed is still empty. kind: "" (nothing to sow), "coming" and
@@ -838,7 +838,7 @@ static func _advance(r: Dictionary, from: Vector2, to: Vector2, length: float, d
 	if length > 0.0001:
 		var d := to - from
 		_turn_towards(r, atan2(d.x - d.y, d.x + d.y), dt * 1.6)
-	var carrying: bool = r.item in ["logs", "stone", "sack", "planks", "basket_grain", "basket_berries", "bread", "jar", "honey", "flour", "coins"]
+	var carrying: bool = r.item in ["logs", "stone", "ore", "clay", "sack", "planks", "basket_grain", "basket_berries", "bread", "jar", "honey", "flour", "coins"]
 	_set_anim(r, "carry_walk" if carrying else "walk")
 	r.walk += length * AnimDefs.GROUND_PER_CELL / AnimDefs.WORLD_SCALE
 
@@ -868,13 +868,18 @@ static func _set_anim(r: Dictionary, anim: String) -> void:
 		r.at = 0.0
 		r.ev = -1.0
 
+## Miners hew at chest height, clay and sand are dug with a shovel.
+static func _step_anim(t: Dictionary, name: String) -> String:
+	if name == "mine" and t.get("good", "stein") != "stein": return "dig" if t.get("tool", "") == "shovel" else "hew"
+	return STEP_ANIM[name]
+
 static func _begin_step(v, r: Dictionary) -> void:
 	var t: Dictionary = r.task
 	var steps: Array = STEPS[t.type]
 	if t.step >= steps.size(): return
 	var name: String = steps[t.step]
 	if STEP_ANIM.has(name):
-		r.anim = STEP_ANIM[name]
+		r.anim = _step_anim(t, name)
 		r.at = 0.0
 		r.ev = -1.0
 	elif name == "work":

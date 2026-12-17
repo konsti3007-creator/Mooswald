@@ -31,8 +31,8 @@ const TOOLS: Texture2D = preload("res://assets/painted/waldling/werkzeug.png")
 # Column in the sheet of tools and length from the end of the grip to the top;
 # the tools after the trowel lie on their side, their size is the width.
 const TOOL_ART := {"axe": [0, 16.0], "pick": [1, 16.0], "hammer": [2, 9.0], "sickle": [3, 10.0], "ladle": [4, 11.5], "trowel": [5, 8.0],
-	"can": [6, 9.5], "smoker": [7, 7.0], "saw": [8, 13.0]}
-const TOOL_LEN := {"rod": 19.0, "axe": 12.5, "pick": 12.5, "sickle": 6.0, "can": 4.0, "saw": 11.0, "ladle": 10.0, "smoker": 4.0, "hammer": 8.0, "trowel": 6.0}
+	"can": [6, 9.5], "smoker": [7, 7.0], "saw": [8, 13.0], "shovel": [9, 17.0], "rod": [10, 20.6], "pointer": [11, 12.0]}
+const TOOL_LEN := {"shovel": 13.0, "pointer": 10.0, "rod": 19.0, "axe": 12.5, "pick": 12.5, "sickle": 6.0, "can": 4.0, "saw": 11.0, "ladle": 10.0, "smoker": 4.0, "hammer": 8.0, "trowel": 6.0}
 
 ## Clothes of the ordinary woodlings (sheets 0 to 4); the specialists have
 ## painted costumes of their own (sheets from 5, "palette" in SPECIALISTS).
@@ -109,6 +109,14 @@ static func pose(anim: String, k: int, extra := {}) -> Dictionary:
 			_sow(p, k)
 		"water":
 			_water(p, k)
+		"hew":
+			_hew(p, k)
+		"dig":
+			_dig(p, k)
+		"forge":
+			_forge(p, k)
+		"teach":
+			_teach(p, k)
 		"reap":
 			_reap(p, k)
 		"pick":
@@ -205,7 +213,7 @@ static func _draw_tool(p: Dictionary, k: int, tool: String) -> void:
 	p.td = key[1].normalized()
 	p.tool = key[2]
 	if p.tool == "": p.back_tool = tool
-	if k >= 3 and tool in ["axe", "pick"]: p.hl = key[0] - p.td * 3.4
+	if k >= 3 and tool in ["axe", "pick", "shovel"]: p.hl = key[0] - p.td * 3.4
 	p.lean = 0.05
 
 ## Overhead two-handed swing (axe on a trunk, pick on a rock). Grip in torso
@@ -236,6 +244,109 @@ static func _swing(p: Dictionary, k: int, tool: String, strike_z: float) -> void
 	p.fr = Vector3(HIP_W + 0.6, -1.6, 0)
 	p.hp = 0.10 if k >= 4 else -0.08
 	p.blink = k == 5
+
+## Miner: the pick comes round from the right at chest height, as in a low
+## gallery, instead of over the head.
+static func _hew(p: Dictionary, k: int) -> void:
+	var keys := [
+		# grip, handle, lean, twist
+		[Vector3(1.0, 5.2, 5.5), Vector3(0, 0.95, 0.3), 0.06, 0.0],
+		[Vector3(3.4, 3.6, 7.0), Vector3(0.6, 0.4, 0.7), -0.02, -0.2],
+		[Vector3(4.8, 1.4, 8.6), Vector3(0.85, -0.3, 0.45), -0.08, -0.35],
+		[Vector3(5.0, 0.6, 9.0), Vector3(0.8, -0.5, 0.35), -0.10, -0.4],
+		[Vector3(3.2, 5.0, 7.6), Vector3(0.5, 0.85, 0.1), 0.08, -0.05],
+		[Vector3(1.2, 6.6, 6.0), Vector3(-0.1, 1.0, -0.05), 0.22, 0.2],
+		[Vector3(1.4, 6.0, 6.0), Vector3(0, 1, 0), 0.16, 0.15],
+		[Vector3(1.0, 5.4, 5.6), Vector3(0, 0.97, 0.2), 0.10, 0.05],
+	]
+	var key: Array = keys[k]
+	p.tool = "pick"
+	p.hr = key[0]
+	p.td = key[1].normalized()
+	p.hl = p.hr - p.td * 3.2
+	p.lean = key[2]
+	p.twist = key[3]
+	p.bz = -0.9
+	p.fl = Vector3(-HIP_W - 0.9, 2.6, 0)
+	p.fr = Vector3(HIP_W + 0.9, -1.8, 0)
+	p.hp = 0.06
+	p.blink = k == 5
+
+## Clay and sand: push the shovel in, lever, lift and throw to the side.
+static func _dig(p: Dictionary, k: int) -> void:
+	var keys := [
+		[Vector3(2.2, 4.0, 6.4), Vector3(-0.05, 0.50, -0.86), 0.12, 0.0, 0.0],
+		[Vector3(2.0, 4.6, 5.4), Vector3(-0.05, 0.50, -0.86), 0.24, 0.0, -0.4],
+		[Vector3(2.0, 5.0, 4.2), Vector3(-0.05, 0.50, -0.86), 0.32, 0.0, -0.9],
+		[Vector3(1.8, 3.0, 4.0), Vector3(0, 0.82, -0.57), 0.28, 0.0, -0.8],
+		[Vector3(2.0, 2.8, 5.0), Vector3(-0.1, 0.97, -0.1), 0.10, 0.05, 0.0],
+		[Vector3(3.0, 2.6, 7.0), Vector3(-0.65, 0.70, 0.30), -0.02, 0.35, 0.2],
+		[Vector3(2.6, 3.2, 6.8), Vector3(-0.25, 0.90, -0.30), 0.04, 0.12, 0.0],
+		[Vector3(2.3, 3.8, 6.6), Vector3(-0.1, 0.65, -0.75), 0.08, 0.0, 0.0],
+	]
+	var key: Array = keys[k]
+	p.tool = "shovel"
+	p.hr = key[0]
+	p.td = key[1].normalized()
+	p.hl = p.hr + p.td * 4.6 + Vector3(-0.6, 0, 0)
+	p.lean = key[2]
+	p.twist = key[3]
+	p.bz = key[4]
+	p.fl = Vector3(-HIP_W - 0.4, 2.4, 0)
+	p.fr = Vector3(HIP_W + 0.4, -1.4, 0)
+	p.hp = 0.15
+
+## Smith: the left hand holds the glowing iron on the anvil, the hammer falls
+## and bounces once.
+static func _forge(p: Dictionary, k: int) -> void:
+	var keys := [
+		# hand, handle direction, lean
+		[Vector3(2.8, 3.2, 9.6), Vector3(-0.1, 0.9, -0.3), 0.10],
+		[Vector3(3.6, 2.0, 11.5), Vector3(0, 0.5, 0.85), 0.04],
+		[Vector3(4.0, 0.8, 13.0), Vector3(0, -0.2, 0.98), -0.04],
+		[Vector3(4.0, 0.2, 13.4), Vector3(0, -0.45, 0.89), -0.06],
+		[Vector3(3.4, 2.6, 11.8), Vector3(-0.1, 0.9, 0.4), 0.10],
+		[Vector3(2.8, 3.0, 10.0), Vector3(-0.16, 0.85, -0.49), 0.18],
+		[Vector3(2.9, 3.0, 10.6), Vector3(-0.14, 0.9, -0.25), 0.14],
+		[Vector3(2.8, 3.1, 10.2), Vector3(-0.15, 0.88, -0.42), 0.16],
+	]
+	var key: Array = keys[k]
+	p.tool = "hammer"
+	p.hr = key[0]
+	p.td = key[1].normalized()
+	# The left hand holds the iron on the anvil with tongs.
+	p.hl = Vector3(-2.4, 6.4, 7.4)
+	p.lean = key[2]
+	p.twist = -0.08 if k in [2, 3] else 0.04
+	p.fl = Vector3(-HIP_W - 0.5, 1.6, 0)
+	p.fr = Vector3(HIP_W + 0.5, -1.6, 0)
+	p.hp = 0.2
+	p.blink = k == 5
+	p.stand = ["amboss", Vector3(0.6, 9.6, 0), 10.5]
+
+## Teacher and scholar: read in the open book, look up and point.
+static func _teach(p: Dictionary, k: int) -> void:
+	var keys := [
+		# pointing hand, pointer, head turn, nod
+		[Vector3(3.8, 3.6, 5.0), Vector3(0.15, 0.35, 0.93), 0.0, 0.22],
+		[Vector3(3.8, 3.6, 5.2), Vector3(0.15, 0.35, 0.93), -0.08, 0.24],
+		[Vector3(4.0, 4.0, 6.0), Vector3(0.2, 0.45, 0.87), 0.1, 0.1],
+		[Vector3(4.6, 4.6, 8.0), Vector3(0.4, 0.75, 0.5), 0.3, -0.06],
+		[Vector3(5.0, 5.0, 9.0), Vector3(0.5, 0.85, 0.2), 0.45, -0.1],
+		[Vector3(5.0, 5.0, 9.5), Vector3(0.35, 0.9, 0.3), 0.45, -0.08],
+		[Vector3(4.6, 4.6, 7.6), Vector3(0.3, 0.6, 0.7), 0.2, 0.05],
+		[Vector3(4.0, 4.0, 5.6), Vector3(0.2, 0.4, 0.9), 0.0, 0.18],
+	]
+	var key: Array = keys[k]
+	p.tool = "pointer"
+	p.hr = key[0]
+	p.td = key[1].normalized()
+	p.hy = key[2]
+	p.hp = key[3]
+	p.hl = Vector3(-2.6, 5.2, 4.6)
+	p.item = "book"
+	p.ia = Vector3(-1.6, 6.4, 6.0)
+	p.lean = 0.04
 
 static func _sow(p: Dictionary, k: int) -> void:
 	p.item = "seedbag"
@@ -545,6 +656,8 @@ func draw(canvas: CanvasItem, pose_data: Dictionary, facing: float, scale_value 
 	if pd.item != "":
 		var ia := T(pd.ia)
 		parts.append([depth(ia) * 1.3 + 0.3, "item", ia])
+	if pd.has("stand"):
+		parts.append([depth(pd.stand[1]) * 1.3 + 0.3, "stand"])
 	if pd.back_tool != "":
 		parts.append([depth(T(Vector3(0, -5, 6))) * 1.1, "back_tool"])
 	parts.sort_custom(func(a, b): return a[0] < b[0])
@@ -557,6 +670,7 @@ func draw(canvas: CanvasItem, pose_data: Dictionary, facing: float, scale_value 
 			"scarf": _scarf()
 			"item": _item(part[2])
 			"back_tool": _back_tool()
+			"stand": _part(pd.stand[0], P(pd.stand[1]), pd.stand[2], 0.9)
 
 ## Column of the five views for a ground direction, and -1 if mirrored.
 func _view(dir: Vector2) -> Vector2i:
@@ -656,9 +770,9 @@ func _tool(hand: Vector3) -> void:
 	var tool: String = pd.tool
 	var d := TD(pd.td).normalized()
 	var length: float = TOOL_LEN.get(tool, 8.0)
+	var art: Array = TOOL_ART[tool]
 	if tool != "rod":
-		var art: Array = TOOL_ART[tool]
-		if art[0] <= 5:
+		if not tool in ["can", "smoker", "saw"]:
 			# Blade and points lie in the swing plane, beside the handle.
 			var plane := TD(Vector3(1, 0, 0)).normalized().cross(d).normalized()
 			if tool == "sickle": plane = Vector3(0, 0, 1).cross(d).normalized()
@@ -669,10 +783,7 @@ func _tool(hand: Vector3) -> void:
 	match tool:
 		"rod":
 			var tip := hand + d * length
-			ci.draw_line(P(hand - d * 1.6), P(tip), OUTLINE, 1.8 * s, true)
-			ci.draw_line(P(hand - d * 1.6), P(hand + d * 6.0), Color("7a5232"), 1.3 * s, true)
-			ci.draw_line(P(hand + d * 6.0), P(tip), Color("b98d55"), 0.8 * s, true)
-			ci.draw_circle(P(hand + d * 0.4), 1.0 * s, Color("8d969b"))
+			_held(art[0], P(hand - d * 1.6), P(tip), TD(Vector3(1, 0, 0)).normalized().cross(d).normalized(), art[1])
 			if pd.get("line", false):
 				var bob: Vector3 = pd.get("bobber", BOBBER)
 				var dip: float = pd.get("bob_dip", 0.0)
@@ -713,93 +824,24 @@ func _back_tool() -> void:
 
 ## Painted carried load (assets/painted/teile), `width` in rig units, centred on c.
 static var part_art := {}
-func _part(file: String, c: Vector2, width: float) -> void:
+func _part(file: String, c: Vector2, width: float, over := 0.6) -> void:
 	if not part_art.has(file): part_art[file] = load("res://assets/painted/teile/%s.png" % file)
 	var tex: Texture2D = part_art[file]
 	var dims := Vector2(width, width * tex.get_height() / tex.get_width()) * s
-	ci.draw_texture_rect(tex, Rect2(c - dims * Vector2(0.5, 0.6), dims), false)
+	ci.draw_texture_rect(tex, Rect2(c - dims * Vector2(0.5, over), dims), false)
 
+## Carried things: picture, width in rig units and how far below the hands.
+const ITEMS := {
+	"logs": ["baumstamm", 11.0, 0.0], "basket_veg": ["erntekorb", 9.0, 0.0], "basket_grain": ["garbe", 6.0, 0.0], "stone": ["../mini/stein", 7.0, 0.0],
+	"sack": ["sack", 8.0, 1.5], "sack_empty": ["sack_leer", 7.0, 0.5], "flour": ["mehlsack", 7.0, 1.0], "seedbag": ["saatbeutel", 5.5, 0.5],
+	"basket": ["korb", 7.5, 0.5], "basket_berries": ["korb_beeren", 7.5, 0.5], "fish": ["fische", 6.5, 1.5], "bread": ["brot", 7.0, 0.0], "dough": ["teig", 6.5, 0.0],
+	"comb": ["wabe", 6.0, 0.0], "cloth": ["tuch", 5.5, 0.0], "jar": ["marmelade", 5.0, 0.0], "honey": ["honig", 5.0, 0.0], "planks": ["bretter", 10.0, 0.0],
+	"coins": ["muenzbeutel", 5.5, 0.0], "ore": ["erz", 7.5, 0.0], "clay": ["lehm", 6.0, 0.0], "book": ["buch", 7.0, 0.0],
+}
 func _item(at: Vector3) -> void:
-	var c := P(at)
-	match pd.item:
-		"logs":
-			_part("baumstamm", c, 11.0)
-		"fish":
-			for i in range(3):
-				var fc := c + Vector2(-2.4 + i * 2.4, 0.6 * (i % 2)) * s
-				var body := PackedVector2Array([fc + Vector2(0, -3.0) * s, fc + Vector2(1.3, -0.4) * s, fc + Vector2(0, 2.6) * s, fc + Vector2(-1.3, -0.4) * s])
-				_poly(body, [Color("8fa8b8"), Color("a9b9a2"), Color("9aa7c2")][i])
-				ci.draw_circle(fc + Vector2(0.3, -1.8) * s, 0.35 * s, Color("2b2b2b"))
-			ci.draw_line(c + Vector2(-2.6, -3.4) * s, c + Vector2(2.6, -3.4) * s, Color("8a6b40"), 0.8 * s, true)
-		"basket_veg":
-			_part("erntekorb", c, 9.0)
-		"basket_grain":
-			_part("garbe", c, 6.0)
-		"stone":
-			_part("../mini/stein", c, 7.0)
-		"basket", "basket_berries":
-			var body := PackedVector2Array()
-			for i in range(9):
-				var a := float(i) / 8.0 * PI
-				body.append(c + Vector2(cos(a) * 3.6, sin(a) * 2.6) * s)
-			body.append(c + Vector2(-3.8, -1.0) * s)
-			body.append(c + Vector2(3.8, -1.0) * s)
-			_poly(body, Color("b8874a"))
-			ci.draw_line(c + Vector2(-3.4, 0.6) * s, c + Vector2(3.4, 0.6) * s, Color("8a5f31"), 0.7 * s, true)
-			var fill: float = pd.fill
-			if pd.item == "basket_grain" or (pd.item == "basket" and fill > 0.0 and pd.get("crop", "") == "grain"):
-				_fan(_ellipse(c + Vector2(0, -1.3) * s, 3.4 * s, 1.3 * s, 10), Color("e3c063"))
-				for i in range(4): ci.draw_line(c + Vector2(-2.4 + i * 1.6, -1.2) * s, c + Vector2(-2.8 + i * 1.6, -4.4) * s, Color("d4a948"), 0.8 * s, true)
-			elif pd.item == "basket_berries" or fill > 0.0:
-				var n := 6 if pd.item == "basket_berries" else int(1 + fill * 5)
-				for i in range(n):
-					ci.draw_circle(c + Vector2(-2.4 + (i % 3) * 2.4, -1.2 - (i / 3) * 1.2) * s, 1.0 * s, Color("b3283a"))
-			var handle := PackedVector2Array()
-			for i in range(7):
-				var a := PI + float(i) / 6.0 * PI
-				handle.append(c + Vector2(cos(a) * 3.0, -1.0 + sin(a) * 3.6) * s)
-			ci.draw_polyline(handle, Color("8a5f31"), 0.9 * s, true)
-		"sack":
-			_part("sack", c + Vector2(0, 1.5) * s, 8.0)
-		"sack_empty":
-			var h := 1.8
-			var pts := PackedVector2Array([c + Vector2(-3.4, 2.0) * s, c + Vector2(-3.0, -h) * s, c + Vector2(-1.0, -h - 1.2) * s, c + Vector2(1.0, -h - 1.2) * s, c + Vector2(3.0, -h) * s, c + Vector2(3.4, 2.0) * s])
-			_poly(pts, Color("e2d3a8"))
-			ci.draw_line(c + Vector2(-1.4, -h - 0.6) * s, c + Vector2(1.4, -h - 0.6) * s, Color("8a6b40"), 0.8 * s, true)
-		"seedbag":
-			_poly(_ellipse(c, 2.4 * s, 2.0 * s, 10), Color("c9b07a"))
-			ci.draw_circle(c + Vector2(0, -1.4) * s, 0.9 * s, Color("8a6b40"))
-		"dough":
-			_poly(_ellipse(c, 3.6 * s, 1.8 * s, 12), Color("f1e2bd"))
-		"comb":
-			var pts := PackedVector2Array([c + Vector2(-2.6, -2.0) * s, c + Vector2(2.6, -2.0) * s, c + Vector2(2.6, 2.0) * s, c + Vector2(-2.6, 2.0) * s])
-			_poly(pts, Color("e6b443"))
-			ci.draw_line(c + Vector2(-2.0, 0) * s, c + Vector2(2.0, 0) * s, Color("b98420"), 0.6 * s, true)
-		"cloth":
-			_poly(_ellipse(c, 1.8 * s, 1.0 * s, 8), Color("e9e4d3"), false)
-		"bread":
-			_poly(_ellipse(c, 3.4 * s, 2.0 * s, 12), Color("c98a43"))
-			ci.draw_line(c + Vector2(-1.6, -0.6) * s, c + Vector2(-0.6, 0.6) * s, Color("e8c48a"), 0.7 * s, true)
-			ci.draw_line(c + Vector2(0.4, -0.6) * s, c + Vector2(1.4, 0.6) * s, Color("e8c48a"), 0.7 * s, true)
-		"jar":
-			_poly(_ellipse(c, 2.2 * s, 2.6 * s, 10), Color("b8344a"))
-			ci.draw_line(c + Vector2(-2.0, -2.4) * s, c + Vector2(2.0, -2.4) * s, Color("d8c39a"), 1.2 * s, true)
-		"honey":
-			_poly(_ellipse(c, 2.2 * s, 2.6 * s, 10), Color("e3a72f"))
-			ci.draw_line(c + Vector2(-2.0, -2.4) * s, c + Vector2(2.0, -2.4) * s, Color("d8c39a"), 1.2 * s, true)
-		"planks":
-			var across := TD(Vector3(1, 0, 0)).normalized()
-			for i in range(3):
-				var lift := Vector3(0, 0, i * 1.3)
-				var a := P(at + lift - across * 4.4)
-				var b := P(at + lift + across * 4.4)
-				ci.draw_line(a, b, OUTLINE, 2.6 * s, true)
-				ci.draw_line(a, b, Color("d9b07a"), 1.7 * s, true)
-		"flour":
-			var pts := PackedVector2Array([c + Vector2(-3.2, 2.2) * s, c + Vector2(-2.8, -3.0) * s, c + Vector2(0, -4.2) * s, c + Vector2(2.8, -3.0) * s, c + Vector2(3.2, 2.2) * s])
-			_poly(pts, Color("f3ecd8"))
-		"coins":
-			for i in range(3): ci.draw_circle(c + Vector2(-1.6 + i * 1.6, -i * 0.4) * s, 1.3 * s, Color("e8c24a"))
+	var name: String = pd.item
+	if name == "basket" and pd.fill > 0.0 and pd.get("crop", "") != "grain": name = "basket_berries"
+	if ITEMS.has(name): _part(ITEMS[name][0], P(at) + Vector2(0, ITEMS[name][2]) * s, ITEMS[name][1])
 
 func _head() -> void:
 	var yaw: float = pd.hy

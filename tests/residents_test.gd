@@ -23,8 +23,22 @@ func _initialize() -> void:
 	navigation()
 	specialists()
 	migration()
+	trades()
 	print("MOOSWINKEL RESIDENTS: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+## Every craft has its own movement, and every frame of it can be drawn.
+func trades() -> void:
+	const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
+	const Rig = preload("res://scripts/anim/woodling_rig.gd")
+	verify(AnimDefs.WORK_ANIM.Schmiede == "forge" and AnimDefs.WORK_ANIM.Schule == "teach", "Smiths forge, teachers teach")
+	for anim in AnimDefs.ANIMS:
+		for k in range(AnimDefs.frame_count(anim)):
+			var p: Dictionary = Rig.pose(anim, k)
+			if p.tool != "": verify(Rig.TOOL_ART.has(p.tool), "%s uses a painted tool" % anim)
+			if p.item != "": verify(Rig.ITEMS.has(p.item) and ResourceLoader.exists("res://assets/painted/teile/%s.png" % Rig.ITEMS[p.item][0]), "%s carries a painted thing" % anim)
+	for item in Rig.ITEMS: verify(ResourceLoader.exists("res://assets/painted/teile/%s.png" % Rig.ITEMS[item][0]), "Picture of %s" % item)
+	verify(Residents._step_anim({"good": "erz", "tool": "pick"}, "mine") == "hew" and Residents._step_anim({"good": "lehm", "tool": "shovel"}, "mine") == "dig" and Residents._step_anim({}, "mine") == "mine", "Miners hew, clay is dug, stone is broken")
 
 ## Small village: one house, one lodge, one tree.
 func forest_village():

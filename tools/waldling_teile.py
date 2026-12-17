@@ -112,11 +112,13 @@ def rolle(stoff, halb):
 # Werkzeug: Bild, Ausschnitt (Fuenfhundertstel), Breite des Schafts in der Mitte (x) oder None
 WERKZEUG = [('Wald_werkzeug_2', (50, 32, 182, 232), 113), ('Wald_werkzeug_2', (45, 262, 192, 465), 113), ('Wald_werkzeug_2', (345, 58, 445, 232), 391),
             ('Wald_werkzeug_1', (70, 262, 190, 475), 106), ('Wald_werkzeug_2', (210, 262, 288, 465), 251), ('Wald_werkzeug_2', (352, 250, 428, 465), 392),
-            ('Wald_geraet_2', (66, 80, 262, 216), None), ('Wald_geraet_1', (285, 76, 465, 206), None), ('Wald_geraet_2', (44, 264, 260, 382), None)]
+            ('Wald_geraet_2', (66, 80, 262, 216), None), ('Wald_geraet_1', (285, 76, 465, 206), None), ('Wald_geraet_2', (44, 264, 260, 382), None),
+            ('Trage_stiel_1', (86, 18, 169, 484), 127), ('Trage_stiel_1', (222, 31, 268, 479), 250), ('Trage_stiel_1', (353, 35, 397, 479), 375)]
 
 def werkzeug():
-    """Neun Felder von 128 x 192: Stiel nach unten, Griffende 8 ueber dem Rand; Kanne, Raeucherer, Saege liegend."""
-    g = np.zeros((192, 128 * 9, 4))
+    """Felder von 128 x 192: Stiel nach unten, Griffende 8 ueber dem Rand; Kanne, Raeucherer, Saege liegend.
+    Danach Schaufel, Angelrute, Zeigestock."""
+    g = np.zeros((192, 128 * len(WERKZEUG), 4))
     for i, (bild, (x0, y0, x1, y1), mitte) in enumerate(WERKZEUG):
         a = np.asarray(Image.open(O + bild + '.png').convert('RGB')).astype(float)[round(y0 * E):round(y1 * E), round(x0 * E):round(x1 * E)]
         grund = np.median(np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3)]), 0)

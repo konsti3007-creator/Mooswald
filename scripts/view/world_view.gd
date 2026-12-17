@@ -384,6 +384,9 @@ func _consume_events(v) -> void:
 			"work":
 				match e.event:
 					"stroke": _burst(at + Vector2(randf_range(-6, 6), -6), 3, [Color("e8cf9c"), Color("d2b47c")], 30.0, 0.5, 1.3)
+					"clang":
+						_burst(at + Vector2(0, -8), 5, [Color("ffd27a"), Color("ffb040"), Color("fff3c8")], 70.0, 0.35, 1.3)
+						if randf() < 0.4: game.play_sfx("pick", at)
 					"press": _burst(at + Vector2(0, -4), 3, [Color(1, 1, 0.96, 0.8)], 18.0, 0.6, 2.2, 0.0)
 					"pour": _burst(at + Vector2(0, -16), 5, [Color(1, 0.98, 0.9, 0.9)], 20.0, 0.8, 2.0, 20.0)
 					"bubble": _burst(at + Vector2(0, -8), 2, [Color("e05a6a"), Color("f2a3ab")], 12.0, 0.6, 2.0, -20.0)

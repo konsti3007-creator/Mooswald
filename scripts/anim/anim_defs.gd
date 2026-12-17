@@ -42,6 +42,10 @@ const ANIMS := {
 	"stir": {"durations": [0.20, 0.20, 0.20, 0.20, 0.20, 0.20, 0.20, 0.20], "events": {0: "bubble", 4: "bubble"}, "loop": true},
 	"bees": {"durations": [0.24, 0.24, 0.26, 0.30, 0.30, 0.26, 0.24, 0.24], "events": {4: "bees"}, "loop": true},
 	"serve": {"durations": [0.20, 0.20, 0.20, 0.20, 0.20, 0.20, 0.20, 0.20], "events": {3: "wipe"}, "loop": true},
+	"dig": {"durations": [0.16, 0.14, 0.16, 0.18, 0.16, 0.12, 0.16, 0.14], "events": {3: "hit"}, "loop": true},
+	"hew": {"durations": [0.14, 0.14, 0.15, 0.18, 0.06, 0.18, 0.14, 0.12], "events": {5: "hit"}, "loop": true},
+	"forge": {"durations": [0.14, 0.14, 0.14, 0.16, 0.06, 0.14, 0.12, 0.10], "events": {5: "clang"}, "loop": true},
+	"teach": {"durations": [0.55, 0.45, 0.30, 0.30, 0.55, 0.55, 0.30, 0.30], "loop": true},
 	"plant": {"durations": [0.16, 0.16, 0.18, 0.20, 0.20, 0.18, 0.16, 0.16], "events": {4: "plant"}, "loop": true},
 	"cast": {"durations": [0.16, 0.16, 0.18, 0.22, 0.07, 0.20, 0.18, 0.18], "events": {5: "cast"}},
 	"fish_wait": {"durations": [0.32, 0.32, 0.32, 0.20, 0.32, 0.32, 0.32, 0.32], "events": {3: "bob"}, "loop": true},
@@ -53,8 +57,13 @@ const WORK_ANIM := {
 	"Saegewerk": "saw", "Muehle": "pour", "Baeckerei": "knead",
 	"Imkerei": "bees", "Kochhaus": "stir", "Mosterei": "stir", "Gasthaus": "serve", "Raeucherei": "stir",
 	"Huehnerhof": "sow", "Schafweide": "knead", "Ziegenstall": "knead", "Kaeserei": "stir",
-	"Koehlerei": "stir", "Schmelze": "stir", "Schmiede": "saw", "Toepferei": "knead", "Glashuette": "pour", "Weberei": "knead", "Goldschmiede": "knead",
+	"Koehlerei": "stir", "Schmelze": "stir", "Schmiede": "forge", "Toepferei": "knead", "Glashuette": "pour", "Weberei": "knead", "Goldschmiede": "forge",
+	"Schule": "teach", "Bibliothek": "teach", "Universitaet": "teach", "Akademie": "teach",
 }
+
+## What lies in front of somebody working with both hands ("knead"), where
+## it is not dough.
+const WORK_ITEM := {"Toepferei": "clay", "Weberei": "cloth", "Schafweide": "", "Ziegenstall": ""}
 
 static func frame_count(anim: String) -> int:
 	var d: Dictionary = ANIMS[anim]
