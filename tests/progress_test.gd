@@ -21,6 +21,8 @@ func _initialize() -> void:
 	mine_finds()
 	content()
 	persistence()
+	collection()
+	daily_task()
 	print("MOOSWINKEL PROGRESS: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -110,6 +112,71 @@ func content() -> void:
 	# Gold and gems are wanted by the market town.
 	var eichenfurt: Dictionary = Society.neighbor("eichenfurt")
 	verify(eichenfurt.wants.has("gold") and eichenfurt.wants.has("edelstein"), "Markt Eichenfurt buys gold and gems")
+
+## Collection book: four pages, each gives one decoration that cannot be bought.
+func collection() -> void:
+	const Mining = preload("res://scripts/sim/mining.gd")
+	const Baking = preload("res://scripts/sim/baking.gd")
+	var v = village(5)
+	for key in Content.BOOK_PAGES:
+		var gift: String = Content.BOOK_PAGES[key].gift
+		verify(not Progress.page_done(v, key) and Model.DEFS[gift].get("book") == key and Model.DEFS[gift].cost.is_empty(), "Page %s starts open" % key)
+		verify(not v.place(Vector2i(6, 6), gift) and v.placement_issue(Vector2i(6, 6), gift) != "", "%s cannot be placed before the page is full" % gift)
+		verify(ResourceLoader.exists("res://assets/painted/natur/%s.png" % Model.DEFS[gift].file), "Picture of %s" % gift)
+	for f in Content.FISH: Progress.fishing_catch(v, {"kind": f, "cm": Content.FISH[f].cm[0], "part": 0.2}, "leicht", 1)
+	verify(Progress.page_done(v, "fische") and v.notice.contains("Karpfenbrunnen"), "All fish fill the page and say so")
+	verify(v.place(Vector2i(6, 6), "Karpfenbrunnen") and not v.place(Vector2i(8, 6), "Karpfenbrunnen"), "The fountain stands once")
+	Progress.note_treasures(v, Mining.TREASURE.keys().slice(0, 3) + ["quatsch"])
+	verify(not Progress.page_done(v, "schaetze") and v.treasures.size() == 3, "Unknown finds are ignored")
+	Progress.note_treasures(v, Mining.TREASURE.keys())
+	verify(Progress.page_done(v, "schaetze") and v.notice.contains("Kristallfelsen"), "All treasures fill the page")
+	Progress.learn_recipe(v, Baking.RECIPES.size())
+	verify(Progress.page_done(v, "rezepte"), "All recipes fill the page")
+	for g in Content.MINIGAMES: Progress.game_end(v, g, Content.MINIGAMES[g].buildings[0], 2, 1)
+	verify(not Progress.page_done(v, "sterne"), "Two stars are not enough")
+	for g in Content.MINIGAMES: Progress.game_end(v, g, Content.MINIGAMES[g].buildings[0], 3, 1)
+	Progress.game_end(v, "angeln", "Angler", 1, 1)
+	verify(Progress.page_done(v, "sterne"), "Three stars everywhere fill the page, a worse round keeps them")
+	var copy = Model.new()
+	verify(copy.restore(JSON.parse_string(JSON.stringify(v.serialize()))), "Village with a full book loads")
+	for key in Content.BOOK_PAGES: verify(Progress.page_done(copy, key), "Page %s is kept" % key)
+	var bad: Dictionary = JSON.parse_string(JSON.stringify(v.serialize()))
+	bad.progress.stars = {"angeln": 9, "backen": "x"}
+	bad.progress.treasures = ["gold", 4, "drache"]
+	bad.progress.daily = {"x": 1}
+	var odd = Model.new()
+	verify(odd.restore(bad) and odd.mini_stars.is_empty() and odd.treasures == ["gold"] and odd.daily_done == "", "Broken book entries are dropped, the village loads")
+
+## Daily task: one game a day with a star goal; it pays the round twice, once.
+func daily_task() -> void:
+	var v = village(5)
+	verify(Progress.daily(v, 100).kind == "", "No task without a mini-game building")
+	v.insert(Vector2i(6, 6), "Baeckerei")
+	v.insert(Vector2i(10, 6), "Angler")
+	var kinds := {}
+	for day in range(20):
+		var t: Dictionary = Progress.daily(v, day)
+		kinds[t.kind] = true
+		verify(t.stars in [2, 3] and Progress.daily(v, day) == t, "Day %d has a fixed task" % day)
+	verify(kinds.keys().size() == 2 and kinds.has("backen") and kinds.has("angeln"), "Only games the village can play")
+	var task := Progress.daily(v, Progress.today())
+	var other: String = "angeln" if task.kind == "backen" else "backen"
+	v.resources.mehl = 0
+	Progress.pay(v, {"mehl": 5})
+	Progress.game_end(v, other, "Angler", 3, 1)
+	verify(v.resources.mehl == 5 and v.daily_done == "", "Another game does not count")
+	Progress.pay(v, {"mehl": 5})
+	Progress.game_end(v, task.kind, "Baeckerei", task.stars - 1, 1)
+	verify(v.resources.mehl == 10 and v.daily_done == "", "Too few stars do not count")
+	Progress.pay(v, {"mehl": 5})
+	Progress.game_end(v, task.kind, "Baeckerei", task.stars, 1)
+	verify(v.resources.mehl == 20 and v.daily_done == task.date and v.notice.contains("Tagesaufgabe"), "The task pays the round a second time")
+	Progress.pay(v, {"mehl": 5})
+	Progress.game_end(v, task.kind, "Baeckerei", 3, 1)
+	verify(v.resources.mehl == 25, "Only once a day")
+	verify(Progress.daily(v, Progress.today()).done and Progress.daily_text(v).contains("erfüllt"), "The book shows the task as done")
+	var copy = Model.new()
+	verify(copy.restore(JSON.parse_string(JSON.stringify(v.serialize()))) and copy.daily_done == task.date, "Done task is saved")
 
 func persistence() -> void:
 	var v = village(12)

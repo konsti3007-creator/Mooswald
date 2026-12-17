@@ -122,6 +122,13 @@ func label(text_value: String, parent: Node, font_size := 17) -> Label:
 	parent.add_child(l)
 	return l
 
+## News of the daily task and the collection book, wrapped to the panel.
+func gold(text_value: String, parent: Node) -> void:
+	var l := label(text_value, parent, 15)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 600
+	l.add_theme_color_override("font_color", Color("d99a1c"))
+
 func row(parent: Node) -> HBoxContainer:
 	var r := HBoxContainer.new()
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -159,6 +166,7 @@ func show_choice() -> void:
 	var box := fresh_panel()
 	label(_title(), box, 30)
 	_intro(box)
+	if Progress.daily(village, Progress.today()).kind == kind: gold(Progress.daily_text(village), box)
 	label("Wie schwer soll es sein?", box)
 	var levels := row(box)
 	level_buttons = {}
@@ -170,6 +178,7 @@ func show_choice() -> void:
 func start(level_key: String, seed_value := -1) -> void:
 	level = level_key
 	message_left = 0.0
+	village.round_pay = {}
 	if not _begin(seed_value): return
 	panel.hide()
 	leave.text = "Aufhören"
@@ -181,6 +190,8 @@ func show_result(stars: int, headline: String, lines: Array) -> void:
 	label(headline, box, 24)
 	for line in lines: label(line, box)
 	if stars == 3 and Progress.boost_text(kind) != "": label(Progress.boost_text(kind), box, 15)
+	for part in village.notice.split("  "):
+		if part.begins_with("Tagesaufgabe") or part.begins_with("Sammelbuch"): gold(part, box)
 	var buttons := row(box)
 	if Progress.minigame_issue(village, kind) == "": button("Noch einmal", buttons, Vector2(190, 56), show_choice)
 	button("Fertig", buttons, Vector2(190, 56), close)

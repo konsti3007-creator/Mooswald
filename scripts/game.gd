@@ -881,7 +881,7 @@ func _catalog() -> void:
 		does.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		does.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		does.add_theme_color_override("font_color", Color("4f6a3a"))
-		var sub := ("Geschenk: %d zum Pflanzen" % village.gifts if village.gifts > 0 else "Geschenk von Waldlingen mit fünf Herzen") if d.has("gift") else _cost(d.cost) if unlocked else "Ab Stufe %d" % d.level
+		var sub := ("Geschenk: Seite „%s“ ist voll" if Progress.page_done(village, d.book) else "Geschenk des Sammelbuchs (Seite „%s“)") % Content.BOOK_PAGES[d.book].label if d.has("book") else ("Geschenk: %d zum Pflanzen" % village.gifts if village.gifts > 0 else "Geschenk von Waldlingen mit fünf Herzen") if d.has("gift") else _cost(d.cost) if unlocked else "Ab Stufe %d" % d.level
 		if d.has("special") and village.count(kind) > 0: sub = "%s wohnt schon hier." % Model.SPECIALISTS[d.special].name
 		var cost_label := _label(sub,labels,11)
 		cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1508,6 +1508,11 @@ func _setup_book(layer: CanvasLayer) -> void:
 	trade_route = _button("Als Handelsroute einrichten", actions, func(): Society.add_route(village, _trade_key(), _trade_good_key(), int(trade_amount.value), trade_bring.button_pressed); _update_ui())
 	_button("Alle Routen auflösen", actions, func(): village.routes.clear(); village.notice = "Alle Handelsrouten aufgelöst."; _update_ui())
 	offer_button = _button("", page, func(): Society.buy_offer(village); _update_ui())
+	# Collection book and daily task
+	page = _book_page(tabs, "Sammelbuch")
+	book_labels.collection = _label("", page, 14)
+	book_labels.collection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	book_labels.collection.custom_minimum_size.x = 660
 	# Chronicle
 	page = _book_page(tabs, "Chronik")
 	book_labels.chronicle = _label("", page, 13)
@@ -1601,6 +1606,16 @@ func _update_book() -> void:
 	offer_button.visible = Society.event_active(v, "wanderhaendler") and v.event.has("good")
 	if offer_button.visible:
 		offer_button.text = "Wanderhändler: %d %s für %d Münzen kaufen" % [v.event.amount, Model.NAMES[v.event.good], v.event.price]
+	# Collection book
+	lines = [Progress.daily_text(v), ""]
+	for key in Content.BOOK_PAGES:
+		var p: Dictionary = Content.BOOK_PAGES[key]
+		var rows: Array = Progress.page(v, key)
+		var found := rows.filter(func(r): return r[1]).size()
+		var gift: String = Model.DEFS[p.gift].label
+		lines.append("%s %s: %d von %d – %s. Geschenk: %s%s" % ["✓" if found == rows.size() else "○", p.label, found, rows.size(), p.text, gift, " (im Baumenü unter Natur)" if found == rows.size() else ""])
+		lines.append("    " + "  ·  ".join(rows.map(func(r): return ("✓ " if r[1] else "○ ") + str(r[0]))))
+	book_labels.collection.text = "\n".join(lines)
 	# Chronicle
 	lines = ["Dorfruf: %s   (%d von %d Einträgen)" % ["★".repeat(Society.stars(v)) + "☆".repeat(5 - Society.stars(v)), v.achievements.size(), Content.ACHIEVEMENTS.size()], ""]
 	for a in Content.ACHIEVEMENTS:

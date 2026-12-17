@@ -69,10 +69,12 @@ func _leave_early() -> void:
 func _show_result() -> void:
 	var stars: int = game.stars()
 	var lines: Array = [pay_text(_pay()), "%d von %d Punkten, %d Gäste bedient" % [game.points, Baking.ORDERS * 2, game.served.size()]]
-	if Progress.game_end(village, kind, hut.get("type", "Baeckerei"), stars, game.points): lines[1] += " (neuer Bestwert)"
+	var learned := ""
 	if stars >= 2 and recipes() < Baking.RECIPES.size():
-		lines.append("Neues Rezept gelernt: %s!" % Baking.RECIPES[Baking.RECIPES.keys()[recipes()]].label)
-		village.mini_best.rezepte = recipes() + 1
+		learned = "Neues Rezept gelernt: %s!" % Baking.RECIPES[Baking.RECIPES.keys()[recipes()]].label
+		Progress.learn_recipe(village, recipes() + 1)
+	if Progress.game_end(village, kind, hut.get("type", "Baeckerei"), stars, game.points): lines[1] += " (neuer Bestwert)"
+	if learned != "": lines.append(learned)
 	show_result(stars, ["Das war nicht dein Tag.", "Ein paar Gäste gehen satt nach Hause.", "Die Backstube duftet!", "Das beste Brot im ganzen Wald!"][stars], lines)
 
 func _step(delta: float) -> void:

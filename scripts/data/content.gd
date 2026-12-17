@@ -9,7 +9,7 @@ const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, 
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
-const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum"]
+const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum"]
 
 const DEFS := {
 	# Enchanted decorations with their own pictures ("file" in assets/painted/natur); "glow" lights up at night.
@@ -84,6 +84,11 @@ const DEFS := {
 	"Eselstall":{"label":"Eselweide", "category":"Tiere", "size":Vector2i(3,3), "cost":{"holz":40,"bretter":12,"muenzen":90}, "level":9, "herd":"esel", "pen":true},
 	"Kristalllaterne":{"label":"Kristalllaterne", "category":"Natur", "size":Vector2i.ONE, "cost":{"glas":2,"edelstein":1,"muenzen":20}, "level":12, "art":"Laterne"},
 	# Cannot be bought: a present of a woodling with five hearts (sim/favors.gd).
+	# Gifts of the collection book (BOOK_PAGES): one each, never for sale.
+	"Karpfenbrunnen":{"label":"Karpfenbrunnen", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"gabe_fisch", "tall":70.0, "book":"fische", "unique":true},
+	"Kristallfelsen":{"label":"Kristallfelsen", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"gabe_kristall", "tall":72.0, "book":"schaetze", "unique":true, "glow":Color(0.7, 0.6, 1.0)},
+	"Backhaeuschen":{"label":"Backhäuschen", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"gabe_backhaus", "tall":76.0, "book":"rezepte", "unique":true, "glow":Color(1.0, 0.65, 0.3)},
+	"Festbaum":{"label":"Festbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"gabe_sterne", "tall":120.0, "book":"sterne", "unique":true},
 	"Herzbaum":{"label":"Herzbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"herzbaum", "tall":112.0, "gift":true, "glow":Color(1.0, 0.6, 0.65)},
 	"HausBerg":{"label":"Stollenhaus des Bergmanns", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":20,"ziegel":12,"muenzen":150}, "level":10, "special":"berg", "sign":"ore", "art":"HausStein"}
 }
@@ -150,7 +155,7 @@ const TINTS := {
 ## Small pictures that dress a building up according to what lies around
 ## it (see village.surroundings): two per kind of neighbourhood.
 const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "neighbour": ["blumenkuebel"], "rock": ["steine_klein"]}
-const NATURE_FILES := ["herzbaum", "leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
+const NATURE_FILES := ["herzbaum", "gabe_fisch", "gabe_kristall", "gabe_backhaus", "gabe_sterne", "leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
 	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
 const TREE_SORTS := ["baum", "birke", "tanne", "apfel"]  # grow wild
 const ORCHARD_SORTS := ["kirsche", "pflaume"]  # only planted
@@ -430,6 +435,15 @@ const MINIGAMES := {
 	"schmieden": {"label": "Schmieden", "buildings": ["Schmiede"], "crew": "Die Schmieden"},
 	"hueten": {"label": "Hüten", "buildings": ["Schafweide", "Ziegenstall", "Huehnerhof"], "crew": "Diese Gehege"},
 	"dorffest": {"label": "Dorffest planen", "buildings": ["Rathaus"], "pause": 480.0},
+}
+
+## Pages of the collection book in the village book; a full page gives a
+## decoration that cannot be bought ("book" in DEFS).
+const BOOK_PAGES := {
+	"fische": {"label": "Fische", "text": "Jede Fischart einmal fangen", "gift": "Karpfenbrunnen"},
+	"schaetze": {"label": "Schätze", "text": "Jeden Schatz beim Schürfen einmal finden", "gift": "Kristallfelsen"},
+	"rezepte": {"label": "Rezepte", "text": "Alle Rezepte der Backstube lernen", "gift": "Backhaeuschen"},
+	"sterne": {"label": "Sterne", "text": "In jedem Minispiel einmal drei Sterne", "gift": "Festbaum"},
 }
 
 ## Difficulty of the mini-games and its share of the reward; what else it

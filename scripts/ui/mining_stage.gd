@@ -57,6 +57,7 @@ func _leave_early() -> void:
 func _show_result() -> void:
 	var stars: int = game.stars()
 	var pay: Dictionary = Progress.pay(village, game.goods(Progress.growth(village, tier, level)))
+	Progress.note_treasures(village, game.found)
 	var record: bool = Progress.game_end(village, kind, hut.get("type", "Bergwerk"), stars, game.value())
 	var lines: Array = [pay_text(pay), "Wert der Funde: %d%s · tiefste Stelle: %d m" % [game.value(), " (neuer Bestwert)" if record else "", game.deepest * 2]]
 	if stars < 3: lines.append("Für %d Sterne brauchst du %d." % [stars + 1, Mining.LEVELS[level].stars[stars]])

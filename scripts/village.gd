@@ -95,6 +95,10 @@ var minigames := 0
 var fish_book: Dictionary = {}  # species -> [caught, longest in cm]
 var mini_best: Dictionary = {}  # game -> best score, "rezepte" -> recipes learned
 var mini_boost: Dictionary = {}  # building -> seconds of faster work left
+var mini_stars: Dictionary = {}  # game -> most stars of a round (collection book)
+var treasures: Array = []        # kinds of treasure ever found in the mine
+var daily_done := ""             # date of the last daily task fulfilled
+var round_pay: Dictionary = {}   # goods of the running mini-game round (not saved)
 var mini_time: Dictionary = {}
 var trips: Dictionary = {}
 # Requests and friendship, see sim/favors.gd
@@ -223,6 +227,7 @@ func placement_issue(c: Vector2i, kind: String) -> String:
 	if level() < DEFS[kind].level: return "Ab Dorfstufe %d." % DEFS[kind].level
 	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0: return "Gibt es nur einmal im Dorf."
 	if DEFS[kind].has("gift") and gifts <= 0: return "Ein Geschenk von Waldlingen mit fünf Herzen."
+	if DEFS[kind].has("book") and not Progress.page_done(self, DEFS[kind].book): return "Geschenk des Sammelbuchs: Seite „%s“ vollständig machen." % Content.BOOK_PAGES[DEFS[kind].book].label
 	if not can_place(c, kind): return "Kein freier Bauplatz."
 	if DEFS[kind].get("near_water", false) and not near_water(c, DEFS[kind].size): return "Braucht Wasser in der Nähe."
 	if not afford(DEFS[kind].cost): return missing_text(DEFS[kind].cost)
@@ -559,6 +564,9 @@ func place(c: Vector2i, kind: String) -> bool:
 	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0:
 		notice = "%s gibt es nur einmal im Dorf." % DEFS[kind].label
 		return false
+	if DEFS[kind].has("book") and not Progress.page_done(self, DEFS[kind].book):
+		notice = "%s gibt es nicht zu kaufen: Mache im Sammelbuch die Seite „%s“ vollständig." % [DEFS[kind].label, Content.BOOK_PAGES[DEFS[kind].book].label]
+		return false
 	if DEFS[kind].has("gift") and gifts <= 0:
 		notice = "%s gibt es nicht zu kaufen: Waldlinge mit fünf Herzen verschenken ihn." % DEFS[kind].label
 		return false
@@ -580,6 +588,7 @@ func place(c: Vector2i, kind: String) -> bool:
 		notice = "%s, %s, zieht nach Mooswinkel! %s" % [sp.name,sp.role,sp.effect]
 	elif kind == "Feld": notice = "Kornbeet angelegt. Ein freier Waldling sät es ein."
 	elif kind == "Wildbaum": notice = "Jungbaum gepflanzt. In der Nähe einer Forsthütte wird er später geerntet."
+	elif DEFS[kind].has("book"): notice = "%s aufgestellt. Ein Lohn für ein volles Sammelbuch." % DEFS[kind].label
 	elif DEFS[kind].has("gift"): notice = "%s gepflanzt. Ein Zeichen echter Freundschaft." % DEFS[kind].label
 	elif DEFS[kind].has("tree"): notice = "%s gepflanzt. Trägt immer wieder, ganz ohne Aussaat." % DEFS[kind].label
 	elif is_workplace(kind): notice = "%s gebaut. Ein freier Waldling übernimmt die Arbeit." % DEFS[kind].label
