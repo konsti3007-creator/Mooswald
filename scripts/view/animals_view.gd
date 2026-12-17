@@ -10,7 +10,8 @@ extends RefCounted
 const Terrain = preload("res://scripts/sim/terrain.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 
-## Painted animal (assets/painted/tiere, all facing left), mirrored to the
+## Painted animal (assets/painted/tiere, all facing left; <name>_hinten seen
+## from behind, going to the upper left, used when it walks away), mirrored to the
 ## walking direction. Each picture is a sheet made by tools/tier_laufbilder.py:
 ## upper row one step cycle, lower row four pictures of the head going down
 ## and four of it nibbling on the ground. Hares and squirrels hop: their
@@ -40,16 +41,20 @@ class AnimalNode extends Node2D:
 			return Vector2i(int(fposmod(a.dist * PIXELS_PER_DIST / (height() * STRIDE[a.species]), 1.0) * COLS) % COLS, 0)
 		if head >= 1.0: return Vector2i(NIBBLE[int(a.t * 4.0) % NIBBLE.size()], 1)
 		return Vector2i(int(head * 4.0), 1)
+	## Walking away from the viewer: the picture from behind.
+	func away() -> bool:
+		return cos(a.facing) < -0.2
 	func refresh() -> void:
 		head = move_toward(head, 1.0 if a.anim == "graze" else 0.0, maxf(0.0, a.t - last_t) * 2.5)
 		last_t = a.t
-		var k := "%s|%s|%d|%d" % [a.anim, cell(), 1 if sin(a.facing) > 0.0 else 0, int(a.t * 4.0) if a.anim == "idle" else 0]
+		var k := "%s|%s|%d|%d|%d" % [a.anim, cell(), 1 if sin(a.facing) > 0.0 else 0, 1 if away() else 0, int(a.t * 4.0) if a.anim == "idle" else 0]
 		if k != key:
 			key = k
 			queue_redraw()
 	func _draw() -> void:
-		if not art.has(a.species): art[a.species] = load("res://assets/painted/tiere/%s.png" % a.species)
-		var tex: Texture2D = art[a.species]
+		var file: String = a.species + ("_hinten" if away() else "")
+		if not art.has(file): art[file] = load("res://assets/painted/tiere/%s.png" % file)
+		var tex: Texture2D = art[file]
 		var size := tex.get_size() / Vector2(COLS, 2)
 		var at := cell()
 		var h := height()
@@ -65,7 +70,7 @@ class AnimalNode extends Node2D:
 					# Duck and push off (0 to 2), fly (3 to 8), land and gather (9 to 11).
 					var u := (float(at.x) - 2.0) / 7.0 * PI
 					lift = maxf(0.0, sin(u)) * h * 0.5
-					tilt = cos(u) * 0.22 if lift > 0.0 else 0.0
+					tilt = cos(u) * (0.07 if away() else 0.22) if lift > 0.0 else 0.0
 			"idle": squash = 1.0 + 0.012 * sin(int(a.t * 4.0) * 0.8)
 			"sleep":
 				# Lying down: the legs are tucked under.

@@ -1,7 +1,7 @@
 # Baut aus je einem gemalten Tierbild die Laufbilder: die Beine werden als
 # eigene Ebenen geschwungen, der Kopf beim Grasen gesenkt. Keine KI, kein Netz.
 # Aufruf: python tools/tier_laufbilder.py [tier ...]   (braucht numpy, pillow, scipy)
-# Ergebnis: assets/painted/tiere/<tier>.png, 12 x 2 Felder
+# Ergebnis: assets/painted/tiere/<tier>.png, 12 x 2 Felder, und <tier>_hinten.png (von hinten)
 #   Zeile 1: ein Schrittzyklus, Zeile 2: Kopf senken (0-3), fressen (4-7).
 # Liegt neben <tier>.png ein <tier>_gras.png (Kopf am Boden), zeigt Zeile 2
 # ab Bild 4 dieses; sonst wird der Kopf des stehenden Tiers ganz gesenkt.
@@ -127,11 +127,17 @@ HUEPFER = {
         sprung='ssppbbbddees', neck=((3.9, 6.4), 40, .0, .3)),
 }
 
-def pose(quelle, mitte, gespiegelt, groesse):
+def pose(quelle, mitte, gespiegelt, groesse, schatten=False):
     im = Image.open(FLUX / f'{quelle}.png').convert('RGB')
     a = np.asarray(im).astype(float)
     abst = np.sqrt(((a - np.median(a, (0, 1))) ** 2).sum(2))
-    fest = ndimage.binary_fill_holes(abst > 42)
+    fest = abst > 42
+    # Grauer Schatten: dunkler als der Grund, aber ohne Farbe.
+    fest = ndimage.binary_fill_holes(fest)
+    if schatten:
+        # Mittleres Grau ohne Farbe; die Stacheln sind dunkler oder gelb.
+        fest &= ~((a.max(2) - a.min(2) < 22) & (a.mean(2) > 55) & (a.mean(2) < np.median(a) + 10))
+        fest = ndimage.binary_opening(fest, iterations=2)
     teile, n = ndimage.label(fest)
     orte = ndimage.center_of_mass(fest, teile, range(1, n + 1)); gross = ndimage.sum(fest, teile, range(1, n + 1))
     k = min((i for i in range(n) if gross[i] > 4000), key=lambda i: np.hypot(orte[i][1] - mitte[0] / 10 * im.width, orte[i][0] - mitte[1] / 10 * im.height))
@@ -233,5 +239,91 @@ def build(name):
     sheet.save(DST / f'{name}.png', optimize=True)
     print(name, 'Feld', small, 'Blatt', sheet.size)
 
+# Von hinten (Bilder aus tools/bildplan.tsv, Abschnitt 24), Blick nach links oben. Die Beine
+# findet das Werkzeug selbst: alles unter der Huefte (Anteil der Hoehe), getrennte Stuecke
+# heben sich abwechselnd. Hase und Eichhoernchen: Posen wie oben, gleiche Sitzhoehe.
+HINTEN = {'esel': .72, 'reh': .7, 'schaf': .8, 'ziege': .75, 'huhn': .82, 'ente': .86, 'igel': .84}
+HUEPFER_HINTEN = {
+    # Im Flug zeigt das Bild das Eichhoernchen von der Seite: es bleibt bei den Posen von hinten.
+    'eichhoernchen': dict(posen={'s': (1.3, 5.3), 'p': (3.8, 4.9)}, sprung='ssppppppppss'),
+    'hase': dict(posen={'s': (1.4, 5.3), 'p': (3.8, 5.4), 'b': (6.3, 4.4), 'l': (8.7, 6.0)}, sprung='ssppbbbbblls'),
+}
+
+def angleichen(im, vorbild):
+    """Farben wie im Vorbild (Mittel und Streuung je Kanal): FLUX malt von hinten waermer."""
+    a, v = np.asarray(im).astype(float), np.asarray(vorbild.convert('RGBA')).astype(float)
+    m, n = a[..., 3] > 128, v[..., 3] > 128
+    for c in range(3):
+        a[..., c][m] = (a[..., c][m] - a[..., c][m].mean()) / max(a[..., c][m].std(), 1) * v[..., c][n].std() + v[..., c][n].mean()
+    return Image.fromarray(np.clip(a, 0, 255).astype('uint8'), 'RGBA')
+
+def build_hinten(name):
+    hip = HINTEN[name]
+    im = angleichen(pose(f'Hinten_{name}_1', (5, 5.5), 0, 1, name == 'igel'), Image.open(SRC / f'{name}.png'))
+    H = HEIGHT * 2
+    k = H / im.height
+    im = im.resize((round(im.width * k), H), Image.LANCZOS)
+    W = im.width
+    px, pt = round(H * .12), round(H * PAD_TOP)
+    cw, ch = W + 2 * px, H + pt
+    cell = Image.new('RGBA', (cw, ch)); cell.paste(im, (px, pt))
+    base = premul(cell)
+    yy, xx = np.mgrid[0:ch, 0:cw].astype(np.float32)
+    hip_y = pt + hip * H
+    unten = (base[..., 3] > .3) & (yy > hip_y)
+    teile, n = ndimage.label(unten, np.ones((3, 3)))
+    gross = ndimage.sum(unten, teile, range(1, n + 1))
+    stuecke = sorted([i + 1 for i in range(n) if gross[i] > gross.max() * .15], key=lambda i: ndimage.center_of_mass(unten, teile, i)[1])
+    body, legs = base.copy(), []
+    for j, i in enumerate(stuecke):
+        mask = ndimage.binary_dilation(teile == i, iterations=2) & (yy > hip_y)
+        legs.append((.5 * (j % 2), base * mask[..., None]))
+        body[mask & (yy > hip_y + .03 * H)] = 0
+    small = (round(cw / 2), round(ch / 2))
+    sheet = Image.new('RGBA', (small[0] * FRAMES, small[1] * 2))
+    def put(a, col, row): sheet.paste(to_image(a).resize(small, Image.LANCZOS), (col * small[0], row * small[1]))
+    for f in range(FRAMES):
+        u = f / FRAMES
+        out = np.zeros_like(base)
+        for phase, layer in legs:
+            sx, up = foot(u + phase)
+            q = np.clip((yy - hip_y) / (ch - hip_y), 0, 1.2)
+            out = over(out, sample(layer, np.where(yy > hip_y, yy + up * .14 * H * q, yy), xx - sx * .02 * H * q))
+        bob = .008 * H * np.cos(u * 4 * np.pi)
+        put(over(out, sample(body, yy + bob, xx)), f, 0)
+    gras = FLUX / f'Hinten_{name}_gras_1.png'
+    if gras.exists():
+        g = angleichen(pose(f'Hinten_{name}_gras_1', (5, 5.5), 0, 1), Image.open(SRC / f'{name}.png'))
+        g = g.resize((round(g.width * k), round(g.height * k)), Image.LANCZOS)
+        frisst = Image.new('RGBA', (cw, ch)); frisst.paste(g, ((cw - g.width) // 2, ch - g.height), g)
+        unten_g = premul(frisst)
+        for f in range(4): put(base if f < 2 else unten_g, f, 1)
+        for f in range(4):
+            s = 1 - .012 * f
+            put(sample(unten_g, ch - (ch - yy) / s, xx), 4 + f, 1)
+    else:
+        for f in range(8): put(sample(base, ch - (ch - yy) / (1 - .01 * (f % 4)), xx), f, 1)
+    sheet.save(DST / f'{name}_hinten.png', optimize=True)
+    print(name, 'hinten: Beine', len(legs), 'Feld', small)
+
+def build_huepfer_hinten(name):
+    t = HUEPFER_HINTEN[name]
+    vorn = Image.open(DST / f'{name}.png'); w, h = vorn.width // FRAMES, vorn.height // 2
+    roh = {p: angleichen(pose(f'Szene_hinten_{name}_1', m, 0, 1), vorn.crop((0, h, w, 2 * h))) for p, m in t['posen'].items()}
+    sitz = vorn.crop((0, h, w, 2 * h)).getchannel('A').getbbox()
+    k = (sitz[3] - sitz[1]) / roh['s'].height
+    posen = {p: im.resize((round(im.width * min(k, h / im.height)), round(im.height * min(k, h / im.height))), Image.LANCZOS) for p, im in roh.items()}
+    sheet = Image.new('RGBA', (w * FRAMES, h * 2))
+    def zelle(im):
+        z = Image.new('RGBA', (w, h)); z.paste(im, ((w - im.width) // 2, h - im.height)); return z
+    for f, p in enumerate(t['sprung']): sheet.paste(zelle(posen[p]), (f * w, 0))
+    s = posen['s']
+    for f in range(8): sheet.paste(zelle(s.resize((s.width, round(s.height * (1 - .015 * max(0, f - 4)))), Image.LANCZOS)), (f * w, h))
+    sheet.save(DST / f'{name}_hinten.png', optimize=True)
+    print(name, 'hinten', {p: v.size for p, v in posen.items()})
+
 if __name__ == '__main__':
-    for n in sys.argv[1:] or [*TIERE, *HUEPFER]: (build_huepfer if n in HUEPFER else build)(n)
+    namen = sys.argv[1:] or [*TIERE, *HUEPFER]
+    for n in [x for x in namen if not x.endswith('_hinten')]: (build_huepfer if n in HUEPFER else build)(n)
+    for n in [x[:-7] for x in namen if x.endswith('_hinten')] if sys.argv[1:] else [*HINTEN, *HUEPFER_HINTEN]:
+        (build_huepfer_hinten if n in HUEPFER_HINTEN else build_hinten)(n)

@@ -29,7 +29,7 @@ func _ready() -> void:
 	for i in range(kinds.size()):
 		for j in range(8):
 			var node = world.animals_view.AnimalNode.new()
-			node.a = {"species": kinds[i], "anim": "walk", "t": 0.0, "dist": 0.0, "facing": -1.0 if j < 6 else 1.0}
+			node.a = {"species": kinds[i], "anim": "walk", "t": 0.0, "dist": 0.0, "facing": [-1.0, -1.0, -1.0, 1.0, 2.4, 2.4, -2.4, -2.4][j]}
 			node.position = Vector2(-200 + j * 56, i * 46)
 			sheet.add_child(node)
 			nodes.append([node, j])

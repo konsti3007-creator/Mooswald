@@ -82,6 +82,8 @@ func _initialize() -> void:
 	for species in Animal.HEIGHT:
 		var tex: Texture2D = load("res://assets/painted/tiere/%s.png" % species)
 		verify(tex != null and tex.get_width() % Animal.COLS == 0 and tex.get_height() % 2 == 0, "Sheet of %s has whole cells" % species)
+		var back: Texture2D = load("res://assets/painted/tiere/%s_hinten.png" % species)
+		verify(back != null and back.get_width() % Animal.COLS == 0 and back.get_height() % 2 == 0, "%s has a sheet from behind" % species)
 		var animal = Animal.new()
 		animal.a = {"species": species, "anim": "walk", "t": 0.0, "dist": 0.0, "facing": 0.0}
 		var steps := {}
@@ -93,6 +95,10 @@ func _initialize() -> void:
 		animal.a.t = 2.0
 		animal.refresh()
 		verify(animal.cell().y == 1 and animal.cell().x >= 4, "%s lowers its head to graze" % species)
+		animal.a.facing = PI
+		var off: bool = animal.away()
+		animal.a.facing = 0.4
+		verify(off and not animal.away(), "%s shows its back only when it walks away" % species)
 		animal.free()
 	# Ponds of the moor are only a drawing on free cells of the bought area.
 	var moor = Model.new()
