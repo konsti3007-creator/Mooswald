@@ -6,6 +6,7 @@ const WorldView = preload("res://scripts/view/world_view.gd")
 const Residents = preload("res://scripts/sim/residents.gd")
 const Sfx = preload("res://scripts/audio/sfx.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
+const Look = preload("res://scripts/ui/look.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Content = preload("res://scripts/data/content.gd")
@@ -62,12 +63,14 @@ var options: AcceptDialog
 var quit_dialog: ConfirmationDialog
 var wish_button: Button
 var stock_label: Label
-var crop_selector: OptionButton
+var crop_tiles: GridContainer  # one tile per crop, shown at a selected bed
 var crop_all_button: Button
 var catalog_info: Label
 var sell_rows: Dictionary = {}
-var crop_keys: Array = []
-var crop_for := Vector2i(-2,-2)
+var crop_shown := ""          # what the tiles show now; they are rebuilt when it changes
+var sweeping := false         # the pressed mouse or finger harvests what it passes
+var last_sweep := Vector2.ZERO
+var sow_notes := {}           # bed id: [time, state]; the search is not repeated every frame
 var ui_theme: Theme
 var catalog_level := 0
 var category_selector: OptionButton
@@ -240,70 +243,7 @@ func world_cell(p: Vector2) -> Vector2i:
 # ------------------------------------------------------------------ theme/UI
 
 func _theme() -> void:
-	var theme := Theme.new()
-	theme.default_font_size = 15
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color("fff4d9")
-	panel.border_color = Color("ae8d56")
-	panel.shadow_color = Color("304b3540")
-	panel.shadow_size = 5
-	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(14)
-	panel.content_margin_left = 16
-	panel.content_margin_right = 16
-	panel.content_margin_top = 12
-	panel.content_margin_bottom = 12
-	theme.set_stylebox("panel","PanelContainer",panel)
-	theme.set_stylebox("panel","TooltipPanel",panel)
-	var dialog := panel.duplicate()
-	theme.set_stylebox("panel","AcceptDialog",dialog)
-	theme.set_stylebox("panel","ConfirmationDialog",dialog)
-	theme.set_color("font_color","TooltipLabel",Color("2b493b"))
-	theme.set_color("font_color","Label",Color("2b493b"))
-	theme.set_color("font_color","CheckBox",Color("2b493b"))
-	theme.set_color("font_hover_color","CheckBox",Color("203d30"))
-	theme.set_color("font_pressed_color","CheckBox",Color("203d30"))
-	for state in ["normal","hover","pressed","disabled"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color({"normal":"e6e2c8","hover":"d0ddad","pressed":"b4c68e","disabled":"ebe6d8"}[state])
-		box.set_corner_radius_all(7)
-		box.content_margin_top = 7
-		box.content_margin_bottom = 7
-		box.content_margin_left = 10
-		box.content_margin_right = 10
-		theme.set_stylebox(state,"Button",box)
-	var focus := StyleBoxFlat.new()
-	focus.bg_color = Color(0,0,0,0)
-	focus.border_color = Color("8fa866")
-	focus.set_border_width_all(2)
-	focus.set_corner_radius_all(7)
-	theme.set_stylebox("focus","Button",focus)
-	theme.set_color("font_focus_color","Button",Color("203d30"))
-	theme.set_color("font_color","Button",Color("2d493b"))
-	theme.set_color("font_hover_color","Button",Color("203d30"))
-	theme.set_color("font_pressed_color","Button",Color("203d30"))
-	theme.set_color("font_disabled_color","Button",Color("96988b"))
-	var tab_panel := StyleBoxFlat.new()
-	tab_panel.bg_color = Color("fff4d9")
-	tab_panel.content_margin_top = 12
-	theme.set_stylebox("panel","TabContainer",tab_panel)
-	theme.set_font_size("font_size","TabBar",12)
-	theme.set_font_size("font_size","TabContainer",12)
-	for tab_state in ["tab_selected","tab_unselected","tab_hovered"]:
-		var tab_style := StyleBoxFlat.new()
-		tab_style.bg_color = Color("d5dfb6") if tab_state == "tab_selected" else Color("ece5c9")
-		tab_style.content_margin_left = 6
-		tab_style.content_margin_right = 6
-		tab_style.content_margin_top = 8
-		tab_style.content_margin_bottom = 8
-		tab_style.set_corner_radius_all(6)
-		theme.set_stylebox(tab_state,"TabBar",tab_style)
-		theme.set_stylebox(tab_state,"TabContainer",tab_style)
-	theme.set_color("font_selected_color","TabBar",Color("2b493b"))
-	theme.set_color("font_selected_color","TabContainer",Color("2b493b"))
-	theme.set_color("font_unselected_color","TabContainer",Color("61704d"))
-	theme.set_color("font_unselected_color","TabBar",Color("61704d"))
-	ui_theme = theme
+	ui_theme = Look.theme()
 
 func _panel(at: Vector2, size: Vector2, parent: Node, key: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
@@ -357,14 +297,9 @@ func _chip(kind: String, parent: Node) -> Label:
 	res_chips[kind] = box
 	return l
 
-func _tight(panel_box: VBoxContainer, margin := 6) -> void:
-	var panel: PanelContainer = panel_box.get_parent()
-	var style: StyleBoxFlat = ui_theme.get_stylebox("panel", "PanelContainer").duplicate()
-	style.content_margin_left = margin
-	style.content_margin_right = margin
-	style.content_margin_top = margin
-	style.content_margin_bottom = margin
-	panel.add_theme_stylebox_override("panel", style)
+## Narrow frame for bars and messages.
+func _tight(panel_box: VBoxContainer, margin := 12) -> void:
+	panel_box.get_parent().add_theme_stylebox_override("panel", Look.frame(26, margin))
 
 func open_drawer(cat: String) -> void:
 	if drawer_open and category == cat:
@@ -384,12 +319,12 @@ func _setup_ui() -> void:
 	ui_layer = layer
 	# --- top bar: logo, goods as icons with numbers, level, time, controls
 	var top := _panel(Vector2(10,8),Vector2(1346,56),layer,"top")
-	_tight(top, 8)
+	_tight(top, 13)
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 8)
 	top.add_child(flow)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 5)
 	flow.add_child(row)
 	top_goods = row
 	logo = TextureRect.new()
@@ -402,7 +337,7 @@ func _setup_ui() -> void:
 	var more := _icon_button("lager", "Alle Waren und Verkauf (Reiter Lager)", row, func(): right_tabs.current_tab = 3; _show_right(true), 40)
 	more.modulate = Color(1, 1, 1, 0.9)
 	row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 5)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.alignment = BoxContainer.ALIGNMENT_END
 	flow.add_child(row)
@@ -430,12 +365,10 @@ func _setup_ui() -> void:
 	leave.text = "Beenden"
 	leave.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	leave.custom_minimum_size.x = 112
-	var leave_style: StyleBoxFlat = ui_theme.get_stylebox("normal", "Button").duplicate()
-	leave_style.bg_color = Color("f0c9a8")
-	leave.add_theme_stylebox_override("normal", leave_style)
+	leave.add_theme_stylebox_override("normal", Look.board("brett", Look.WARM))
 	# --- left tool bar: modes, building categories, quick actions
 	var left: Container = _panel(Vector2(10,84),Vector2(52,0),layer,"left")
-	_tight(left, 6)
+	_tight(left, 11)
 	# Wraps into further columns where the screen is too low for one.
 	left_flow = VFlowContainer.new()
 	left_flow.add_theme_constant_override("v_separation", 3)
@@ -480,14 +413,7 @@ func _setup_ui() -> void:
 	scroll.add_child(catalog)
 	# Always visible: what the chosen building does / who moves in.
 	var info_panel := PanelContainer.new()
-	var info_style := StyleBoxFlat.new()
-	info_style.bg_color = Color("f3e8c8")
-	info_style.set_corner_radius_all(8)
-	info_style.content_margin_left = 8
-	info_style.content_margin_right = 8
-	info_style.content_margin_top = 6
-	info_style.content_margin_bottom = 6
-	info_panel.add_theme_stylebox_override("panel", info_style)
+	info_panel.add_theme_stylebox_override("panel", Look.slip())
 	drawer_box.add_child(info_panel)
 	catalog_info = _label("", info_panel, 12)
 	catalog_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -496,7 +422,7 @@ func _setup_ui() -> void:
 	var right := _panel(Vector2(1040,84),Vector2(300,0),layer,"right")
 	var tabs := TabContainer.new()
 	right_tabs = tabs
-	tabs.custom_minimum_size.x = 268
+	tabs.custom_minimum_size.x = 284
 	tabs.tab_changed.connect(func(_tab): _layout_ui.call_deferred())
 	right.add_child(tabs)
 	for page in ["Aufträge","Gebäude","Bewohner","Lager"]:
@@ -536,16 +462,9 @@ func _setup_ui() -> void:
 			production_button.add_theme_font_size_override("font_size",12)
 			mini_button = _button("Minispiel",content,_start_minigame)
 			mini_button.add_theme_font_size_override("font_size",12)
-			crop_selector = OptionButton.new()
-			crop_selector.add_theme_font_size_override("font_size",13)
-			crop_selector.item_selected.connect(func(index):
-				if not village.buildings.has(inspected): return
-				var bed: Dictionary = village.buildings[inspected]
-				if bed.type != "Feld": return
-				bed.next_crop = crop_keys[index]
-				village.notice = "Nächste Aussaat: %s." % Model.CROPS[crop_keys[index]].label
-				_update_ui())
-			content.add_child(crop_selector)
+			crop_tiles = GridContainer.new()
+			crop_tiles.columns = 2
+			content.add_child(crop_tiles)
 			crop_all_button = _button("Diese Sorte für alle Beete", content, func():
 				if not village.buildings.has(inspected) or not village.buildings[inspected].has("next_crop"): return
 				var crop: String = village.buildings[inspected].next_crop
@@ -587,7 +506,7 @@ func _setup_ui() -> void:
 			_button("Erzeugnisse verkaufen",content,func(): village.sell(); _update_ui())
 	# --- short-lived message at the bottom instead of a permanent bar
 	var bottom := _panel(Vector2(400,744),Vector2(560,40),layer,"bottom")
-	_tight(bottom, 10)
+	_tight(bottom, 15)
 	toast = bottom.get_parent()
 	status = _label("",bottom,15)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -597,12 +516,9 @@ func _setup_ui() -> void:
 	pause_sign.theme = ui_theme
 	pause_sign.focus_mode = Control.FOCUS_NONE
 	pause_sign.add_theme_font_size_override("font_size", 20)
-	var pause_style: StyleBoxFlat = leave_style.duplicate()
-	pause_style.content_margin_left = 22
-	pause_style.content_margin_right = 22
-	pause_sign.add_theme_stylebox_override("normal", pause_style)
+	pause_sign.add_theme_stylebox_override("normal", Look.board("brett", Look.WARM, 24, 10))
 	reset_dialog = ConfirmationDialog.new()
-	reset_dialog.theme = ui_theme
+	Look.dress(reset_dialog, ui_theme)
 	reset_dialog.title = "Ein neues Dorf?"
 	reset_dialog.dialog_text = "Das aktuelle Dorf wird zurückgesetzt. Der gespeicherte Stand bleibt bis zum nächsten Speichern erhalten."
 	reset_dialog.ok_button_text = "Neu beginnen"
@@ -617,7 +533,7 @@ func _setup_ui() -> void:
 		_update_ui())
 	layer.add_child(reset_dialog)
 	quit_dialog = ConfirmationDialog.new()
-	quit_dialog.theme = ui_theme
+	Look.dress(quit_dialog, ui_theme)
 	quit_dialog.title = "Menü"
 	var menu_box := VBoxContainer.new()
 	menu_box.add_theme_constant_override("separation", 8)
@@ -631,10 +547,10 @@ func _setup_ui() -> void:
 	quit_dialog.confirmed.connect(quit_game)
 	layer.add_child(quit_dialog)
 	tips = AcceptDialog.new()
-	tips.theme = ui_theme
+	Look.dress(tips, ui_theme)
 	tips.title = "Willkommen in Mooswinkel"
 	tips.ok_button_text = "Los geht's"
-	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Freie Waldlinge säen, gießen und ernten die Beete und bringen\ndie Körbe nach Hause. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. Ein Klick erntet reife Beete sofort.\nBeete wachsen weiter, auch wenn das Spiel geschlossen ist.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
+	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Leere Beete ruft der nächste\nfreie Waldling zum Säen, gegossen wird auch. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. \nERNTEN ist deine Aufgabe: Reifes anklicken oder mit gedrückter Maus darüberziehen.\nAlles wächst weiter, auch wenn das Spiel geschlossen ist. Reifes bleibt so lange frisch,\nwie es zum Wachsen brauchte (mindestens 10 Minuten), danach gibt es halben Ertrag,\nund am Ende verwelkt das Beet oder das Obst fällt ab.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
 	var tips_scroll := ScrollContainer.new()
 	tips_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tips.add_child(tips_scroll)
@@ -646,7 +562,7 @@ func _setup_ui() -> void:
 
 func _setup_options(layer: CanvasLayer) -> void:
 	options = AcceptDialog.new()
-	options.theme = ui_theme
+	Look.dress(options, ui_theme)
 	options.title = "Optionen"
 	options.ok_button_text = "Fertig"
 	var box := VBoxContainer.new()
@@ -679,7 +595,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 		if _load(true): world.rebuild()
 		options.hide()
 		_update_ui())
-	_button("Neues Dorf beginnen", save_row, func(): options.hide(); reset_dialog.popup_centered())
+	_button("Neues Dorf beginnen", save_row, func(): options.hide(); _popup(reset_dialog, Vector2i(520, 150)))
 	_label("Größe der Oberfläche",box,14)
 	var scale_slider := HSlider.new()
 	scale_slider.min_value = 0.8
@@ -732,6 +648,7 @@ func _catalog() -> void:
 		b.pressed.connect(func(): selected = kind; mode = "Bauen"; moving = Vector2i(-1,-1); _catalog(); _update_ui())
 		b.disabled = not unlocked
 		b.tooltip_text = _describe(kind)
+		for look_state in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(look_state, Look.tile(look_state, selected == kind))
 		catalog.add_child(b)
 		var row := HBoxContainer.new()
 		row.position = Vector2(6,5)
@@ -805,7 +722,7 @@ func _describe(kind: String) -> String:
 		return text + "\nBringt %s, %s, ins Dorf.\n%s\nNur einmal baubar." % [sp.name,sp.role,sp.effect]
 	match kind:
 		"Haus": text += "\nPlatz für 2 Waldlinge pro Ausbaustufe."
-		"Feld": text += "\nFreie Waldlinge säen, gießen und ernten. Sorte im Info-Feld wählbar: %s. Beete nebeneinander wachsen zu einem Feld zusammen." % ", ".join(Model.CROPS.values().map(func(crop): return crop.label))
+		"Feld": text += "\nWaldlinge säen und gießen, ernten musst du selbst, bevor es verdirbt. Sorte im Info-Feld wählbar: %s. Beete nebeneinander wachsen zu einem Feld zusammen." % ", ".join(Model.CROPS.values().map(func(crop): return crop.label))
 		"Angler": text += "\nAngler fangen Fische am Ufer (im Sommer schneller, im Winter langsamer). Nur in Wassernähe baubar."
 		"Lager": text += "\nJede Ausbaustufe schafft Platz für 150 weitere Stück jeder Ware."
 		"Rathaus": text += "\nGemeindekasse: Abgaben der Waldlinge, Unterhalt der Betriebe und Kredite der Waldsparkasse (Dorfbuch). Nur einmal baubar."
@@ -980,14 +897,10 @@ func _update_building_panel() -> void:
 			if village.level() < bb.tier + 2: upgrade_button.text = "Ausbau ab Dorfstufe %d" % (bb.tier + 2)
 			elif not village.afford(uc): upgrade_button.text = village.missing_text(uc)
 	var is_bed: bool = village.buildings.has(inspected) and village.buildings[inspected].type == "Feld"
-	crop_selector.visible = is_bed
+	crop_tiles.visible = is_bed
+	detail.custom_minimum_size.y = 0 if is_bed else 220
 	crop_all_button.visible = is_bed and village.count("Feld") > 1
-	if is_bed and (crop_for != inspected or crop_keys.size() != _unlocked_crops().size()):
-		crop_for = inspected
-		crop_keys = _unlocked_crops()
-		crop_selector.clear()
-		for k in crop_keys: crop_selector.add_item("%s (%d Münzen, %s)" % [Model.CROPS[k].label, Model.CROPS[k].seed, _clock(Model.CROPS[k].duration)])
-		crop_selector.select(maxi(0, crop_keys.find(village.buildings[inspected].get("next_crop","korn"))))
+	if is_bed: _fill_crop_tiles(village.buildings[inspected])
 	production_button.disabled = not village.buildings.has(inspected) or not village.is_workplace(village.buildings[inspected].type)
 	if not village.buildings.has(inspected):
 		detail.text = "%s: %s\n%s\n\nKlicke im Info-Modus auf ein Gebäude oder einen Waldling." % [mode,Model.DEFS[selected].label,_cost(Model.DEFS[selected].cost)]
@@ -1000,14 +913,14 @@ func _update_building_panel() -> void:
 		"Feld":
 			var crop: Dictionary = village.crop_of(b)
 			text += "Sorte: %s\n" % crop.label
-			if not b.sown: text += "Wartet auf Aussaat (Saatgut %d Münzen)." % Model.CROPS[b.get("next_crop","korn")].seed
-			elif village.overripe(b): text += "Überreif! Nur noch halber Ertrag."
-			elif b.progress >= 1.0: text += "Reif! Anklicken erntet sofort, sonst kommt ein freier Waldling.\nÜberreif in %s (dann halber Ertrag)." % _real_time(village.ripe_window(b) - float(b.ripe_time))
-			else: text += "Reif in %s%s" % [_real_time(village.time_left(b)), " · gegossen" if b.get("tended",false) else ""]
-			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
-			text += "\nNächste Aussaat: %s" % Model.CROPS[b.get("next_crop","korn")].label
+			if village.withered(b): text += "Verwelkt: kein Ertrag mehr. Anklicken räumt das Beet ab."
+			elif b.sown and b.progress >= 1.0: text += _ripe_hint(b)
+			elif b.sown: text += "Reif in %s%s" % [_real_time(village.time_left(b)), " · gegossen" if b.get("tended",false) else ""]
+			if Residents.wants_seed(village, b): text += "%s%s.\nEin weiterer Klick %s." % ["\n" if village.withered(b) else "", sowing_text(b), "räumt ab, noch einer sät von Hand" if village.withered(b) else "sät sofort von Hand"]
+			else: text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
+			text += "\n\nNächste Aussaat: %s" % Model.CROPS[b.get("next_crop","korn")].label
 		"Beeren", "Apfelbaum", "Kirschbaum", "Pflaumenbaum":
-			text += "Winterruhe: Im Winter wachsen keine Früchte. Frühling in %s." % _real_time(village.time_to_spring()) if village.resting(b) else "Reif! Anklicken erntet sofort, sonst kommt ein freier Waldling." if b.progress >= 1.0 else "Reif in %s" % _real_time(village.time_left(b))
+			text += "Winterruhe: Im Winter wachsen keine Früchte. Frühling in %s." % _real_time(village.time_to_spring()) if village.resting(b) else _ripe_hint(b) if b.progress >= 1.0 else "Reif in %s" % _real_time(village.time_left(b))
 			text += "\nErtrag: %s" % _cost(village.harvest_yield(b))
 		"Wildbaum":
 			text = "Waldbaum\n" + ("Holz für %d Gänge." % b.stock if b.stock > 0 else "Wächst nach: %d%%" % int(b.progress*100))
@@ -1067,18 +980,99 @@ func harvest_text(b: Dictionary) -> String:
 	if village.wild_apples(village.anchor_of(b.id)): return "Wilde Äpfel: reif!"
 	if not Model.DEFS[b.type].has("harvest"): return ""
 	var label: String = village.crop_of(b).label if b.type == "Feld" else Model.NAMES[Model.DEFS[b.type].harvest.keys()[0]]
-	if not b.get("sown", true): return "Wartet auf Aussaat"
+	if village.withered(b): return "%s: verwelkt. %s" % [label, sowing_text(b)]
+	if not b.get("sown", true): return sowing_text(b)
 	if village.resting(b): return "Winterruhe bis zum Frühling"
 	if b.progress < 1.0: return "%s: reif in %s" % [label, _real_time(village.time_left(b))]
 	if building_state(b) == "full": return "%s: reif, aber Lager voll" % label
-	if b.type == "Feld" and village.overripe(b): return "%s: überreif" % label
-	return "%s: reif!" % label
+	if village.overripe(b): return "%s: überreif, noch %s" % [label, _clock(village.fresh_left(b))]
+	return "%s: reif, noch %s frisch" % [label, _clock(village.fresh_left(b))]
 
-func _unlocked_crops() -> Array:
-	var list: Array = []
-	for k in Model.CROPS:
-		if village.level() >= int(Model.CROPS[k].level): list.append(k)
-	return list
+## What ripe beds, berries and fruit trees want from the player, and until when.
+func _ripe_hint(b: Dictionary) -> String:
+	var end := "verwelkt es" if b.type == "Feld" else "fällt alles ab"
+	if village.overripe(b): return "Überreif! Nur noch halber Ertrag. In %s %s." % [_clock(village.fresh_left(b)), end]
+	return "Reif! Anklicken oder mit gedrückter Maus darüberziehen erntet.\nNoch %s frisch, danach halber Ertrag." % _clock(village.fresh_left(b))
+
+## State of an empty bed, looked up at most four times a second.
+func sowing_state(b: Dictionary) -> Dictionary:
+	var now := Time.get_ticks_msec()
+	var note: Array = sow_notes.get(b.id, [])
+	if note.is_empty() or now - int(note[0]) > 250 or note[2] != village:
+		note = [now, Residents.sowing(village, b), village]
+		sow_notes[b.id] = note
+	return note[1]
+
+## Who comes to sow and when, or why nobody does.
+func sowing_text(b: Dictionary) -> String:
+	var s := sowing_state(b)
+	if s.kind in ["", "coins"]: return "Es fehlen %d Münzen Saatgut" % s.missing if s.kind == "coins" else ""
+	if s.kind == "no_way": return "Kein Weg zum Beet"
+	if s.kind == "nobody": return "Noch keine Waldlinge: Baue ein Haus"
+	if village.speed == 0: return "Pausiert: Danach wird gesät"
+	match s.kind:
+		"coming": return "%s ist unterwegs, da in %s" % [resident_name(s.who), _real_time(s.time)]
+		"sowing": return "%s sät gerade" % resident_name(s.who)
+	return "Kein Waldling frei: alle %d haben zu tun%s" % [village.population(), "" if s.time == INF else ", voraussichtlich da in etwa %s" % _real_time(s.time)]
+
+## The same for the little sign above every empty bed.
+func sowing_short(b: Dictionary) -> String:
+	var s := sowing_state(b)
+	if village.speed == 0 and s.kind in ["coming", "sowing", "busy"]: return "II"
+	match s.kind:
+		"coming": return _real_time(s.time)
+		"sowing": return "sät"
+		"busy": return "…" if s.time == INF else "~" + _real_time(s.time)
+		"coins": return "Münzen!"
+		"no_way": return "kein Weg!"
+		"nobody": return "?"
+	return ""
+
+## One tile per crop: picture, name, growing time, yield, price, shelf life.
+func _fill_crop_tiles(bed: Dictionary) -> void:
+	var state := "%d %s %d %s" % [bed.id, bed.next_crop, village.level(), village.research.has("haltbarkeit")]
+	if state == crop_shown: return
+	crop_shown = state
+	for child in crop_tiles.get_children():
+		crop_tiles.remove_child(child)
+		child.queue_free()
+	for key in Model.CROPS:
+		var crop: Dictionary = Model.CROPS[key]
+		var open: bool = village.level() >= int(crop.level)
+		var tile := Button.new()
+		tile.custom_minimum_size = Vector2(128, 78)
+		tile.disabled = not open
+		tile.set_meta("crop", key)
+		for look_state in ["normal", "hover", "pressed", "disabled"]: tile.add_theme_stylebox_override(look_state, Look.tile(look_state, key == bed.next_crop))
+		tile.pressed.connect(func(): _choose_crop(key))
+		crop_tiles.add_child(tile)
+		var keep: float = village.ripe_window({"type": "Feld", "crop": key})
+		tile.tooltip_text = "%s\nWächst %s\nErtrag: %s\nSaatgut: %d Münzen\nBleibt %s frisch, danach genauso lange halber Ertrag" % [crop.label, _clock(crop.duration), _cost(crop.harvest), crop.seed, _clock(keep)] if open else "%s: ab Dorfstufe %d" % [crop.label, crop.level]
+		var icon := Icons.make(key, 30)
+		icon.position = Vector2(8, 7)
+		tile.add_child(icon)
+		var good: String = crop.harvest.keys()[0]
+		for line in [[crop.label, 12 if crop.label.length() < 11 else 10, Vector2(42, 12)], ["%s · %d Stück" % [_clock(crop.duration), crop.harvest[good]] if open else "", 11, Vector2(9, 38)], ["hält %s" % _short_time(keep) if open else "ab Stufe %d" % crop.level, 11, Vector2(9, 54)]]:
+			var text_label := _label(line[0], tile, line[1])
+			text_label.position = line[2]
+			text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not open:
+			tile.modulate = Color(0.72, 0.72, 0.7)
+			continue
+		var coin := Icons.make("muenzen", 15)
+		coin.position = Vector2(94, 54)
+		tile.add_child(coin)
+		var price := _label(str(crop.seed), tile, 11)
+		price.position = Vector2(112, 54)
+
+func _choose_crop(key: String) -> void:
+	if not village.buildings.has(inspected) or village.buildings[inspected].type != "Feld": return
+	village.buildings[inspected].next_crop = key
+	village.notice = "Nächste Aussaat: %s." % Model.CROPS[key].label
+	_update_ui()
+
+func _short_time(seconds: float) -> String:
+	return "%d Min." % roundi(seconds / 60.0) if seconds < 5400.0 else "%s Std." % str(snappedf(seconds / 3600.0, 0.5)).trim_suffix(".0").replace(".", ",")
 
 func _update_people_panel() -> void:
 	var r: Dictionary = {}
@@ -1087,7 +1081,7 @@ func _update_people_panel() -> void:
 	if r.is_empty():
 		var working := 0
 		for res in village.residents:
-			if not res.task.is_empty() and res.task.type in ["wood","stone","reap","berries","sow","tend","fetch","work","plant"]: working += 1
+			if not res.task.is_empty() and res.task.type in ["wood","stone","fish","sow","tend","fetch","work","plant"]: working += 1
 		people_label.text = "%d Waldlinge, %d gerade bei der Arbeit.\n\nKlicke im Info-Modus auf einen Waldling, um zu sehen, was er gerade tut." % [village.residents.size(),working]
 		return
 	var job := "Helfer auf den Beeten"
@@ -1182,7 +1176,7 @@ func spending_idea() -> String:
 ## controls are built once; _update_book() only changes texts and states.
 func _setup_book(layer: CanvasLayer) -> void:
 	book = AcceptDialog.new()
-	book.theme = ui_theme
+	Look.dress(book, ui_theme)
 	book.title = "Dorfbuch von Mooswinkel"
 	book.ok_button_text = "Schließen"
 	var tabs := TabContainer.new()
@@ -1385,16 +1379,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			var before: float = maxf(1.0, other.distance_to(touches[event.index]))
 			var after: float = maxf(1.0, other.distance_to(event.position))
 			camera.zoom = Vector2.ONE * clampf(camera.zoom.x * after / before, 0.45, 2.2)
-		elif not (mode == "Bauen" and selected == "Weg"):
+		elif not sweeping and not (mode == "Bauen" and selected == "Weg"):
 			camera.position -= event.relative / camera.zoom
 		touches[event.index] = event.position
 	if event is InputEventMouseMotion:
 		if dragging: camera.position -= event.relative / camera.zoom
+		elif sweeping and event.button_mask & MOUSE_BUTTON_MASK_LEFT: _sweep(get_canvas_transform().affine_inverse() * event.position)
 		elif mode == "Bauen" and selected == "Weg" and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_paint_roads(last_road,world_cell(get_global_mouse_position()))
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_MIDDLE: dragging = event.pressed
-		if not event.pressed: last_road = Vector2i(-1,-1); return
+		if not event.pressed:
+			last_road = Vector2i(-1,-1)
+			if event.button_index == MOUSE_BUTTON_LEFT: sweeping = false
+			return
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var before := get_global_mouse_position()
 			camera.zoom = Vector2.ONE * clampf(camera.zoom.x * (1.12 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1/1.12),0.45,2.2)
@@ -1497,9 +1495,24 @@ func _click_info(c: Vector2i) -> void:
 	if b.is_empty() or not Model.DEFS[b.type].has("harvest"): return
 	if village.resting(b): village.harvest(inspected)  # says why there is nothing to pick
 	elif b.get("sown", true) and b.progress >= 1.0:
+		sweeping = true
+		last_sweep = get_global_mouse_position()
 		if building_state(b) == "full": village.notice = "Kein Platz im Lager für die ganze Ernte. Verkaufe Waren oder baue eine Vorratsscheune (Rechtsklick erntet trotzdem)."
 		else: village.harvest(inspected)
 	elif not b.get("sown", true) and before == inspected: village.harvest(inspected)
+
+## Everything ripe under the drawn line is harvested; withered beds are cleared.
+func _sweep(to: Vector2) -> void:
+	var from := last_sweep
+	last_sweep = to
+	var steps := maxi(1, ceili(from.distance_to(to) / 14.0))
+	for i in range(1, steps + 1):
+		var c: Vector2i = world.building_at(from.lerp(to, float(i) / steps))
+		var b: Dictionary = village.buildings.get(c, {})
+		if b.is_empty() or not Model.DEFS[b.type].has("harvest") or not b.get("sown", true) or b.progress < 1.0 or village.resting(b): continue
+		if building_state(b) == "full": village.notice = "Kein Platz im Lager für die ganze Ernte."
+		elif village.harvest(c): _inspect(c)
+	_update_ui()
 
 ## Picture of one building: its id picks the version, so it stays the same
 ## after moving, saving and loading.
@@ -1611,8 +1624,14 @@ func _welcome_back(saved_at: Variant) -> void:
 	var away := clampf(Time.get_unix_time_from_system() - float(saved_at), 0.0, 30.0 * 86400.0)
 	# Loading right after saving gives back exactly the saved village.
 	if away < 5.0: return
-	var ripened: int = village.grow_offline(away)
-	if away >= 60.0: village.notice = "Willkommen zurück! Du warst %s weg. %s" % [_span(away), "%d Beete, Beerengärten und Obstbäume sind inzwischen reif." % ripened if ripened > 1 else "Eine Ernte ist inzwischen reif." if ripened == 1 else "Alles ist weitergewachsen."]
+	var found: Dictionary = village.grow_offline(away)
+	if away < 60.0: return
+	var news: Array[String] = []
+	if found.ripe > 0: news.append("%d reif" % found.ripe)
+	if found.old > 0: news.append("%d überreif (halber Ertrag)" % found.old)
+	if found.gone > 0: news.append("%d verwelkt" % found.gone)
+	if found.fallen > 0: news.append("%d mal sind Beeren oder Obst abgefallen" % found.fallen)
+	village.notice = "Willkommen zurück! Du warst %s weg. %s" % [_span(away), "Beete, Beeren und Obst: %s." % ", ".join(news) if not news.is_empty() else "Alles ist weitergewachsen."]
 
 func _span(seconds: float) -> String:
 	var minutes := int(seconds / 60.0)
@@ -1711,10 +1730,10 @@ func _apply_scale() -> void:
 
 ## Dialogs never grow beyond the screen.
 func _popup(dialog: Window, wanted: Vector2i) -> void:
-	dialog.popup_centered_clamped(wanted, 0.88)
+	Look.open(dialog, wanted, get_viewport_rect().size)
 
 func _open_menu() -> void:
-	quit_dialog.popup_centered()
+	_popup(quit_dialog, Vector2i(400, 0))
 
 func _is_fullscreen() -> bool:
 	return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
@@ -1737,7 +1756,7 @@ func _layout_ui() -> void:
 	var top: Control = layout_panels.top
 	top.custom_minimum_size.x = extent.x-20
 	# The logo gives way before the bar needs a second row.
-	var one_row := top_goods.get_combined_minimum_size().x + top_controls.get_combined_minimum_size().x + 8 + 16
+	var one_row := top_goods.get_combined_minimum_size().x + top_controls.get_combined_minimum_size().x + 8 + 26
 	if not logo.visible: one_row += logo.custom_minimum_size.x + 8
 	logo.visible = one_row <= extent.x - 20
 	top.size = Vector2(extent.x-20, 0)
@@ -1746,7 +1765,7 @@ func _layout_ui() -> void:
 	var right: Control = layout_panels.right
 	var page: ScrollContainer = right_tabs.get_current_tab_control()
 	var page_min: Vector2 = page.get_child(0).get_combined_minimum_size()
-	var page_room := room - 24 - right_tabs.get_tab_bar().size.y - 12
+	var page_room := room - right.get_theme_stylebox("panel").get_minimum_size().y - right_tabs.get_tab_bar().size.y - 12
 	page.custom_minimum_size = Vector2(page_min.x + (10 if page_min.y > page_room else 0), minf(page_min.y, page_room))
 	right.size = Vector2.ZERO
 	right.position = Vector2(extent.x-right.size.x-10, y)
@@ -1754,7 +1773,7 @@ func _layout_ui() -> void:
 	left.position = Vector2(10, y)
 	var wanted := -3.0
 	for child in left_flow.get_children(): wanted += child.get_combined_minimum_size().y + 3
-	left_flow.custom_minimum_size.y = minf(wanted, room - 12)
+	left_flow.custom_minimum_size.y = minf(wanted, room - left.get_theme_stylebox("panel").get_minimum_size().y)
 	left.size = Vector2.ZERO
 	var drawer_panel: Control = layout_panels.drawer
 	drawer_panel.position = Vector2(left.position.x + left.size.x + 8, y)

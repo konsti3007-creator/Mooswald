@@ -193,48 +193,24 @@ func fields() -> void:
 	verify(not field.sown, "New beds wait for sowing")
 	run(v, 30.0)
 	verify(field.sown, "A free woodling sows the bed")
-	field.progress = 1.0
-	var start: int = v.resources.getreide
-	var changed_early := false
-	var counts := {}
-	for i in range(600):
-		var was: float = field.progress
-		v.tick(0.1)
-		var harvested_now := false
-		for e in v.events:
-			counts[e.type] = counts.get(e.type, 0) + 1
-			if e.type == "harvested": harvested_now = true
-		if field.progress < was and not harvested_now: changed_early = true
-		v.events.clear()
-		if counts.get("handover", 0) > 0: break
-	verify(counts.get("cut", 0) >= 3, "Reaping uses several sickle strokes")
-	verify(counts.get("harvested", 0) == 1, "Field is harvested exactly once")
-	verify(not changed_early, "Plant state changes only when the harvest is complete")
-	verify(v.resources.getreide == start + 6, "Harvest is delivered exactly once")
-	# Manual harvest while a resident has reserved the bed: no double yield.
+	field.progress = 0.0
+	field.tended = false
+	var watered := run(v, 60.0)
+	verify(watered.get("water", 0) >= 1 and field.tended, "The bed is watered")
+	# Sowing by hand while a resident is on its way: paid once, the way ends.
 	var m = Model.new()
 	m.insert(Vector2i(4,4), "Haus")
-	m.insert(Vector2i(8,6), "Feld", 1.0)
+	m.insert(Vector2i(8,6), "Feld")
+	m.buildings[Vector2i(8,6)].sown = false
+	m.buildings[Vector2i(8,6)].next_crop = "kohl"
+	m.resources.muenzen = 50
 	var guard := 0
 	while not m.reserved.has("b%d" % m.buildings[Vector2i(8,6)].id) and guard < 200:
 		m.tick(0.1)
 		guard += 1
-	var grain: int = m.resources.getreide
-	verify(m.harvest(Vector2i(8,6)), "Manual harvest of a reserved bed")
+	verify(m.harvest(Vector2i(8,6)) and m.buildings[Vector2i(8,6)].sown, "Sowing a reserved bed by hand")
 	run(m, 30.0)
-	verify(m.resources.getreide == grain + 6, "Reserved bed pays once after manual harvest")
-	# Berries: picking animation, different from reaping.
-	var b = Model.new()
-	b.insert(Vector2i(4,4), "Haus")
-	b.insert(Vector2i(8,6), "Beeren", 1.0)
-	var picked := false
-	for i in range(400):
-		b.tick(0.1)
-		b.events.clear()
-		for r in b.residents:
-			if r.anim == "pick": picked = true
-	verify(picked, "Berries use the picking animation")
-	verify(b.resources.beeren == 5, "Berries delivered once")
+	verify(m.resources.muenzen == 50 - Model.CROPS.kohl.seed, "Seed of a reserved bed is paid once")
 
 func workshops() -> void:
 	var v = Model.new()

@@ -24,10 +24,12 @@ Simulation und Navigation laufen ohne Renderer (headless testbar). Simulationsfu
 
 Ablauf: Ruht → sucht Aufgabe → geht zum Arbeitsplatz → richtet sich aus → arbeitet → trägt Waren → übergibt → ruht. Bei wenig Kraft geht ein Waldling nach Hause und sitzt (Ruheanimation).
 
-Aufgaben sind Schrittlisten (`STEPS` in residents.gd), z. B. Holz: `go_work, draw, chop, stow, pickup, go_drop, putdown`. Weitere: Stein (Findling oder eigene Felswand), Pflanzen, Säen, Gießen, Korn ernten, Beeren pflücken, Waren holen, Werkstattarbeit, Ruhen, Leerlauf/Schlendern.
+Aufgaben sind Schrittlisten (`STEPS` in residents.gd), z. B. Holz: `go_work, draw, chop, stow, pickup, go_drop, putdown`. Weitere: Stein (Findling oder eigene Felswand), Pflanzen, Säen, Gießen, Waren holen, Werkstattarbeit, Ruhen, Leerlauf/Schlendern.
 
 - **Arbeitsplätze**: Jede Werkstatt, Forsthütte und jeder Steinbruch hat so viele Plätze wie Ausbaustufen. Zuteilung automatisch, Spezialisten zuerst in ihr Handwerk. Pausieren gibt Plätze frei.
-- **Helfer**: Waldlinge ohne Arbeitsplatz säen, gießen, ernten und tragen Körbe nach Hause.
+- **Säen geht vor**: `choose_task` fragt zuerst nach leeren oder verwelkten Beeten, erst danach nach dem eigenen Arbeitsplatz; gegossen wird nur ohne andere Arbeit. Geerntet wird nur vom Spieler (`village.harvest`). `Residents.sowing(v, beet)` sagt, wer kommt und wann, oder warum niemand kommt.
+- **Verderben**: `ripe_time` zählt echte Sekunden seit der Reife (`ripe_window` frisch, danach gleich lange `overripe`, danach `withered` bzw. `_drop_fruit`); `grow_offline` rechnet die Abwesenheit nach. Spielstände vor Version 11 beginnen bei null.
+- **Aussehen der Oberfläche**: nur `scripts/ui/look.gd`. `theme()` liefert alles für Fenster und Knöpfe, `card()` und `sign_board()` zeichnen dieselben Teile auf Bühnen und Karte. Fenster brauchen `Look.dress()` und öffnen über `Look.open()`, damit Rahmen und Titelschild auf den Bildschirm passen.
 - **Reservierungen** (`village.reserved`): Ziele (Baum, Felsen, Beet), Standzellen, Werkstatt-Holauftrag, Pflanzzelle. Sie werden beim Laden aus den Aufgaben neu aufgebaut, nicht gespeichert.
 - **Arbeitsort**: begehbare Nachbarzelle des Ziels, Kameraseite bevorzugt (Arbeit bleibt sichtbar), Standpunkt 30–40 % zur Zielmitte gezogen, damit Werkzeug und Ziel sich berühren.
 - **Änderungen der Welt** (`revision`): Bauen, Abriss, Verschieben, Ausbau, Pause und Laden erhöhen die Revision. Jeder Bewohner prüft dann Ziel, Standplatz und Weg; verschobene Ziele werden neu angelaufen, entfernte Ziele brechen die Aufgabe ab, überbaute Bewohner werden auf die nächste freie Zelle gesetzt.
@@ -39,7 +41,6 @@ Aufgaben sind Schrittlisten (`STEPS` in residents.gd), z. B. Holz: `go_work, dra
 `anim_defs.gd` legt für jede Animation fest, an welchem Bild ein Ereignis stattfindet (Axt: Treffer an Bild 5; Ernte: Schnitt; Aufheben; Übergabe …). Die Simulation führt eine Animationsuhr pro Bewohner und meldet mit `events_between()` alle überschrittenen Ereignisse in Reihenfolge, auch wenn ein langer Zeitschritt mehrere Durchläufe überspringt. Die Darstellung wählt das Bild aus derselben Uhr. Dadurch stimmen Bild, Effekt und Spielregel bei Pause, 1×, 2× und 4× überein.
 
 - Holz/Stein: Bestand des Ziels sinkt beim letzten Treffer, die Ladung wird getragen, **gutgeschrieben nur im Übergabe-Ereignis**.
-- Ernte: Pflanzenzustand ändert sich erst beim letzten Schnitt bzw. Pflücken; Ertrag einmal im Korb, gutgeschrieben bei Übergabe.
 - Werkstatt: Rohstoffe verlassen das Lager beim Aufheben, werden bei Übergabe zum Werkstattvorrat (`supply`), pro Zyklus genau einmal verbraucht. Produktion läuft nur, solange ein Waldling am Ort arbeitet.
 - Abbruch (Abriss, Umzug, manuelle Ernte, Entfernen eines Bewohners): Reservierungen werden frei, getragene Waren genau einmal ins Lager gebucht (Rohstoffe zurück, Erzeugnisse geliefert).
 - Speichern während einer Aktion speichert Schritt, Animationsuhr, Trefferzahl und Ladung; nach dem Laden geht es exakt dort weiter.

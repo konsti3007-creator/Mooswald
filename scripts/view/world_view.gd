@@ -12,6 +12,9 @@ const Nav = preload("res://scripts/sim/navigation.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 const AnimalsView = preload("res://scripts/view/animals_view.gd")
 const Content = preload("res://scripts/data/content.gd")
+const Residents = preload("res://scripts/sim/residents.gd")
+const Icons = preload("res://scripts/ui/icons.gd")
+const Look = preload("res://scripts/ui/look.gd")
 const TILE := Vector2(72, 36)
 
 class Layer extends Node2D:
@@ -355,14 +358,6 @@ func _consume_events(v) -> void:
 				for i in range(3): particles.append({"pos": at, "vel": Vector2.ZERO, "t": -i * 0.18, "life": 1.1, "col": Color(0.9, 0.97, 1.0, 0.8), "size": 3.0, "grav": 0.0, "ring": true})
 				_burst(at + Vector2(0, -2), 5, [Color(0.85, 0.95, 1.0, 0.9)], 40.0, 0.5, 1.6)
 				game.play_sfx("splash", at)
-			"cut":
-				_burst(at + Vector2(0, -6), 6, [Color("e7c46a"), Color("d0a64a")], 45.0, 0.6, 1.8)
-				game.play_sfx("swish", at)
-			"pluck":
-				shakes[e.bid] = 0.18
-				game.play_sfx("rustle", at)
-			"drop_in":
-				_burst(me + Vector2(-6, -18), 2, [Color("b3283a")], 20.0, 0.3, 1.6)
 			"sow":
 				_burst(me + Vector2(10, -16), 7, [Color("d9c27a"), Color("b8954a")], 40.0, 0.7, 1.2, 90.0)
 			"water":
@@ -375,12 +370,14 @@ func _consume_events(v) -> void:
 			"handover", "supply":
 				_dust(me + Vector2(0, -2), 2)
 				game.play_sfx("drop", me)
-				if e.type == "handover" and e.has("goods"):
-					var text := ""
-					for k in e.goods: text += "+%d %s  " % [e.goods[k], Model.NAMES.get(k, k)]
-					particles.append({"pos": me + Vector2(0, -70), "vel": Vector2(0, -16), "t": 0.0, "life": 1.6, "text": text.strip_edges(), "grav": 0.0, "game": false})
+				if e.type == "handover" and e.has("goods"): _gain(me + Vector2(0, -70), e.goods)
 			"harvested":
+				# Picked by the player: leaves fly, the goods rise from the bed.
 				shakes[e.bid] = 0.25
+				_burst(at + Vector2(0, -8), 8, [Color("e7c46a"), Color("8fb04a")], 50.0, 0.6, 1.8)
+				_gain(at + Vector2(0, -34), e.goods)
+				game.play_sfx("swish", at)
+				game.play_sfx("rustle", at)
 			"produced":
 				pulses[e.bid] = 1.0
 				game.play_sfx("done", at)
@@ -395,6 +392,12 @@ func _consume_events(v) -> void:
 					"wipe": pass
 				if e.event in ["stroke", "press", "stir", "bubble"] and randf() < 0.5: game.play_sfx("work_" + str(e.event), at)
 	v.events.clear()
+
+## Goods with their amount, rising from a place.
+func _gain(at: Vector2, goods: Dictionary) -> void:
+	var text := ""
+	for k in goods: text += "+%d %s  " % [goods[k], Model.NAMES.get(k, k)]
+	particles.append({"pos": at, "vel": Vector2(0, -16), "t": 0.0, "life": 1.6, "text": text.strip_edges(), "grav": 0.0, "game": false})
 
 ## Seasonal weather around the camera: blossom petals in spring, butterflies
 ## in summer, falling leaves in autumn, snowflakes in winter.
@@ -1395,7 +1398,7 @@ func _orchard_tree(node: ObjectNode, b: Dictionary, kind: String, shift: Vector2
 	node.draw_set_transform(Vector2.ZERO)
 	node.rect = Rect2(rect.position + node.position, rect.size)
 	node.pick_tex = game.art[kind]
-	if village().is_ripe(b): node.draw_circle(Vector2(foot.x, rect.position.y - 4 + sin(visual_time * 3) * 2), 5, Color("ffedab"))
+	if village().is_ripe(b): _ripe_mark(node, Vector2(foot.x, rect.position.y + 8), b)
 
 func _blob(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -1523,7 +1526,8 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	# Berry bushes keep their size; their berries are green until they are ripe.
 	if bush: crop = "beeren" if b.progress >= 1.0 else "beeren_unreif"
 	var stage := mini(3, int(b.progress * 4))
-	var old: bool = v.overripe(b) and not bush
+	var gone: bool = v.withered(b)
+	var old: bool = v.overripe(b) or gone
 	var sway := sin(visual_time * 1.6 + node.cell.x) * 0.03
 	if shakes.has(b.id): sway += sin(visual_time * 45.0) * 0.06
 	# Four painted plants, back to front; young ones small and green, overripe ones wilted.
@@ -1531,16 +1535,30 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	var grow: float = [0.38, 0.58, 0.8, 1.0][stage] if not bush else lerpf(0.75, 0.9, b.progress)
 	var tint := Color(0.72, 1.0, 0.62) if stage < 2 and not bush else Color.WHITE
 	if old: tint = Color(0.9, 0.78, 0.5)
+	if gone: tint = Color(0.5, 0.4, 0.3)
 	var h := 34.0 * grow
 	var dims := Vector2(h * tex.get_width() / tex.get_height(), h)
 	for spot in [Vector2(0, -13), Vector2(-15, -5), Vector2(15, -5), Vector2(0, 3)]:
-		node.draw_set_transform(p + spot, sway * (1.0 + spot.x * 0.02), Vector2.ONE)
+		# Overripe plants hang, withered ones lie on the ground.
+		var lean := (1.25 if gone else 0.35) * (1.0 if int(spot.x + spot.y) % 2 else -1.0) if old and not bush else 0.0
+		node.draw_set_transform(p + spot, lean + sway * (1.0 + spot.x * 0.02), Vector2.ONE)
 		node.draw_texture_rect(tex, Rect2(-dims.x / 2, -dims.y, dims.x, dims.y), false, tint)
 	node.draw_set_transform(Vector2.ZERO)
 	if b.get("tended", false) and stage < 3:
 		node.draw_circle(p + Vector2(18, 2), 2.0, Color(0.6, 0.8, 0.95, 0.6))
-	if b.progress >= 1.0:
-		node.draw_circle(p + Vector2(0, -36 + sin(visual_time * 3) * 2), 5, Color("ffedab") if not old else Color("d9a06a"))
+	if b.progress >= 1.0 and not gone: _ripe_mark(node, p + Vector2(0, -42), b)
+
+## Round board over everything ripe: the picture of the crop, the rim shows
+## how long it stays fresh (green), then overripe (orange).
+func _ripe_mark(node: CanvasItem, at: Vector2, b: Dictionary) -> void:
+	var v = village()
+	var old: bool = v.overripe(b)
+	at.y += sin(visual_time * 3) * 2
+	node.draw_circle(at, 12.0, Color("3b2516"))
+	node.draw_circle(at, 10.5, Color("fff6df") if not old else Color("f3d3a0"))
+	var key: String = b.crop if b.type == "Feld" else Model.DEFS[b.type].harvest.keys()[0]
+	Icons.draw_icon(node, key, Rect2(at - Vector2(8, 8), Vector2(16, 16)))
+	node.draw_arc(at, 12.0, -PI / 2, -PI / 2 + TAU * clampf(v.fresh_left(b) / v.ripe_window(b), 0.0, 1.0), 24, Color("e07a2a") if old else Color("8fc24a"), 2.6, true)
 
 # ------------------------------------------------------------- overlay
 
@@ -1555,10 +1573,7 @@ func _paint_overlay(ci: CanvasItem) -> void:
 		if not valid and game.mode == "Bauen":
 			# Say why, right at the cursor.
 			var why: String = v.placement_issue(hover, kind)
-			if why != "":
-				var at := cell_pos(hover) + Vector2(-90, 34)
-				ci.draw_rect(Rect2(at - Vector2(4, 15), Vector2(188, 21)), Color(1, 0.96, 0.85, 0.92))
-				ci.draw_string(ThemeDB.fallback_font, at, why, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("8a2f25"))
+			if why != "": _sign(ci, cell_pos(hover) + Vector2(0, 19), why, Color("8a2f25"))
 		if kind != "Weg" and game.art.has(kind):
 			var rect := sprite_rect(kind)
 			rect.position += cell_pos(hover)
@@ -1575,6 +1590,11 @@ func _paint_overlay(ci: CanvasItem) -> void:
 		if not v.buildings.has(c): continue
 		var info: String = game.sign_text(c, c == target)
 		if info != "": _sign(ci, diamond(c, Model.DEFS[v.buildings[c].type].size)[2] + Vector2(0, 2), info)
+	# Empty beds say in short when somebody comes.
+	for c in v.buildings:
+		if c == target or c == game.inspected or not Residents.wants_seed(v, v.buildings[c]): continue
+		var short: String = game.sowing_short(v.buildings[c])
+		if short != "": _sign(ci, cell_pos(c) + Vector2(0, -22), short)
 	if game.hover_resident >= 0 and resident_nodes.has(game.hover_resident):
 		var feet: Vector2 = resident_nodes[game.hover_resident].position
 		ci.draw_set_transform(feet, 0, Vector2(1, 0.5))
@@ -1660,11 +1680,11 @@ func _paint_overlay(ci: CanvasItem) -> void:
 			ci.draw_polyline(PackedVector2Array([bird + Vector2(-7, -flap), bird, bird + Vector2(7, -flap)]), Color("52694088"), 1.7, true)
 
 ## Small sign on the map, centred below `at`.
-func _sign(ci: CanvasItem, at: Vector2, text: String) -> void:
-	var wide: float = ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0
+func _sign(ci: CanvasItem, at: Vector2, text: String, color := Look.INK) -> void:
+	var wide: float = ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 20.0
 	var corner := at - Vector2(wide * 0.5, 0)
-	ci.draw_rect(Rect2(corner, Vector2(wide, 20)), Color(1, 0.96, 0.85, 0.92))
-	ci.draw_string(ThemeDB.fallback_font, corner + Vector2(6, 15), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("4b3a24"))
+	Look.sign_board(ci, Rect2(corner, Vector2(wide, 24)))
+	ci.draw_string(ThemeDB.fallback_font, corner + Vector2(10, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
 
 ## Outline along the painted picture of the selected object (0) and of the
 ## one a click would hit (1). Drawn on top, so hidden parts show as well.

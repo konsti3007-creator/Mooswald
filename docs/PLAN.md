@@ -193,7 +193,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 4. Dorfrang (Weiler, Dorf, Marktflecken, Waldstadt) mit Bedingungen aus Einwohnern, Forschung und Freundschaften statt nur Erfahrung.
 5. Die Auftragsreihe nicht mehr an einem einzelnen Auftrag hängen lassen: „Später“ verschiebt ihn.
 
-## 14. Waldlinge, Auswahl und Moos-Holz-Look (geplant, noch nicht gebaut)
+## 14. Waldlinge, Auswahl und Moos-Holz-Look (im Bau)
 
 **Wunsch des Besitzers (17. Dezember 2026):** sehen, welcher Waldling welcher Arbeit nachgeht; Waldlinge mit eigenen Aufgaben für den Spieler; Bäume hinter Bäumen besser auswählen, Auswahl sichtbar hervorheben; alle Fenster einheitlich in Moos und Holz; Aussaat mit Pflanzenbildern; nach dem Säen sehen, ob ein Waldling kommt, ob keiner frei ist und wie lange es dauert.
 
@@ -203,7 +203,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 - Was man sieht und was man anklickt, passt nicht zusammen: Der Klick trifft das gemalte Bild (`building_at`), das Schild unter der Maus gilt aber dem Bodenfeld (`game.hover`). Hervorgehoben wird nichts, und ein verdeckter Baum ist nur an seinen sichtbaren Stellen erreichbar.
 - Farben und Rahmen der Oberfläche stehen fast alle in `_theme()` in `game.gd`. Nicht erfasst sind Fenstertitel (graue Standardleiste), Auswahllisten, Regler, Rollbalken, Schilder auf der Karte und die Karten der Minispiele.
 
-### W1 Auswahl sichtbar machen
+### W1 Auswahl sichtbar machen (✓ gebaut)
 
 - Das Objekt unter der Maus bekommt einen leuchtenden Umriss entlang des gemalten Bildes, dazu sein Bodenfeld und ein Schild mit Namen. Ein fester Kasten um das Bild würde sich im dichten Wald überlappen; deshalb Umriss plus Bodenfeld.
 - Umriss, Schild und Klick fragen dieselbe Stelle: Hervorgehoben ist immer genau das, was der Klick trifft.
@@ -211,7 +211,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 - Farben: hell für Auswählen, rot für Abreißen, blau für Verschieben. Auf dem Touchscreen gibt es kein Überfahren; dort zeigt der erste Tipp den Umriss.
 - **Abnahme:** Im dichten Wald ist jeder Baum mit höchstens so vielen Klicks erreichbar, wie Objekte übereinander liegen; der Umriss stimmt an allen geprüften Stellen mit dem Klickergebnis überein. Beete säen und ernten weiter wie bisher.
 
-### W2 Moos-Holz-Look für alle Fenster
+### W2 Moos-Holz-Look für alle Fenster (✓ gebaut, Rahmen mit Farn und Pilzen; zwei andere liegen bereit)
 
 - Gemalter Rahmen: dunkles Holz mit Moos an den Ecken, innen helles Pergament, damit Text gut lesbar bleibt. Knöpfe als Holzbrettchen, gewählte Reiter mit Moos, Titel auf einem Holzschild.
 - Gilt für: obere Leiste, Bauleiste und Baumenü, rechte Seite, Dorfbuch, Optionen, Menü, Hilfe, Rückfragen, Hinweise an der Maus, Auswahllisten, Regler, Häkchen, Rollbalken, Meldungen, Schilder auf der Karte, Minispiele.
@@ -219,7 +219,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 - Bilder: etwa sechs Teile (Rahmen, Titelschild, Knopf, Reiter, Listenzeile, Regler), einzeln nacheinander erzeugt. Zuerst drei Entwürfe am echten Dorfbuch, der Besitzer wählt einen aus.
 - **Abnahme:** Vorher-Nachher-Bilder aller Fenster, keine graue Standardleiste mehr, Text in jedem Fenster gut lesbar, `tests/display.gd` von 1024 × 768 bis 1920 × 1200 und 150 % Größe ohne Fehler.
 
-### W3 Aussaat mit Bildern und Ankunftszeit
+### W3 Aussaat mit Bildern und Ankunftszeit (✓ gebaut)
 
 - Statt der Auswahlliste ein Feld aus Kacheln, eine je Pflanze: Bild, Name, Wachstumszeit, Ertrag, Saatgutpreis. Die gewählte Sorte ist markiert, noch nicht freigeschaltete sind grau mit Stufe. „Für alle Beete“ bleibt.
 - Das Beet sagt, was los ist, im Fenster und als Schild auf der Karte:
@@ -230,7 +230,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 - **Waldlinge säen nur noch, geerntet wird von Hand** (Entscheidung des Besitzers, 17. Dezember 2026). Sie ernten keine Beete, Beerengärten und Obstbäume mehr; Reifes bleibt stehen, bis der Spieler klickt. Gießen bleibt, es ist keine Ernte.
 - **Reife Beete verderben in echter Zeit, auch wenn das Spiel geschlossen ist** (Entscheidung des Besitzers, 17. Dezember 2026; bisher wurde in der Abwesenheit nichts überreif). Vorschlag für die Fristen: voller Ertrag so lange, wie die Sorte zum Wachsen brauchte, mindestens zehn Minuten; danach genauso lange halber Ertrag; danach verwelkt, kein Ertrag, das Beet muss neu gesät werden. Beispiele: Korn 10 + 10 Minuten, Sonnenblumen 30 + 30 Minuten, Kürbisse 1 + 1 Stunde.
 - Das Beet zeigt die Restzeit („reif, noch 0:24:10 frisch“) und hat eigene Bilder für überreif und verwelkt. Die Sortenkacheln nennen Wachstumszeit und Haltbarkeit; die Begrüßung nach einer Pause sagt, was reif, überreif und verwelkt ist.
-- Beerengärten und Obstbäume verderben weiterhin nicht. Bei vorhandenen Spielständen beginnt die Frist erst mit dem ersten Laden der neuen Fassung.
+- Für Beerengärten und Obstbäume gilt dieselbe Frist (Wunsch des Besitzers vom Dezember 2026): Danach fallen Beeren und Obst ab, und die Pflanze setzt neu an. Neu pflanzen muss man nicht, die Winterruhe bleibt. Bei vorhandenen Spielständen beginnt die Frist erst mit dem ersten Laden der neuen Fassung.
 - Viele reife Beete: Klick auf ein Beet erntet es, Ziehen mit gedrückter Maus oder dem Finger erntet alle überstrichenen. Reife Beete sind auf der Karte deutlich markiert.
 - **Säen geht vor:** Ein leeres Beet ruft den nächsten Waldling, der seinen Arbeitsgang beendet hat, auch wenn er einen festen Arbeitsplatz hat; danach geht er zurück. Feste Beethelfer sind damit nicht nötig.
 - Prüfen: Reicht die Nahrung ohne automatische Ernte? Wenn der Spieler länger nicht erntet und alles verwelkt, soll das Dorf langsamer werden, aber nicht stehen bleiben (Langzeit-Bot mit und ohne Handernte).

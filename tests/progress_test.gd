@@ -80,13 +80,13 @@ func mine_finds() -> void:
 	verify(v.resources.gold == again.resources.gold and v.resources.edelstein == again.resources.edelstein, "Finds are the same after loading")
 
 func content() -> void:
-	# New crops grow and are harvested by a helper.
+	# New crops grow and are harvested.
 	var v = village(9)
 	v.insert(Vector2i(4,4), "Haus")
 	for i in range(3):
 		v.insert(Vector2i(8 + i, 4), "Feld", 1.0)
 		v.buildings[Vector2i(8 + i, 4)].crop = ["tomaten", "erdbeeren", "kraeuter"][i]
-	run(v, 120.0)
+	v.harvest_all()
 	verify(v.resources.tomaten >= 5 and v.resources.erdbeeren >= 5 and v.resources.kraeuter >= 4, "New crops are harvested")
 	# Better fish bite now and then; plain fish stay the main catch.
 	var f = village(5)
@@ -116,7 +116,7 @@ func persistence() -> void:
 	v.minigames = 3
 	v.trips = {"mine": 17, "fish": 5}
 	var data: Dictionary = JSON.parse_string(JSON.stringify(v.serialize()))
-	verify(int(data.version) == Model.SCHEMA and Model.SCHEMA == 10, "Saves use schema 10")
+	verify(int(data.version) == Model.SCHEMA and Model.SCHEMA == 11, "Saves use schema 11")
 	var w = Model.new()
 	verify(w.restore(data) and w.minigames == 3 and int(w.trips.mine) == 17 and int(w.trips.fish) == 5, "Mini-game count and trip counters are saved")
 	data.progress = {"minigames": "viel", "trips": {"mine": -4, "fish": "x", "quatsch": 3}}

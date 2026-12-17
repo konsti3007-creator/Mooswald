@@ -15,8 +15,9 @@ const Icons = preload("res://scripts/ui/icons.gd")
 const WorldView = preload("res://scripts/view/world_view.gd")
 
 const SIZE := Vector2(1344, 768)
-const INK := Color("4b2f1e")
-const PAPER := Color("fff4d9")
+const Look = preload("res://scripts/ui/look.gd")
+const INK := Look.INK
+const PAPER := Look.PAPER
 const GOOD := Color("2b6b3b")
 const ALARM := Color("c8402f")
 
@@ -241,12 +242,16 @@ func write(at: Vector2, text_value: String, font_size: int, width := -1.0, color
 	overlay.draw_string(font, at, text_value, align, width, font_size, color)
 
 func card(rect: Rect2, color := PAPER) -> void:
-	overlay.draw_rect(rect, color)
-	overlay.draw_rect(rect, INK, false, 3.0)
+	Look.card(overlay, rect, color)
+
+## Hollowed wood around a gauge.
+func trough(rect: Rect2) -> void:
+	overlay.draw_rect(rect.grow(5), Color("6b4a30"))
+	overlay.draw_rect(rect.grow(5), INK, false, 2.5)
 
 ## Horizontal gauge, filled 0..1.
 func gauge(rect: Rect2, filled: float, color: Color) -> void:
-	card(rect.grow(5))
+	trough(rect)
 	overlay.draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(filled, 0.0, 1.0), rect.size.y)), color)
 
 ## Picture fitted into a box, keeping its shape.

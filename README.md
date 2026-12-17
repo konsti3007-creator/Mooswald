@@ -69,7 +69,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 ## Neu in 0.6
 
 - Lagergrenzen und Vorratsscheune; „voll“-Symbol an betroffenen Betrieben.
-- Ackerbeete mit 8 Sorten (Sorte im Gebäude-Reiter wählen), überreife Beete geben halben Ertrag.
+- Ackerbeete mit 11 Sorten (Kacheln im Gebäude-Reiter). Reifes erntest du selbst; es verdirbt in echter Zeit: erst halber Ertrag, dann verwelkt das Beet oder das Obst fällt ab.
 - Anglerhütte am Wasser mit Angel-Animationen und Räucherkate.
 - Dorfwünsche sind Lieferwünsche aus dem Lager.
 
@@ -82,7 +82,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 ## Neu in 0.4
 
 - **Waldlinge arbeiten sichtbar**: neues 2D-Skelett mit 8 Blickrichtungen, 8 Gehphasen und über 20 Aktionen (Hacken, Steinabbau, Säen, Gießen, Sichelernte, Beerenpflücken, Tragen, Absetzen, Sägen, Kneten, Rühren, Imkern, Ruhen …).
-- **Aufgabensystem**: Holzfäller fällen Bäume und tragen das Holz zur Forsthütte, Kieselsammler holen Stein von Findlingen, freie Waldlinge säen, gießen und ernten, Werkstätten brauchen einen Waldling, der Rohstoffe holt und vor Ort arbeitet. Erträge zählen erst bei der Übergabe.
+- **Aufgabensystem**: Holzfäller fällen Bäume und tragen das Holz zur Forsthütte, Kieselsammler holen Stein von Findlingen, Waldlinge säen leere Beete vor jeder anderen Arbeit und gießen sie, Werkstätten brauchen einen Waldling, der Rohstoffe holt und vor Ort arbeitet. Erträge zählen erst bei der Übergabe.
 - Bäume wachsen nach (Stumpf → Setzling → Baum), Förster pflanzen neu, Jungbäume kann man selbst pflanzen.
 - **Besondere Bewohnerhäuser** (Kategorie „Bewohner“): jedes bringt einen bestimmten Waldling mit eigener Fähigkeit ins Dorf.
 - Gebäude per Klick auf ihr Bild auswählen; Waldlinge anklicken (Reiter „Bewohner“).
@@ -96,7 +96,7 @@ Mit der vorhandenen Godot-Version **4.7.2 stable** unter Windows getestet. GDScr
 | --- | --- |
 | Bauen | Kategorie und Motiv links wählen, freien Bauplatz anklicken |
 | Infos | Modus „Info“, Gebäude (auch Dach/Krone) oder Waldling anklicken; Rechtsklick geht immer |
-| Ernten / Säen von Hand | Reifes Beet anklicken; leeres Beet ein zweites Mal anklicken (oder Rechtsklick) |
+| Ernten / Säen von Hand | Reifes anklicken oder mit gedrückter Maus darüberziehen; leeres Beet ein zweites Mal anklicken (oder Rechtsklick) |
 | Wege zeichnen | Waldweg wählen, linke Maustaste halten und ziehen |
 | Verschieben / Abriss | Modus wählen, Gebäude anklicken (beim Verschieben danach Zielplatz) |
 | Ausbau / Pause | Gebäude anklicken, Reiter „Gebäude“ |
@@ -116,7 +116,7 @@ Symbole über Gebäuden: **?** kein Waldling frei · **…** wartet auf Waren ·
 | --- | --- | --- |
 | Wurzelhäuschen | – | 2 Waldlinge je Ausbaustufe |
 | Besondere Häuser | – | je 1 benannter Waldling mit Dorfeffekt, einmalig |
-| Ackerbeet | Helfer säen die gewählte Sorte, gießen (+35 % Wachstum), ernten | Korn 6 + 2 Nahrung + 3 Münzen · Karotten 5 · Kohl 4 · Kartoffeln 6 · Zwiebeln 5 · Kürbisse 3 · Flachs 5 · Sonnenblumen 4 (je mit Nahrung/Münzen, siehe Spiel) |
+| Ackerbeet | Helfer säen die gewählte Sorte, gießen (+35 % Wachstum); geerntet wird von Hand | Korn 6 + 2 Nahrung + 3 Münzen · Karotten 5 · Kohl 4 · Kartoffeln 6 · Zwiebeln 5 · Kürbisse 3 · Flachs 5 · Sonnenblumen 4 (je mit Nahrung/Münzen, siehe Spiel) |
 | Anglerhütte | Angler am Ufer (nur in Wassernähe) | 4 Fisch pro Gang |
 | Räucherkate | Waldling holt Fisch und Holz | 3 Fisch + 2 Holz → 3 Räucherfisch + 3 Nahrung, 16 s |
 | Vorratsscheune | – | +150 Lagerplatz je Ware und Ausbaustufe (Grundlager 120) |

@@ -14,7 +14,8 @@ const SIZE := Vector2i(52, 40)
 const AREAS := Content.AREAS
 const DIRS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const INITIAL := Content.INITIAL
-const SCHEMA := 10
+const SCHEMA := 11
+const KEEP_TIME := 600.0  # shortest time something ripe keeps its full harvest
 const CROPS := Content.CROPS
 const FIELD_TYPES := ["Feld", "Beeren"]
 const PRICES := Content.PRICES
@@ -65,6 +66,7 @@ var quest := 0
 var wish: Dictionary = {}
 var wishes_done := 0
 var wish_skip_time := 0.0
+var spoil_later := false  # loaded from a version without spoiling: the time limit starts now
 var elapsed := 0.0
 var gather_time := 0.0
 var market_time := 0.0
@@ -306,12 +308,28 @@ func wild_apples(c: Vector2i) -> bool:
 	if not b.get("type", "") in ["Wildbaum", "Baum"] or not season() in [1, 2]: return false
 	return Content.TREE_SORTS[tree_sort(c)] == "apfel" and int(b.get("stock", 1)) > 0 and int(b.get("picked", 0)) != year()
 
-## Seconds a ripe bed keeps its full harvest: its own growing time, at least a minute.
+## Seconds something ripe keeps its full harvest: its own growing time, at
+## least ten minutes. As long again it gives half, then it is lost.
 func ripe_window(b: Dictionary) -> float:
-	return maxf(60.0, grow_time(b)) * (3.0 if Society.researched(self, "haltbarkeit") else 1.0)
+	return maxf(KEEP_TIME, grow_time(b)) * (3.0 if Society.researched(self, "haltbarkeit") else 1.0)
 
 func overripe(b: Dictionary) -> bool:
-	return b.type == "Feld" and b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > ripe_window(b)
+	return b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) > ripe_window(b) and not withered(b)
+
+## A bed nobody harvested in time: it gives nothing and wants to be sown anew.
+func withered(b: Dictionary) -> bool:
+	return b.type == "Feld" and b.progress >= 1.0 and float(b.get("ripe_time", 0.0)) >= ripe_window(b) * 2.0
+
+## Seconds until something ripe becomes overripe, then until it is lost.
+func fresh_left(b: Dictionary) -> float:
+	var w := ripe_window(b)
+	var t := float(b.get("ripe_time", 0.0))
+	return w - t if t <= w else maxf(0.0, w * 2.0 - t)
+
+## Nobody picked the berries or fruit: they fall and the plant starts again.
+func _drop_fruit(b: Dictionary) -> void:
+	b.progress = 0.0
+	b.ripe_time = 0.0
 
 ## Fruit trees rest in winter: nothing grows, hangs or can be picked. What
 ## was growing in autumn goes on in spring, so no harvest is lost.
@@ -319,7 +337,7 @@ func resting(b: Dictionary) -> bool:
 	return season() == 3 and DEFS[b.type].has("tree")
 
 func is_ripe(b: Dictionary) -> bool:
-	return b.progress >= 1.0 and not resting(b)
+	return b.progress >= 1.0 and not resting(b) and not withered(b)
 
 func time_to_spring() -> float:
 	return SEASON_LENGTH * 4 - fmod(elapsed, SEASON_LENGTH * 4)
@@ -417,17 +435,41 @@ func entrances(c: Vector2i) -> Array[Vector2i]:
 			if walkable(next) and not result.has(next): result.append(next)
 	return result
 
-## Beds, berry gardens and fruit trees keep growing while the game is closed. Nothing gets
-## overripe meanwhile. Returns how many became ripe.
-func grow_offline(seconds: float) -> int:
-	var ripened := 0
+## Beds, berry gardens and fruit trees keep growing while the game is closed
+## and spoil in real time. Returns what stands there now: ripe, overripe
+## ("old"), withered beds ("gone") and plants that dropped their fruit ("fallen").
+func grow_offline(seconds: float) -> Dictionary:
+	var found := {"ripe": 0, "old": 0, "gone": 0, "fallen": 0}
 	for b in buildings.values():
-		if not DEFS[b.type].has("harvest") or b.paused or not b.get("sown", true) or b.progress >= 1.0: continue
-		b.progress = minf(1.0, b.progress + maxf(0.0, seconds) * growth_rate(b) / grow_time(b))
-		if b.progress > 0.999999:
-			b.progress = 1.0
-			ripened += 1
-	return ripened
+		if not DEFS[b.type].has("harvest") or b.paused or not b.get("sown", true) or resting(b): continue
+		var left := maxf(0.0, seconds)
+		var keep := ripe_window(b) * 2.0
+		var growing := grow_time(b) / growth_rate(b)
+		var fell := false
+		while left > 0.0:
+			if b.progress < 1.0:
+				var need := (1.0 - float(b.progress)) * growing
+				if need > left + 0.000001:
+					b.progress += left / growing
+					break
+				b.progress = 1.0
+				b.ripe_time = 0.0
+				left -= need
+			# The first time a village of an older version is opened nothing spoils.
+			if spoil_later: break
+			var rest := maxf(0.0, keep - float(b.get("ripe_time", 0.0)))
+			if left < rest or b.type == "Feld":
+				b.ripe_time = float(b.get("ripe_time", 0.0)) + minf(left, rest)
+				break
+			_drop_fruit(b)
+			fell = true
+			left = fmod(left - rest, growing + keep)
+		if withered(b): found.gone += 1
+		elif overripe(b): found.old += 1
+		elif b.progress >= 1.0: found.ripe += 1
+		elif fell: found.fallen += 1
+	spoil_later = false
+	return found
 
 ## Cells from which a building is worked on. Beds and berry gardens inside a
 ## larger field have no free neighbour: they are reached from the field's edge.
@@ -666,8 +708,8 @@ func quest_progress(q: Dictionary) -> int:
 	if q.has("product"): return int(produced.get(q.product,0))
 	return count(q.kind)
 
-## Harvest of a bed: crop table times upgrade level; overripe beds give
-## half (rounded up) - nothing is ever lost completely.
+## Harvest of a bed: crop table times upgrade level; overripe ones give
+## half (rounded up).
 func harvest_yield(b: Dictionary) -> Dictionary:
 	var goods := {}
 	var table: Dictionary = crop_of(b).harvest if b.type == "Feld" else DEFS[b.type].harvest
@@ -728,8 +770,9 @@ func harvest_all() -> bool:
 	if not full.is_empty(): notice += " Kein Platz im Lager für %s: Verkaufe Waren oder baue eine Vorratsscheune." % ", ".join(full)
 	return done > 0
 
-## Manual harvest by the player (right click). Instant; an unsown bed is
-## sown by hand. A resident who had reserved the field gives the job up.
+## Harvest by the player: woodlings sow and water, the harvest itself is
+## done by hand. An unsown bed is sown by hand, a withered one cleared. A
+## resident who had reserved the field gives the job up.
 func harvest(c: Vector2i) -> bool:
 	var a := anchor(c)
 	if not buildings.has(a): return false
@@ -747,6 +790,12 @@ func harvest(c: Vector2i) -> bool:
 			return false
 		_release_field(b.id)
 		notice = "%s von Hand gesät." % crop_of(b).label
+		return true
+	if withered(b):
+		_release_field(b.id)
+		b.sown = false
+		_drop_fruit(b)
+		notice = "%s war verwelkt, das Beet ist abgeräumt. Ein Waldling sät neu, ein weiterer Klick sät sofort." % crop_of(b).label
 		return true
 	if resting(b):
 		notice = "%s ruht im Winter und trägt erst im Frühling wieder." % DEFS[b.type].label
@@ -770,10 +819,10 @@ func harvest(c: Vector2i) -> bool:
 	for k in yield_items: summary.append("%d %s" % [yield_items[k],NAMES[k]])
 	notice = "%s geerntet: %s." % [label,", ".join(summary)]
 	if b.type == "Feld":
-		# The player sows the chosen crop again right away, if the seed can be paid.
 		b.sown = false
-		if sow(b): notice += " Neu gesät: %s (%d Münzen)." % [crop_of(b).label, crop_of(b).seed]
-		else: notice += " Für neues Saatgut fehlen Münzen."
+		b.tended = false
+	events.append({"type": "harvested", "bid": b.id, "goods": yield_items, "x": float(a.x), "y": float(a.y)})
+	if events.size() > Residents.MAX_EVENTS: events.pop_front()
 	if not lost.is_empty(): notice += " Lager voll: %s gingen verloren. Baue eine Vorratsscheune oder verkaufe Waren." % ", ".join(lost)
 	check_quests()
 	return true
@@ -868,8 +917,13 @@ func _step(delta: float) -> void:
 		if d.has("harvest"):
 			# Ripe or empty: ripe_time counts how long it has been waiting.
 			if resting(b): continue
-			if b.progress >= 1.0 or not b.get("sown", true):
+			if not b.get("sown", true):
 				b.ripe_time = float(b.get("ripe_time", 0.0)) + delta
+				continue
+			if b.progress >= 1.0:
+				# Spoiling runs in real time: the fast speeds do not shorten it.
+				b.ripe_time = float(b.get("ripe_time", 0.0)) + delta / maxf(1.0, speed)
+				if b.type != "Feld" and b.ripe_time >= ripe_window(b) * 2.0: _drop_fruit(b)
 				continue
 			b.progress = minf(1,b.progress + delta*growth_rate(b)/grow_time(b))
 			if b.progress > 0.999999: b.progress = 1.0
@@ -1001,7 +1055,8 @@ func serialize() -> Dictionary:
 	for c in buildings:
 		var b: Dictionary = buildings[c]
 		var row := {"x":c.x,"y":c.y,"type":b.type,"progress":b.progress,"working":b.working,"tier":b.tier,"paused":b.paused,"id":b.id,"supply":b.supply}
-		if b.has("sown"): row.sown = b.sown; row.tended = b.get("tended", false); row.crop = b.get("crop", "korn"); row.next_crop = b.get("next_crop", "korn"); row.ripe_time = b.get("ripe_time", 0.0)
+		if b.has("sown"): row.sown = b.sown; row.tended = b.get("tended", false); row.crop = b.get("crop", "korn"); row.next_crop = b.get("next_crop", "korn")
+		if DEFS[b.type].has("harvest"): row.ripe_time = b.get("ripe_time", 0.0)
 		if b.has("stock"): row.stock = b.stock
 		if b.has("picked"): row.picked = b.picked
 		rows.append(row)
@@ -1012,7 +1067,7 @@ static func _number(value: Variant, low: float, high: float) -> bool:
 
 func restore(data: Variant) -> bool:
 	# Validate into a temporary model. A bad file must not partially destroy a village.
-	if not data is Dictionary or not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]: return false
+	if not data is Dictionary or not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]: return false
 	if not data.get("resources") is Dictionary or not data.get("buildings") is Array: return false
 	var version := int(data.version)
 	var candidate = get_script().new()
@@ -1071,8 +1126,9 @@ func restore(data: Variant) -> bool:
 				if not CROPS.has(crop) or not CROPS.has(next_crop): return false
 				b.crop = crop
 				b.next_crop = next_crop
-				if not _number(row.get("ripe_time", 0.0), 0, 100000000): return false
-				b.ripe_time = float(row.get("ripe_time", 0.0))
+			if not _number(row.get("ripe_time", 0.0), 0, 100000000): return false
+			# Before version 11 ripe things kept: their time starts now.
+			if DEFS[b.type].has("harvest"): b.ripe_time = float(row.get("ripe_time", 0.0)) if version >= 11 else 0.0
 			if b.has("stock"): b.stock = int(row.get("stock", b.stock))
 			if row.has("picked"):
 				if not _number(row.picked, 0, 100000000): return false
@@ -1093,6 +1149,7 @@ func restore(data: Variant) -> bool:
 		# Migration from 0.2/0.3: add the forests and boulders the new
 		# woodcutters and stone collectors need, without blocking anything.
 		candidate.add_wilderness(false)
+	spoil_later = version < 11
 	expansion = candidate.expansion
 	contract_index = int(data.get("contract_index",0))
 	contract_time = float(data.get("contract_time",0))

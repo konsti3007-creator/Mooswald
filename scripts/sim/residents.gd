@@ -43,13 +43,12 @@ const ROCK_LOADS := 6
 const REST_TIME := 9.0
 const ENERGY_DRAIN := 1.0 / 240.0
 const MAX_EVENTS := 96
+const SOW_ROUND := 15.0  # seconds from one sown bed to the next, measured
 
 const STEPS := {
 	"wood": ["go_work", "draw", "chop", "stow", "pickup", "go_drop", "putdown"],
 	"stone": ["go_work", "draw", "mine", "stow", "pickup", "go_drop", "putdown"],
 	"plant": ["go_work", "plant"],
-	"reap": ["go_work", "reap", "go_drop", "putdown"],
-	"berries": ["go_work", "pick", "go_drop", "putdown"],
 	"sow": ["go_work", "sow"],
 	"tend": ["go_work", "water"],
 	"fetch": ["go_src", "pickup", "go_work", "putdown"],
@@ -61,15 +60,15 @@ const STEPS := {
 }
 const STEP_ANIM := {
 	"draw": "draw_tool", "stow": "stow_tool", "chop": "chop", "mine": "mine",
-	"plant": "plant", "reap": "reap", "pick": "pick", "sow": "sow",
+	"plant": "plant", "sow": "sow",
 	"water": "water", "pickup": "pickup", "putdown": "putdown", "rest": "rest",
 	"cast": "cast", "angle": "fish_wait", "reel": "reel",
 }
-const LOOPS := {"chop": HITS_TREE, "mine": HITS_ROCK, "reap": 3, "pick": 3, "sow": 3, "water": 2, "plant": 2}
+const LOOPS := {"chop": HITS_TREE, "mine": HITS_ROCK, "sow": 3, "water": 2, "plant": 2}
 const STATE_LABEL := {
 	"idle": "Ruht", "rest": "Erholt sich zu Hause", "stroll": "Schlendert",
 	"wood": "Holzfäller", "stone": "Steinsammler", "plant": "Pflanzt einen Baum",
-	"reap": "Erntet ein Beet", "berries": "Pflückt Früchte", "sow": "Sät aus",
+	"sow": "Sät aus",
 	"tend": "Gießt ein Beet", "fetch": "Holt Waren", "work": "Arbeitet", "fish": "Angelt",
 }
 const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "stone", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries", "saft": "jar"}
@@ -185,7 +184,7 @@ static func assign_jobs(v) -> void:
 			if a.distance_squared_to(at) < b.distance_squared_to(at): best = i
 		var r: Dictionary = free[best]
 		free.remove_at(best)
-		if not r.task.is_empty() and r.task.type in ["reap", "berries", "sow", "tend", "stroll", "idle"] and r.carry.is_empty():
+		if not r.task.is_empty() and r.task.type in ["sow", "tend", "stroll", "idle"] and r.carry.is_empty():
 			abort_task(v, r, "")
 		r.job = id
 
@@ -243,6 +242,9 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 
 static func choose_task(v, r: Dictionary) -> void:
 	if r.energy < 0.25 and _start(v, r, {"type": "rest"}): return
+	# Sowing goes first: an empty bed calls whoever has just finished a piece
+	# of work, fixed workplace or not.
+	if _job_fields(v, r, true): return
 	if r.job >= 0:
 		var a: Vector2i = v.anchor_of(r.job)
 		if a.x >= 0:
@@ -479,29 +481,26 @@ static func _job_workshop(v, r: Dictionary, a: Vector2i, b: Dictionary) -> bool:
 		task.src_y = spot[1].y
 	return _start(v, r, task)
 
-## Upgraded beds give more: ask for the real amount.
-static func _harvest_fits(v, b: Dictionary) -> bool:
-	var goods: Dictionary = v.harvest_yield(b)
-	var main_good: String = goods.keys()[0]
-	return v.has_space(main_good, int(goods[main_good]))
+## Bed that waits for seed: harvested or withered.
+static func wants_seed(v, b: Dictionary) -> bool:
+	return b.type == "Feld" and (not b.sown or v.withered(b))
 
-static func _job_fields(v, r: Dictionary) -> bool:
+static func seed_price(v, b: Dictionary) -> int:
+	return v.CROPS.get(b.get("next_crop", "korn"), v.CROPS.korn).seed
+
+## Sowing and watering. The harvest belongs to the player.
+static func _job_fields(v, r: Dictionary, only_sow := false) -> bool:
 	var best: Array = []
 	for c in v.buildings:
 		var b: Dictionary = v.buildings[c]
 		var kind := ""
 		if b.type == "Feld":
-			if b.progress >= 1.0 and b.sown:
-				if _harvest_fits(v, b): kind = "reap"
-			elif not b.sown:
-				if v.afford({"muenzen": v.CROPS.get(b.get("next_crop", "korn"), v.CROPS.korn).seed}): kind = "sow"
-			elif not b.get("tended", false) and b.progress < 0.7: kind = "tend"
-		elif v.DEFS[b.type].has("harvest") and v.is_ripe(b) and _harvest_fits(v, b):
-			kind = "berries"
+			if wants_seed(v, b):
+				if v.afford({"muenzen": seed_price(v, b)}): kind = "sow"
+			elif not only_sow and not b.get("tended", false) and b.progress < 0.7: kind = "tend"
 		if kind == "" or b.paused or v.reserved.has("b%d" % b.id): continue
-		var priority: float = {"reap": 0.0, "berries": 0.0, "sow": 6.0, "tend": 14.0}[kind]
 		# Who waits long gets its turn, or the middle of a large field is forgotten.
-		var score := sqrt(_dist2(r, c)) + priority - minf(20.0, float(b.get("ripe_time", 0.0)) * 0.1)
+		var score := sqrt(_dist2(r, c)) + (14.0 if kind == "tend" else 0.0) - minf(20.0, float(b.get("ripe_time", 0.0)) * 0.1)
 		if not best.is_empty() and score >= best[0]: continue
 		var spot := work_spot(v, r, c)
 		if spot.is_empty(): continue
@@ -509,9 +508,6 @@ static func _job_fields(v, r: Dictionary) -> bool:
 	if best.is_empty(): return false
 	var field: Dictionary = v.buildings[best[1]]
 	var task := {"type": best[3], "target": field.id}
-	if best[3] == "reap":
-		task.anim = "reap" if v.crop_of(field).anim == "reap" else "plant"
-		task.tool = "sickle" if task.anim == "reap" else "trowel"
 	if best[3] == "tend": task.tool = "can"
 	v.reserved["b%d" % field.id] = r.id
 	_reserve_spot(v, r, task, best[2])
@@ -624,39 +620,16 @@ static func _move(v, r: Dictionary, target: Vector2, dt: float) -> bool:
 			if rescue.x < 0: return false
 			r.x = float(rescue.x)
 			r.y = float(rescue.y)
-			here = rescue
 			pos = Vector2(r.x, r.y)
-		var goal := Vector2i(roundi(target.x), roundi(target.y))
-		var path: Array = []
-		if goal != here:
-			if not Nav.reachable(v, here, goal):
-				r.task.goal_x = -2.0
-				return _fail_path(v, r)
-			path = Nav.waypoints(v, here, goal)
-			if path.is_empty(): return _fail_path(v, r)
-			# Skip the goal cell centre only if the straight line from the
-			# previous waypoint to the exact spot touches free cells only.
-			var prev: Vector2 = path[path.size() - 2] if path.size() >= 2 else pos
-			if _segment_free(v, prev, target): path.pop_back()
-			# Leave a work spot (off the cell centre) via the centre if the
-			# direct line would clip a blocked corner.
-			if not path.is_empty() and not _segment_free(v, pos, path[0]): path.push_front(Vector2(here))
-		if not path.is_empty() or _segment_free(v, pos, target):
-			path.append(target)
-		else:
-			path = [Vector2(here), target]
-		r.path = path
+		r.path = _plan_path(v, pos, target)
+		if r.path.is_empty(): return _fail_path(v, r)
 		t.goal_x = target.x
 		t.goal_y = target.y
-	var carrying: bool = not r.carry.is_empty() or r.item in ["logs", "stone", "sack", "planks"]
 	var budget := dt
 	while budget > 0.0 and not r.path.is_empty():
 		var next: Vector2 = r.path[0]
 		var cell := _cell(r)
-		var speed := SPEED_ROAD if v.has_road(cell) else SPEED_MEADOW
-		if carrying and not Progress.donkeys(v): speed *= CARRY_FACTOR
-		if Society.researched(v, "karren"): speed *= 1.15
-		if Society.researched(v, "pflaster"): speed *= 1.1
+		var speed := _speed(v, r, cell)
 		var seg := next - pos
 		var length := seg.length()
 		var reach := speed * budget
@@ -671,6 +644,123 @@ static func _move(v, r: Dictionary, target: Vector2, dt: float) -> bool:
 			pos = np
 			budget = 0.0
 	return r.path.is_empty()
+
+static func _speed(v, r: Dictionary, cell: Vector2i) -> float:
+	var speed := SPEED_ROAD if v.has_road(cell) else SPEED_MEADOW
+	var carrying: bool = not r.carry.is_empty() or r.item in ["logs", "stone", "sack", "planks"]
+	if carrying and not Progress.donkeys(v): speed *= CARRY_FACTOR
+	if Society.researched(v, "karren"): speed *= 1.15
+	if Society.researched(v, "pflaster"): speed *= 1.1
+	return speed
+
+## Waypoints from a position to the exact spot, empty without a way.
+static func _plan_path(v, pos: Vector2, target: Vector2) -> Array:
+	var here := Vector2i(roundi(pos.x), roundi(pos.y))
+	var goal := Vector2i(roundi(target.x), roundi(target.y))
+	var path: Array = []
+	if goal != here:
+		if not Nav.reachable(v, here, goal): return []
+		path = Nav.waypoints(v, here, goal)
+		if path.is_empty(): return []
+		# Skip the goal cell centre only if the straight line from the
+		# previous waypoint to the exact spot touches free cells only.
+		var prev: Vector2 = path[path.size() - 2] if path.size() >= 2 else pos
+		if _segment_free(v, prev, target): path.pop_back()
+		# Leave a work spot (off the cell centre) via the centre if the
+		# direct line would clip a blocked corner.
+		if not path.is_empty() and not _segment_free(v, pos, path[0]): path.push_front(Vector2(here))
+	if not path.is_empty() or _segment_free(v, pos, target): path.append(target)
+	else: path = [Vector2(here), target]
+	return path
+
+## Seconds (at normal speed) a woodling needs for a path.
+static func _path_time(v, r: Dictionary, path: Array) -> float:
+	var time := 0.0
+	var pos := Vector2(r.x, r.y)
+	for next in path:
+		var n := maxi(1, ceili(pos.distance_to(next) * 8.0))
+		var piece := pos.distance_to(next) / n
+		for i in range(n):
+			var p: Vector2 = pos.lerp(next, (i + 0.5) / n)
+			time += piece / _speed(v, r, Vector2i(roundi(p.x), roundi(p.y)))
+		pos = next
+	return time / (HUNGRY_FACTOR if v.hungry else 1.0)
+
+## Seconds until a woodling on its way to work arrives there.
+static func arrival(v, r: Dictionary) -> float:
+	var t: Dictionary = r.task
+	if t.is_empty() or STEPS[t.type][mini(int(t.step), STEPS[t.type].size() - 1)] != "go_work": return 0.0
+	var path: Array = r.path
+	if path.is_empty(): path = _plan_path(v, Vector2(r.x, r.y), Vector2(t.spot_x, t.spot_y))
+	return _path_time(v, r, path)
+
+## Rough seconds until a woodling has finished its piece of work, INF if
+## that cannot be said.
+static func _free_in(v, r: Dictionary) -> float:
+	var t: Dictionary = r.task
+	if r.trapped or r.energy < 0.25: return INF
+	if t.is_empty(): return maxf(0.0, r.think)
+	var steps: Array = STEPS[t.type]
+	var time := 0.0
+	var at := Vector2(r.x, r.y)
+	for i in range(int(t.step), steps.size()):
+		var name: String = steps[i]
+		var now: bool = i == int(t.step)
+		if name.begins_with("go_"):
+			var goal := at
+			if name == "go_work": goal = Vector2(t.spot_x, t.spot_y)
+			elif name == "go_src": goal = Vector2(t.src_x, t.src_y)
+			elif name == "go_drop" and t.has("drop_x"): goal = Vector2(t.drop_x, t.drop_y)
+			elif name == "go_drop" and t.has("drop"): goal = Vector2(v.anchor_of(t.drop))
+			elif name == "go_home": goal = Vector2(v.anchor_of(r.home))
+			time += _path_time(v, r, r.path) if now and not r.path.is_empty() else at.distance_to(goal) / 0.65
+			at = goal
+		elif name == "idle": time += maxf(0.0, t.get("time", 3.0) - (r.at if now else 0.0))
+		elif name == "rest": time += maxf(0.0, REST_TIME - (r.at if now else 0.0))
+		elif name == "work":
+			var b: Dictionary = v.building_by_id(t.target)
+			if b.is_empty() or v.input_of(b.type).is_empty(): return INF
+			time += (1.0 - float(b.progress) + int(b.supply)) * float(v.DEFS[b.type].duration)
+		else:
+			var loops: int = int(t.get("loops", 3)) if name == "angle" else HITS_FACE if t.get("face", false) and name == "mine" else int(LOOPS.get(name, 1))
+			time += maxf(0.0, AnimDefs.length(STEP_ANIM[name]) * loops - (r.at if now else 0.0))
+	return time
+
+## Why an empty bed is still empty. kind: "" (nothing to sow), "coming" and
+## "sowing" (who, time), "coins" (missing), "no_way", "nobody" (no woodlings),
+## "busy" (time = rough estimate until somebody is there, INF = unknown).
+static func sowing(v, b: Dictionary) -> Dictionary:
+	if b.is_empty() or not wants_seed(v, b): return {"kind": ""}
+	var rid: int = v.reserved.get("b%d" % b.id, -1)
+	for r in v.residents:
+		if r.id != rid or r.task.get("type", "") != "sow": continue
+		if int(r.task.step) == 0: return {"kind": "coming", "who": r, "time": arrival(v, r)}
+		return {"kind": "sowing", "who": r, "time": maxf(0.0, AnimDefs.length("sow") * LOOPS.sow - r.at)}
+	var missing: int = seed_price(v, b) - int(v.resources.muenzen)
+	if missing > 0: return {"kind": "coins", "missing": missing}
+	if v.residents.is_empty(): return {"kind": "nobody"}
+	var a: Vector2i = v.anchor_of(b.id)
+	var cells: Array = v.work_cells(a)
+	var wait := INF
+	var way := false
+	# Beds that wait longer get their turn first.
+	var ahead := 0
+	for other in v.buildings.values():
+		if other.type != "Feld" or other.id == b.id or not wants_seed(v, other) or v.reserved.has("b%d" % other.id): continue
+		var longer: float = float(other.get("ripe_time", 0.0)) - float(b.get("ripe_time", 0.0))
+		if longer > 0.0 or (longer == 0.0 and other.id < b.id): ahead += 1
+	var hands := 0
+	for r in v.residents:
+		if r.trapped: continue
+		var here := _cell(r)
+		var near := INF
+		for c in cells:
+			if Nav.reachable(v, here, c): near = minf(near, Vector2(c).distance_to(Vector2(r.x, r.y)))
+		if near == INF: continue
+		way = true
+		hands += 1
+		wait = minf(wait, _free_in(v, r) + near / 0.65)
+	return {"kind": "busy", "time": wait + ahead / maxi(1, hands) * SOW_ROUND} if way else {"kind": "no_way"}
 
 static func _segment_free(v, a: Vector2, b: Vector2) -> bool:
 	var steps := int(ceil(a.distance_to(b) * 8.0)) + 1
@@ -720,17 +810,8 @@ static func _begin_step(v, r: Dictionary) -> void:
 	var steps: Array = STEPS[t.type]
 	if t.step >= steps.size(): return
 	var name: String = steps[t.step]
-	if name == "reap" and t.type == "reap":
-		# The crop decides: sickle (grain, cabbage, flax ...) or digging.
-		r.anim = t.get("anim", "reap")
-		r.at = 0.0
-		r.ev = -1.0
-	elif STEP_ANIM.has(name):
+	if STEP_ANIM.has(name):
 		r.anim = STEP_ANIM[name]
-		r.at = 0.0
-		r.ev = -1.0
-	elif name == "reap" and t.type == "reap":
-		r.anim = t.get("anim", "reap")
 		r.at = 0.0
 		r.ev = -1.0
 	elif name == "work":
@@ -753,7 +834,7 @@ static func _focus(v, r: Dictionary) -> Vector2:
 	if t.has("cell") and not (name == "putdown" and t.has("drop_face")): return Vector2(t.cell[0], t.cell[1])
 	if name in ["putdown"] and t.has("drop_face"): id = t.drop_face[0]
 	if name == "pickup" and t.type == "fetch" and t.has("src"): id = t.src
-	if name in ["putdown"] and t.type in ["reap", "berries", "wood", "stone"] and not t.has("drop_face"): return Vector2(r.x, r.y) + Vector2(0.5, 0.5)
+	if name in ["putdown"] and t.type in ["wood", "stone"] and not t.has("drop_face"): return Vector2(r.x, r.y) + Vector2(0.5, 0.5)
 	var a: Vector2i = v.anchor_of(id)
 	if a.x < 0: return Vector2(r.x, r.y) + Vector2(0.5, 0.5)
 	var size: Vector2i = v.DEFS[v.buildings[a].type].size
@@ -811,8 +892,6 @@ static func _emit(v, kind: String, r: Dictionary, data := {}) -> void:
 static func _event(v, r: Dictionary, step_name: String, event: String, pass_index: int, loops: int) -> void:
 	var t: Dictionary = r.task
 	var last := pass_index >= loops - 1
-	# Digging crops (kneeling with a trowel) completes like a sickle cut.
-	if t.type == "reap" and event == "plant": event = "cut"
 	match event:
 		"cast":
 			var fx := _focus(v, r)
@@ -900,20 +979,12 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 				v.receive(goods)
 				_emit(v, "handover", r, {"goods": goods, "tx": fx.x, "ty": fx.y})
 			r.item = ""
-		"cut", "drop_in":
-			var fx := _focus(v, r)
-			_emit(v, event, r, {"tx": fx.x, "ty": fx.y, "bid": t.target})
-			if t.type == "berries": r.item = "basket"
-			if last: _complete_harvest(v, r)
-		"pluck":
-			var fx := _focus(v, r)
-			_emit(v, "pluck", r, {"tx": fx.x, "ty": fx.y, "bid": t.target})
 		"sow":
 			var fx := _focus(v, r)
 			_emit(v, "sow", r, {"tx": fx.x, "ty": fx.y})
 			if last:
 				var b: Dictionary = v.building_by_id(t.target)
-				if not b.is_empty() and not b.sown: v.sow(b)
+				if not b.is_empty() and wants_seed(v, b): v.sow(b)
 				v.reserved.erase("b%d" % t.target)
 		"water":
 			var fx := _focus(v, r)
@@ -932,24 +1003,6 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 					var tree: Dictionary = v.buildings[c]
 					tree.stock = 0
 					tree.progress = 0.08
-
-static func _complete_harvest(v, r: Dictionary) -> void:
-	var t: Dictionary = r.task
-	var b: Dictionary = v.building_by_id(t.target)
-	v.reserved.erase("b%d" % t.target)
-	if b.is_empty() or b.progress < 1.0:
-		# Harvested meanwhile by hand or removed: nothing to carry.
-		abort_task(v, r, "")
-		return
-	var goods: Dictionary = v.harvest_yield(b)
-	b.progress = 0.0
-	b.ripe_time = 0.0
-	if b.type == "Feld":
-		b.sown = false
-		b.tended = false
-	r.carry = goods
-	r.item = ITEM_FOR.get(goods.keys()[0], "basket_grain")
-	_emit(v, "harvested", r, {"bid": b.id, "goods": goods})
 
 ## Workshop work: the worker stands at the building and works while the
 ## building has a cycle running or supply waiting.
@@ -1047,7 +1100,7 @@ static func _revalidate(v, r: Dictionary) -> void:
 			# Walk again if the action had not finished yet.
 			var go := steps.find("go_work")
 			if go >= 0 and t.step > go and t.step < steps.size() and not steps[t.step].begins_with("go_"):
-				if steps[t.step] in ["work", "chop", "mine", "reap", "pick", "sow", "water", "draw"]:
+				if steps[t.step] in ["work", "chop", "mine", "sow", "water", "draw"]:
 					t.step = go
 					_begin_step(v, r)
 	t.erase("home_x")
@@ -1093,6 +1146,11 @@ static func restore(v, rows: Variant) -> void:
 			if not v.INITIAL.has(k) or not (amount is int or amount is float) or amount < 0 or amount > 100000: carry_ok = false
 			else: carry[k] = int(amount)
 		if not carry_ok: continue
+		# Older versions: a woodling on its way back from the harvest hands it over.
+		if task.is_empty() and not carry.is_empty():
+			v.receive(carry, true)
+			carry = {}
+			row.item = ""
 		if not task.is_empty(): task.step = int(task.step)
 		for key in ["target", "drop", "src", "hits", "cycles", "passes"]:
 			if task.has(key): task[key] = int(task[key])
@@ -1117,6 +1175,6 @@ static func rebuild_reservations(v) -> void:
 		if t.is_empty(): continue
 		if t.has("spot_cell"): v.reserved["c%d,%d" % [int(t.spot_cell[0]), int(t.spot_cell[1])]] = r.id
 		if t.type in ["wood", "stone"] and not t.get("face", false) and r.carry.is_empty() and t.has("target"): v.reserved["b%d" % int(t.target)] = r.id
-		if t.type in ["reap", "berries", "sow", "tend"] and r.carry.is_empty() and t.has("target"): v.reserved["b%d" % int(t.target)] = r.id
+		if t.type in ["sow", "tend"] and r.carry.is_empty() and t.has("target"): v.reserved["b%d" % int(t.target)] = r.id
 		if t.type == "fetch" and t.has("target"): v.reserved["f%d" % int(t.target)] = r.id
 		if t.type == "plant" and t.has("cell"): v.reserved["p%d,%d" % [int(t.cell[0]), int(t.cell[1])]] = r.id

@@ -21,7 +21,7 @@
 ## Bewusst getroffene Entscheidungen (offene Fragen aus PLAN.md, Abschnitt 11)
 
 1. Grafiken: Alle Gebäude haben inzwischen eigene gemalte Bilder (siehe [ART.md](ART.md)).
-2. Verderben: überreif = halber Ertrag, nie Totalverlust.
+2. Verderben in echter Zeit (Entscheidung des Besitzers, Dezember 2026): frisch, dann halber Ertrag, dann verwelkt oder abgefallen.
 3. Unterhalt: 1 Münze je laufendem Betrieb und Dorftag, erst ab Rathaus; nie Schulden durch Unterhalt.
 4. Überschuldung: nur Einschränkungen (keine neuen Kredite, Werkstätten −10 %, Pfändung entbehrlicher Waren zum halben Preis). Kein Verlust von Gebäuden, kein Spielende.
 5. Hoftiere nur mit Produkten.

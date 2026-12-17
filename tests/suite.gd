@@ -68,7 +68,8 @@ func economy() -> void:
  verify(m.harvest(Vector2i(1,1)),"Ripe crop harvested")
  verify(m.resources.getreide == 6,"Crop yield")
  verify(not m.notice.contains("Lager voll"),"No store warning while there is room")
- verify(not m.harvest(Vector2i(1,1)),"No double harvest")
+ verify(not m.buildings[Vector2i(1,1)].sown,"The harvested bed waits for new seed")
+ verify(m.harvest(Vector2i(1,1)) and m.resources.getreide == 6 and not m.harvest(Vector2i(1,1)),"No double harvest")
  # A full store swallows the harvest: the player is told so.
  var full = Model.new()
  full.insert(Vector2i(1,1),"Feld")

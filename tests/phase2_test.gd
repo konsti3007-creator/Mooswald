@@ -80,14 +80,8 @@ func crops() -> void:
 	verify(m.resources.muenzen <= 100 - Model.CROPS.karotten.seed, "Seed costs coins")
 	bed.progress = 1.0
 	var start: int = m.resources.karotten
-	var dug := false
-	for i in range(500):
-		m.tick(0.1)
-		m.events.clear()
-		for r in m.residents:
-			if r.anim == "plant" and r.task.get("type", "") == "reap": dug = true
-		if m.resources.karotten > start: break
-	verify(dug, "Carrots are dug out kneeling, not cut with the sickle")
+	m.harvest(Vector2i(8,6))
+	run(m, 30.0)
 	verify(m.resources.karotten == start + int(Model.CROPS.karotten.harvest.karotten), "Carrot harvest delivered once")
 	# Overripe: half yield, never nothing.
 	var o = Model.new()

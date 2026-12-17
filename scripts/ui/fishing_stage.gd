@@ -311,8 +311,7 @@ func _draw_float(p: Vector2, dip: float) -> void:
 ## Upright gauge beside the woodling: green is good, red tears the line.
 func _draw_tension(font: Font) -> void:
 	var bar := Rect2(942, 420, 34, 250)
-	overlay.draw_rect(bar.grow(7), PAPER)
-	overlay.draw_rect(bar.grow(7), INK, false, 3.0)
+	card(bar.grow(9))
 	for i in range(25):
 		var t := (i + 0.5) / 25.0
 		var col := Color("7fb04a") if t < 0.62 else (Color("e8b23a") if t < 0.84 else Color("d0452f"))
@@ -324,8 +323,7 @@ func _draw_tension(font: Font) -> void:
 	overlay.draw_string(font, Vector2(890, 404), "Schnur", HORIZONTAL_ALIGNMENT_CENTER, 138, 20, PAPER)
 	# The way to the jetty.
 	var way := Rect2(1010, 644, 190, 18)
-	overlay.draw_rect(way.grow(5), PAPER)
-	overlay.draw_rect(way.grow(5), INK, false, 3.0)
+	trough(way)
 	overlay.draw_rect(Rect2(way.position, Vector2(way.size.x * (1.0 - game.distance), way.size.y)), Color("4f9fb0"))
 	overlay.draw_string_outline(font, Vector2(1010, 630), "Herangeholt", HORIZONTAL_ALIGNMENT_CENTER, 190, 18, 8, INK)
 	overlay.draw_string(font, Vector2(1010, 630), "Herangeholt", HORIZONTAL_ALIGNMENT_CENTER, 190, 18, PAPER)
@@ -335,8 +333,7 @@ func _draw_catch(font: Font) -> void:
 	var pay: Dictionary = haul[-1]
 	var rise := ease(minf(1.0, game.timer / 0.45), 0.3)
 	var box := Rect2(392, lerpf(330, 170, rise), 560, 330)
-	overlay.draw_rect(box, PAPER)
-	overlay.draw_rect(box, INK, false, 4.0)
+	card(box)
 	if pictures[f.kind] != null:
 		var portrait: Texture2D = pictures[f.kind]
 		# Large fish fill the card, small ones look small.

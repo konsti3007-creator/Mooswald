@@ -85,6 +85,8 @@ func road() -> void:
 			return
 
 func bot_turn() -> void:
+	# The harvest is the player's own work: a look at the beds every half minute.
+	if int(v.elapsed) % 30 < 2: v.harvest_all()
 	v.gather()
 	v.deliver()
 	# Workers first: every workplace needs a woodling.

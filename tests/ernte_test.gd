@@ -64,25 +64,26 @@ func crops() -> void:
 		verify(v.harvest(at), "%s: ripe bed can be harvested" % key)
 		verify(v.notice.begins_with(crop.label + " geerntet"), "%s: message names the crop" % key)
 		for good in crop.harvest:
-			var seed: int = crop.seed if good == "muenzen" else 0
-			verify(v.resources[good] == before[good] + crop.harvest[good] - seed, "%s: full harvest of %s" % [key, good])
-		# The same once more by a woodling.
+			verify(v.resources[good] == before[good] + crop.harvest[good], "%s: full harvest of %s" % [key, good])
+		verify(not bed.sown, "%s: the harvested bed is empty" % key)
+		# A woodling sows, but the harvest waits for the player.
 		var w = village()
 		w.insert(Vector2i(4, 4), "Haus")
 		w.place(at, "Feld")
 		w.buildings[at].next_crop = key
 		var main_good: String = crop.harvest.keys()[0]
 		var start: int = w.resources[main_good]
-		for i in range(2500):
-			# Nobody waits an hour here: the second half of the growing is skipped.
-			if w.buildings[at].sown and w.buildings[at].progress < 1.0 and i > 1200: w.buildings[at].progress = 1.0
+		for i in range(900):
 			w.tick(0.1)
-			if w.resources[main_good] > start: break
-		verify(w.resources[main_good] == start + int(crop.harvest[main_good]), "%s: a woodling sows, harvests and delivers" % key)
+			if w.buildings[at].sown: break
+		verify(w.buildings[at].sown and w.buildings[at].crop == key, "%s: a woodling sows" % key)
+		w.buildings[at].progress = 1.0
+		w.tick(60.0)
+		verify(w.resources[main_good] == start and w.buildings[at].progress == 1.0, "%s: nobody but the player harvests" % key)
 
 func fields() -> void:
 	for n in [3, 5]:
-		for kind in ["Feld", "Beeren"]:
+		for kind in ["Feld"]:
 			var v = village()
 			for i in range(4): v.insert(Vector2i(2 + i * 3, 2), "Haus")
 			for y in range(n):
@@ -91,37 +92,23 @@ func fields() -> void:
 			var seen := {}
 			for i in range(6000):
 				v.tick(0.1)
-				v.resources.getreide = 0
-				v.resources.beeren = 0
-				for e in v.events: if e.type == "harvested": seen[e.bid] = true
+				for b in v.buildings.values(): if b.type == "Feld" and b.sown: seen[b.id] = true
 				v.events.clear()
 				if seen.size() == n * n: break
-			verify(seen.size() == n * n, "%d x %d %s: every single one is harvested (%d)" % [n, n, kind, seen.size()])
+			verify(seen.size() == n * n, "%d x %d %s: every single one is sown (%d)" % [n, n, kind, seen.size()])
 			for r in v.residents: verify(v.walkable(Vector2i(roundi(r.x), roundi(r.y))), "Nobody is stuck inside the field")
 
 func stores() -> void:
-	# An upgraded bed gives 18 grain: nobody cuts it while only 10 fit.
+	# An upgraded bed gives 18 grain, only 10 fit.
 	var v = village()
 	v.insert(Vector2i(4, 4), "Haus")
 	v.insert(Vector2i(8, 6), "Feld", 1.0)
 	var bed: Dictionary = v.buildings[Vector2i(8, 6)]
 	bed.tier = 3
 	v.resources.getreide = v.capacity("getreide") - 10
-	v.tick(40.0)
-	verify(bed.progress == 1.0, "A harvest that does not fit stays on the bed")
 	verify(not v.harvest_all() and bed.progress == 1.0 and v.notice.contains("Kein Platz"), "The harvest button keeps it too and says why")
 	v.resources.getreide = 0
-	for i in range(400):
-		v.tick(0.1)
-		if v.resources.getreide > 0: break
-	verify(v.resources.getreide == 18, "With room again the whole harvest arrives")
-	# Ripe beds keep the full harvest for at least a minute.
-	var o = village()
-	o.insert(Vector2i(8, 6), "Feld", 1.0)
-	o.tick(59.0)
-	verify(not o.overripe(o.buildings[Vector2i(8, 6)]), "Grain waits a minute for the player")
-	o.tick(2.0)
-	verify(o.overripe(o.buildings[Vector2i(8, 6)]) and o.harvest_yield(o.buildings[Vector2i(8, 6)]).getreide == 3, "After that it is overripe")
+	verify(v.harvest_all() and v.resources.getreide == 18, "With room again the whole harvest arrives")
 
 func by_hand() -> void:
 	var v = village()
@@ -132,7 +119,7 @@ func by_hand() -> void:
 	bed.next_crop = "kuerbis"
 	verify(v.harvest_all() and v.resources.getreide >= 18 and v.resources.beeren >= 5, "All ripe beds at once")
 	verify(v.notice.contains("4 geerntet") and v.notice.contains("18 Korn"), "One message sums up the harvest")
-	verify(bed.crop == "kuerbis" and bed.sown and bed.progress == 0.0, "The chosen crop follows")
+	verify(not bed.sown and bed.progress == 0.0 and v.harvest(Vector2i(5, 6)) and bed.crop == "kuerbis", "The chosen crop follows")
 	verify(v.buildings[Vector2i(6, 8)].progress == 0.5, "Growing beds are left alone")
 	verify(not v.harvest_all(), "Nothing ripe, nothing harvested")
 	# Without coins for the seed the bed stays empty instead of growing for free.
@@ -141,7 +128,7 @@ func by_hand() -> void:
 	bed.next_crop = "sonnenblumen"
 	bed.crop = "flachs"
 	v.harvest(Vector2i(5, 6))
-	verify(not bed.sown and v.notice.contains("fehlen Münzen"), "No seed without coins")
+	verify(not v.harvest(Vector2i(5, 6)) and not bed.sown and v.notice.contains("fehlen Münzen"), "No seed without coins")
 	v.tick(5.0)
 	verify(bed.progress == 0.0, "An empty bed does not grow")
 
@@ -154,26 +141,26 @@ func saving() -> void:
 	verify(again.restore(JSON.parse_string(JSON.stringify(v.serialize()))), "A growing bed can be saved")
 	verify(absf(again.time_left(again.buildings[Vector2i(8, 6)]) - v.time_left(v.buildings[Vector2i(8, 6)])) < 0.01, "The remaining time survives saving")
 
-## Closed game: beds catch up on real time, nothing spoils, broken stamps do no harm.
+## Closed game: beds catch up on real time (spoiling: saat_test.gd), broken stamps do no harm.
 func offline() -> void:
 	var v = village()
 	for x in [8, 9, 10]: v.insert(Vector2i(x, 6), "Feld")
 	v.insert(Vector2i(11, 6), "Beeren")
 	v.buildings[Vector2i(9, 6)].crop = "kuerbis"
 	v.buildings[Vector2i(10, 6)].sown = false
-	verify(v.grow_offline(1200.0) == 2, "Corn and berries ripen in 20 minutes")
+	verify(v.grow_offline(300.0).ripe == 2, "Corn and berries ripen in five minutes")
+	v.grow_offline(900.0)
 	var pumpkin: float = v.buildings[Vector2i(9, 6)].progress
 	verify(pumpkin > 0.2 and pumpkin < 0.6, "Pumpkins are still growing (%.2f)" % pumpkin)
 	verify(v.buildings[Vector2i(10, 6)].progress == 0.0, "An empty bed stays empty")
-	v.grow_offline(86400.0 * 20.0)
-	verify(v.buildings[Vector2i(9, 6)].progress == 1.0 and not v.overripe(v.buildings[Vector2i(8, 6)]), "Nothing is overripe after weeks")
-	verify(v.grow_offline(-500.0) == 0, "Negative time changes nothing")
+	v.grow_offline(-500.0)
+	verify(v.buildings[Vector2i(9, 6)].progress == pumpkin, "Negative time changes nothing")
 	for k in Model.CROPS:
 		v.buildings[Vector2i(8, 6)].crop = k
 		v.buildings[Vector2i(8, 6)].tier = 3
 		verify(v.harvest_yield(v.buildings[Vector2i(8, 6)]).values()[0] <= Model.BASE_STORAGE, "A full-grown bed of %s fits into an empty store" % k)
 
-## Fruit trees: bear again and again, keep growing offline, never spoil; wild
+## Fruit trees: bear again and again, keep growing offline, rest in winter; wild
 ## apple trees give their apples once a year.
 func orchard() -> void:
 	for kind in ["Apfelbaum", "Kirschbaum", "Pflaumenbaum"]:
@@ -185,21 +172,14 @@ func orchard() -> void:
 		verify(v.place(at, kind), "%s can be planted" % kind)
 		var tree: Dictionary = v.buildings[at]
 		verify(not v.harvest(at) and v.resources[good] == 0, "%s bears nothing at first" % kind)
-		verify(v.grow_offline(d.duration * 0.9) == 0 and v.grow_offline(d.duration * 0.2) == 1, "%s ripens while the game is closed" % kind)
+		verify(v.grow_offline(d.duration * 0.9).ripe == 0 and v.grow_offline(d.duration * 0.2).ripe == 1, "%s ripens while the game is closed" % kind)
 		v.tick(1.0)
-		tree.ripe_time = d.duration * 5.0
 		for round in range(2):
 			tree.progress = 1.0
 			verify(v.harvest(at) and v.resources[good] == int(d.harvest[good]) * (round + 1) and tree.progress == 0.0, "%s: full harvest again and again" % kind)
 		tree.tier = 3
 		verify(v.harvest_yield(tree)[good] <= Model.BASE_STORAGE, "%s: the largest harvest fits into an empty store" % kind)
 		tree.tier = 1
-		tree.progress = 1.0
-		v.insert(Vector2i(4, 6), "Haus")
-		for i in range(900):
-			v.tick(0.1)
-			if v.resources[good] > int(d.harvest[good]) * 2: break
-		verify(v.resources[good] == int(d.harvest[good]) * 3, "%s: a woodling picks and delivers" % kind)
 		# Winter: nothing grows, shows or can be picked; spring goes on.
 		v = village()
 		v.insert(at, kind)
@@ -208,7 +188,7 @@ func orchard() -> void:
 		v.elapsed = Model.SEASON_LENGTH * 3 + 1.0
 		tree.progress = 0.5
 		for i in range(600): v.tick(0.1)
-		verify(tree.progress == 0.5 and v.grow_offline(99999.0) == 0 and tree.progress == 0.5, "%s: nothing grows in winter" % kind)
+		verify(tree.progress == 0.5 and v.grow_offline(99999.0).ripe == 0 and tree.progress == 0.5, "%s: nothing grows in winter" % kind)
 		tree.progress = 1.0
 		for i in range(900): v.tick(0.1)
 		v.harvest_all()
@@ -274,12 +254,13 @@ func click_harvest() -> void:
 	await _click(game, Vector2i(16, 10))
 	verify(v.resources.kirschen == 20, "One click picks the ripe cherry tree")
 	await _click(game, Vector2i(8, 6))
-	verify(v.resources.getreide > grain and bed.progress == 0.0 and bed.sown, "One click harvests the ripe bed")
+	verify(v.resources.getreide > grain and bed.progress == 0.0 and not bed.sown, "One click harvests the ripe bed")
 	other.sown = false
 	await _click(game, Vector2i(12, 6))
 	verify(not other.sown, "First click on an empty bed lets you choose the crop")
 	await _click(game, Vector2i(12, 6))
 	verify(other.sown, "Second click sows")
+	bed.sown = true
 	bed.progress = 1.0
 	v.resources.getreide = v.capacity("getreide")
 	await _click(game, Vector2i(8, 6))
@@ -287,6 +268,7 @@ func click_harvest() -> void:
 	# Saving and returning half an hour later.
 	v.resources.getreide = 0
 	bed.progress = 0.0
+	bed.crop = "tomaten"
 	game.village.notice = ""
 	game._welcome_back(Time.get_unix_time_from_system() - 1800.0)
 	verify(bed.progress == 1.0 and v.notice.contains("30 Min."), "Back after 30 minutes: " + v.notice)
@@ -352,7 +334,7 @@ func real_clock() -> void:
 	while bed.progress < 1.0 and Time.get_ticks_msec() - start < 15000: await process_frame
 	var took := (Time.get_ticks_msec() - start) / 1000.0
 	verify(absf(took - 5.0) < 0.5, "Five seconds on the sign took %.2f s on the clock" % took)
-	verify(game.harvest_text(bed) == "Korn: reif!", "Sign when ripe: " + game.harvest_text(bed))
+	verify(game.harvest_text(bed) == "Korn: reif, noch 10:00 frisch", "Sign when ripe: " + game.harvest_text(bed))
 	v.speed = 4
 	bed.progress = 0.0
 	verify(game.harvest_text(bed) == "Korn: reif in 0:06", "Fourfold speed shows the shorter wait")
