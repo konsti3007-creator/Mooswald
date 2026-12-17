@@ -4,6 +4,8 @@
 # Ergebnis: assets/painted/waldling/<nr>.png, 960 x 480: Reihe 1 Koepfe, Reihe 2
 # Rumpf (je 192 x 192, Blick: vorn, schraeg, Seite, schraeg hinten, hinten, alle
 # nach links), Reihe 3 (96 x 96): fuenf Stiefel, Unterarm, Aermel, Hosenbein.
+# Blatt 0 bis 4: umgefaerbte Kleidung, ab 5: gemalte Kostueme der besonderen Bewohner.
+# Mit "vorlage" entstehen stattdessen die Vorbilder fuer deren Bilder (bildplan.tsv, 23).
 import os, re, sys
 import numpy as np
 from PIL import Image
@@ -167,7 +169,72 @@ def blatt(teile, ziel):
     for i, t in enumerate([*teile[2], *teile[3]]): g[384:480, i * 96:i * 96 + 96] = t
     Image.fromarray(np.clip(g, 0, 255).astype('uint8'), 'RGBA').save(Z + ziel + '.png')
 
+# Kostueme in der Reihenfolge der Blaetter ab 5 ("palette" in SPECIALISTS): Name,
+# Bildnummer je Ansicht fuer Koepfe und Ruempfe (= wie die naechste Ansicht), Seitenansicht
+# des Rumpfs spiegeln, Farbe der Aermel (None = Stoff aus dem Bild), Versatz
+# der Koepfe im Bild (waagerecht nur vorn), damit die Augen ueberall gleich hoch sitzen
+KOSTUEME = [('holz', '44444', '22222', 0, None, (3, -2.5)), ('garten', '22222', '44444', 0, 'f2eee6', (3, -9)), ('stein', '22222', '22222', 1, None, (0, 0)), ('bau', '22222', '44444', 0, 'f2eee6', (-1, -9)), ('brot', '33333', '44444', 0, None, (8, -9)),
+            ('honig', '22222', '222=1', 0, None, (0, -9)), ('kraeuter', '11111', '22222', 0, None, (5, -9)), ('handel', '22222', '22222', 0, None, (0, -8)), ('angel', '11111', '22222', 1, None, (7, -9)), ('hirte', '22222', '22222', 0, '587a30', (-2, -9)),
+            ('wissen', '22122', '22222', 0, None, (-1, -9)), ('kasse', '44444', '22222', 1, None, (4, -4)), ('schmied', '22222', '44444', 0, None, (-1, -6)), ('berg', '11111', '11111', 0, None, (6, -9))]
+REIHE, OBEN = 1344 / 5, {'kopf': 80, 'rumpf': 0}   # Breite einer Ansicht, Oberkante der Zelle im Bild
+
+def vorlage():
+    """Fuenf Koepfe und fuenf Ruempfe des ersten Waldlings als Vorbilder."""
+    blatt = Image.open(Z + '0.png')
+    for j, (art, oben) in enumerate(OBEN.items()):
+        bild = Image.new('RGB', (1344, 384), (168, 200, 226))
+        for i in range(5):
+            t = blatt.crop((i * 192, j * 192, i * 192 + 192, j * 192 + 192)).convert('RGBa').resize((269, 269), Image.LANCZOS).convert('RGBA')
+            bild.paste(t, (round(i * REIHE), oben), t)
+        bild.save(f'.runtime/flux/sdcpp/refs/waldling_{art}.png')
+
+def ansichten(art, name, nummern, versatz=(0, 0)):
+    je = {nr: reihe(art, name, nr, versatz) for nr in set(nummern) - {'='}}
+    return [je[nummern[i + 1]][i + 1] if nr == '=' else je[nr][i] for i, nr in enumerate(nummern)]
+
+def reihe(art, name, nr, versatz):
+    """Die fuenf Ansichten eines gemalten Bildes, frei gestellt in Zellen von 192."""
+    a = np.asarray(Image.open(f'{O}Reihe_{art}_{name}_{nr}.png').convert('RGB')).astype(float)
+    # Der Grund ist ein weicher Verlauf: zwischen oberem und unterem Rand mischen.
+    rand = [ndimage.gaussian_filter1d(np.median(z, 0), 40, axis=0) for z in (a[:12], a[-12:])]
+    t = np.linspace(0, 1, len(a))[:, None, None]
+    weg = np.abs(a - rand[0] * (1 - t) - rand[1] * t).max(-1)
+    f = ndimage.binary_fill_holes(weg > 26) & ~ndimage.binary_opening(weg < 18, iterations=3)
+    f = ndimage.binary_opening(f, iterations=2)
+    lab, n = ndimage.label(f)
+    gross = ndimage.sum(f, lab, range(1, n + 1)); mitte = ndimage.center_of_mass(f, lab, range(1, n + 1))
+    zellen = []
+    for i in range(5):
+        k = max(range(n), key=lambda q: gross[q] * (abs(mitte[q][1] - (i + .5) * REIHE) < REIHE * .35))
+        al = ndimage.gaussian_filter(ndimage.binary_erosion(lab == k + 1, iterations=1).astype(float), .8)
+        im = Image.fromarray(np.dstack([a, al * 255]).astype('uint8'), 'RGBA').convert('RGBa')
+        x, y = round((i * REIHE + (versatz[0] if i == 0 else 0) * 1.4)), round(OBEN[art] + versatz[1] * 1.4)
+        c = np.asarray(im.crop((x, y, x + 269, y + 269)).resize((192, 192), Image.LANCZOS).convert('RGBA')).astype(float)
+        # Breite Krempen laufen am Rand der Zelle weich aus.
+        q = np.clip(np.arange(192) / 5, 0, 1); q = np.minimum(q, q[::-1])
+        c[..., 3] *= q[None] * (np.clip(np.arange(192) / 5, 0, 1)[:, None])
+        zellen.append(c)
+    return zellen
+
+def kostuem(teile, name, kopf, rumpf, spiegeln, aermel, versatz):
+    koepfe, ruempfe = ansichten('kopf', name, kopf, versatz), ansichten('rumpf', name, rumpf)
+    if spiegeln: ruempfe[2] = ruempfe[2][:, ::-1]
+    glieder = list(teile[3])
+    # Aermel aus dem Stoff des gemalten Aermels; am Rumpf faellt er weg, weil sich die Arme bewegen.
+    links = np.nonzero(ruempfe[4][76:90, :, 3].min(0) > 250)[0][0] + 1
+    stoff = np.pad(ruempfe[4][76:90, links:links + 14, :3], ((41, 41), (41, 41), (0, 0)), 'symmetric')
+    glieder[1] = rolle(np.full((96, 96, 3), farbe(aermel)) if aermel else stoff, 17)
+    for i in (0, 1, 3, 4):   # Saum mittig unter den Hals
+        saum = np.nonzero(ruempfe[i][150:175, :, 3].max(0) > 128)[0]
+        ruempfe[i] = np.roll(ruempfe[i], 97 - round((saum[0] + saum[-1]) / 2), axis=1)
+    yy, xx = np.mgrid[0:192, 0:192]
+    for i in (0, 1, 3, 4):
+        weit = np.interp(yy, [56, 77, 114, 184], [30, 36, 42, 64])
+        ruempfe[i][..., 3] *= np.clip(weit - abs(xx - 97), 0, 1)
+    return koepfe, ruempfe, teile[2], glieder
+
 if __name__ == '__main__':
+    if 'vorlage' in sys.argv: vorlage(); sys.exit()
     os.makedirs(Z, exist_ok=True)
     werkzeug()
     teile = zerlegen()
@@ -176,4 +243,5 @@ if __name__ == '__main__':
         p = dict(re.findall(r'"(\w+)": Color\("(\w+)"\)', z))
         # Die erste Kleidung ist der Waldling, wie er gemalt wurde.
         blatt(teile if i == 0 else faerben(teile, p), str(i))
-    print(len(paletten), 'Farben')
+    for i, k in enumerate(KOSTUEME): blatt(kostuem(teile, *k), str(len(paletten) + i))
+    print(len(paletten), 'Farben,', len(KOSTUEME), 'Kostueme')

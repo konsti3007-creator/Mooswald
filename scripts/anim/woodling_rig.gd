@@ -34,21 +34,15 @@ const TOOL_ART := {"axe": [0, 16.0], "pick": [1, 16.0], "hammer": [2, 9.0], "sic
 	"can": [6, 9.5], "smoker": [7, 7.0], "saw": [8, 13.0]}
 const TOOL_LEN := {"rod": 19.0, "axe": 12.5, "pick": 12.5, "sickle": 6.0, "can": 4.0, "saw": 11.0, "ladle": 10.0, "smoker": 4.0, "hammer": 8.0, "trowel": 6.0}
 
+## Clothes of the ordinary woodlings (sheets 0 to 4); the specialists have
+## painted costumes of their own (sheets from 5, "palette" in SPECIALISTS).
+const OUTFITS := 19
 const PALETTES := [
 	{"cloak": Color("7f9c3d"), "cap": Color("8b5a2e"), "hair": Color("b4652d"), "tunic": Color("cfae66")},
 	{"cloak": Color("4f8f85"), "cap": Color("7b4c29"), "hair": Color("8d4c27"), "tunic": Color("d8bd7d")},
 	{"cloak": Color("c47b33"), "cap": Color("704427"), "hair": Color("cf913d"), "tunic": Color("d6b878")},
 	{"cloak": Color("9c5560"), "cap": Color("8a5934"), "hair": Color("6c3e22"), "tunic": Color("cdb07a")},
 	{"cloak": Color("6c8f3a"), "cap": Color("94603a"), "hair": Color("a05a2c"), "tunic": Color("c9a35d")},
-	# Specialists: distinct, recognisable outfits.
-	{"cloak": Color("3f6b33"), "cap": Color("5e3a20"), "hair": Color("d0a050"), "tunic": Color("a0743e")},
-	{"cloak": Color("8dbb52"), "cap": Color("a8743e"), "hair": Color("e2b45a"), "tunic": Color("f0dca0")},
-	{"cloak": Color("7d8783"), "cap": Color("6a5a4a"), "hair": Color("5a4636"), "tunic": Color("b9a78a")},
-	{"cloak": Color("b5682f"), "cap": Color("7a4a26"), "hair": Color("8a3f1e"), "tunic": Color("d9b77a")},
-	{"cloak": Color("efe6cf"), "cap": Color("c9945a"), "hair": Color("b3743a"), "tunic": Color("f4ead2")},
-	{"cloak": Color("e3a72f"), "cap": Color("b07a2e"), "hair": Color("6b3d22"), "tunic": Color("e9d08e")},
-	{"cloak": Color("6f8f7a"), "cap": Color("7c6a8a"), "hair": Color("c4c0b0"), "tunic": Color("d8d0b8")},
-	{"cloak": Color("3f5f8a"), "cap": Color("3a3048"), "hair": Color("2e2218"), "tunic": Color("cdb57a")},
 ]
 
 # Sheet of painted parts: 8 picture pixels per rig unit, a part stands 8 pixels
@@ -64,7 +58,7 @@ var base := Transform2D.IDENTITY  # transform of the canvas when draw() is calle
 var f := Vector2(0, 1)
 var r := Vector2(-1, 0)
 var s := 1.0
-var pal: Dictionary = PALETTES[0]
+var outfit := 0
 var pd: Dictionary = {}
 var ci: CanvasItem
 
@@ -478,9 +472,8 @@ func _setup(canvas: CanvasItem, facing: float, scale_value: float, palette: int,
 	f = Vector2(sin(facing), cos(facing))
 	r = Vector2(-cos(facing), sin(facing))
 	s = scale_value
-	pal = PALETTES[posmod(palette, PALETTES.size())]
 	pd = pose_data
-	var outfit := posmod(palette, PALETTES.size())
+	outfit = posmod(palette, OUTFITS)
 	if not sheets.has(outfit): sheets[outfit] = load("res://assets/painted/waldling/%d.png" % outfit)
 	sheet = sheets[outfit]
 
@@ -631,7 +624,7 @@ func _torso() -> void:
 ## Knitted winter scarf around the neck with a hanging end.
 func _scarf() -> void:
 	var colors := [Color("b8473a"), Color("3f6f8f"), Color("d0a03a"), Color("6f8a3a"), Color("8f4a7a")]
-	var c: Color = colors[int(pal.get("cap", Color.BLACK).r8 + pal.get("hair", Color.BLACK).g8) % colors.size()]
+	var c: Color = colors[outfit % colors.size()]
 	var pts := PackedVector2Array()
 	for i in range(12):
 		var a := float(i) / 12.0 * TAU
@@ -823,10 +816,47 @@ func _head() -> void:
 
 ## Closed eyelids over the painted eyes; positions in sheet pixels.
 const EYES := [[Vector2(-25, -45), Vector2(17.5, -45)], [Vector2(-38, -46), Vector2(2, -46)], [Vector2(-34, -46)]]
+## Costumes whose eyes sit elsewhere, by outfit and view.
+const EYES_AT := {
+	Vector2i(5, 1): [Vector2(-19, -46)],
+	Vector2i(6, 0): [Vector2(-25, -49), Vector2(17.5, -49)],
+	Vector2i(6, 1): [Vector2(-11, -48), Vector2(-36, -48)],
+	Vector2i(6, 2): [Vector2(-35, -50)],
+	Vector2i(7, 0): [Vector2(-24, -73), Vector2(24, -73)],
+	Vector2i(7, 1): [Vector2(-24, -68), Vector2(-47, -70)],
+	Vector2i(7, 2): [Vector2(-36, -67)],
+	Vector2i(8, 0): [Vector2(-25, -55), Vector2(17.5, -55)],
+	Vector2i(8, 1): [Vector2(-11, -51), Vector2(-41, -51)],
+	Vector2i(8, 2): [Vector2(-35, -50)],
+	Vector2i(9, 0): [Vector2(-25, -48), Vector2(17.5, -48)],
+	Vector2i(9, 1): [Vector2(-16, -41), Vector2(-40, -41)],
+	Vector2i(9, 2): [Vector2(-35, -46)],
+	Vector2i(10, 0): [Vector2(-25, -50), Vector2(17.5, -50)],
+	Vector2i(10, 1): [Vector2(-9, -47), Vector2(-41, -47)],
+	Vector2i(10, 2): [Vector2(-35, -47)],
+	Vector2i(11, 0): [Vector2(-25, -44), Vector2(17.5, -44)],
+	Vector2i(11, 1): [Vector2(-21, -51)],
+	Vector2i(11, 2): [Vector2(-35, -55)],
+	Vector2i(12, 1): [Vector2(-3, -46), Vector2(-39, -46)],
+	Vector2i(13, 0): [Vector2(-25, -46), Vector2(17.5, -46)],
+	Vector2i(13, 1): [Vector2(-17, -50), Vector2(-42, -50)],
+	Vector2i(13, 2): [Vector2(-35, -52)],
+	Vector2i(14, 0): [Vector2(-25, -49), Vector2(17.5, -49)],
+	Vector2i(14, 1): [Vector2(-6, -46), Vector2(-40, -46)],
+	Vector2i(14, 2): [Vector2(-35, -46)],
+	Vector2i(15, 0): [Vector2(-25, -52), Vector2(17.5, -52)],
+	Vector2i(15, 1): [Vector2(-9, -48), Vector2(-40, -48)],
+	Vector2i(15, 2): [Vector2(-35, -49)],
+	Vector2i(16, 1): [Vector2(-27, -46)],
+	Vector2i(17, 1): [Vector2(-6, -46), Vector2(-39, -46)],
+	Vector2i(18, 0): [Vector2(-25, -48), Vector2(17.5, -48)],
+	Vector2i(18, 1): [Vector2(-18, -53)],
+	Vector2i(18, 2): [Vector2(-35, -55)],
+}
 func _blink(view: Vector2i, neck: Vector2, up: Vector2) -> void:
 	var k := s / SHEET_SCALE
 	ci.draw_set_transform_matrix(base * Transform2D(Vector2(-up.y, up.x).normalized() * k * view.y, -up / 15.4 * k / s, neck))
-	for eye in EYES[view.x]:
+	for eye in EYES_AT.get(Vector2i(outfit, view.x), EYES[view.x]):
 		ci.draw_circle(eye, 11.5 if view.x < 2 else 9.0, Color("f7b48a"))
 		ci.draw_arc(eye, 8.0 if view.x < 2 else 6.0, 0.3, PI - 0.3, 6, Color("5a2f1c"), 2.2, true)
 	ci.draw_set_transform_matrix(base)

@@ -277,6 +277,18 @@ func specialists() -> void:
 	for r in w.residents:
 		if r.get("special", "") == "holz": kept = true
 	verify(kept, "Specialist identity is saved")
+	# Every specialist has a costume of their own, also in older saves.
+	var costumes := {}
+	for key in Model.SPECIALISTS:
+		var palette: int = Model.SPECIALISTS[key].palette
+		verify(palette >= 5 and not costumes.has(palette) and ResourceLoader.exists("res://assets/painted/waldling/%d.png" % palette), "Own costume: " + key)
+		costumes[palette] = true
+	for row in data.residents:
+		if row.get("special", "") == "holz": row.variant = 2
+	w = Model.new()
+	w.restore(data)
+	for r in w.residents:
+		if r.get("special", "") == "holz": verify(r.variant == Model.SPECIALISTS.holz.palette, "Older save gets the costume")
 
 func migration() -> void:
 	var path := "res://tests/fixtures/village_v2_player.json"

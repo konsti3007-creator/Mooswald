@@ -102,7 +102,7 @@ const SPECIALISTS := {
 	"kasse":{"name":"Silberia","role":"Kämmerin","effect":"Die Gemeindekasse nimmt 50 % mehr Abgaben ein.","job":"","palette":16,"sign":"scale"},
 	"schmied":{"name":"Glut","role":"Schmiedin","effect":"Jede Schmiede fertigt 1 Werkzeug mehr.","job":"Schmiede","palette":17,"sign":"anvil"},
 	"handel":{"name":"Taler","role":"Händler","effect":"Der Händler zahlt 30 % mehr; Handelsaufträge bringen 20 % mehr Münzen.","job":"","palette":12,"sign":"coin"},
-	"berg":{"name":"Stollo","role":"Bergmann","effect":"Bergleute tragen 2 Erz mehr und finden häufiger Gold und Edelsteine.","job":"Bergwerk","palette":7,"sign":"ore"},
+	"berg":{"name":"Stollo","role":"Bergmann","effect":"Bergleute tragen 2 Erz mehr und finden häufiger Gold und Edelsteine.","job":"Bergwerk","palette":18,"sign":"ore"},
 }
 
 const CONTRACTS := [

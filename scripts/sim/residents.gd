@@ -1225,7 +1225,9 @@ static func restore(v, rows: Variant) -> void:
 			"path": [], "rev": -1, "blocked": 0, "trapped": false, "status": str(row.get("status", "")),
 		}
 		if row.get("pin") is int or row.get("pin") is float: r.pin = int(row.pin)
-		if v.SPECIALISTS.has(str(row.get("special", ""))): r.special = str(row.special)
+		if v.SPECIALISTS.has(str(row.get("special", ""))):
+			r.special = str(row.special)
+			r.variant = v.SPECIALISTS[r.special].palette  # older saves may hold another costume
 		seen[r.id] = true
 		v.next_rid = maxi(v.next_rid, r.id + 1)
 		v.residents.append(r)
