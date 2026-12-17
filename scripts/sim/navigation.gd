@@ -4,13 +4,15 @@ extends RefCounted
 ## - 8-connected A* with a binary heap. Diagonal steps are only allowed when
 ##   both orthogonal neighbours are walkable (no squeezing past corners).
 ## - Roads cost 1.0, meadow 1.8: residents prefer paths but cut across open
-##   meadow when that is clearly shorter.
+##   meadow when that is clearly shorter. Ponds and steep slopes cost extra
+##   (sim/terrain.gd), so everybody walks around them where possible.
 ## - Connected regions are labelled once per world revision, so unreachable
 ##   goals are rejected in O(1) instead of exploring the whole map.
 ## - Paths are string-pulled into straight segments (never leaving the road
 ##   network once on it) so movement is natural and uses all 8 headings.
 ## - Results are cached per revision.
 
+const Terrain = preload("res://scripts/sim/terrain.gd")
 const ROAD_COST := 1.0
 const MEADOW_COST := 1.8
 const DIAG := 1.41421356
@@ -56,7 +58,7 @@ static func reachable(v, a: Vector2i, b: Vector2i) -> bool:
 	return ra != 0 and ra == v.nav_regions.get(b, 0)
 
 static func step_cost(v, c: Vector2i) -> float:
-	return ROAD_COST if v.has_road(c) else MEADOW_COST
+	return ROAD_COST if v.has_road(c) else MEADOW_COST + Terrain.rough(v, c)
 
 ## Grid path of cells from start (exclusive) to goal (inclusive).
 static func cells(v, start: Vector2i, goal: Vector2i) -> Array[Vector2i]:
@@ -105,13 +107,27 @@ static func waypoints(v, start: Vector2i, goal: Vector2i) -> Array:
 	if raw.is_empty(): return points
 	var chain: Array[Vector2i] = [start]
 	chain.append_array(raw)
+	# Effort (ponds, slopes) of the chain up to each cell: a short cut must not
+	# lead through more of it than the path that was searched.
+	var effort: Array[float] = [0.0]
+	for k in range(1, chain.size()):
+		effort.append(effort[k - 1] + (Terrain.rough(v, chain[k - 1]) + Terrain.rough(v, chain[k])) * 0.5 * Vector2(chain[k] - chain[k - 1]).length())
 	var i := 0
 	while i < chain.size() - 1:
 		var j := chain.size() - 1
-		while j > i + 1 and not clear(v, chain[i], chain[j]): j -= 1
+		while j > i + 1 and not (clear(v, chain[i], chain[j]) and _effort(v, chain[i], chain[j]) <= effort[j] - effort[i] + 0.4): j -= 1
 		points.append(Vector2(chain[j]))
 		i = j
 	return points
+
+static func _effort(v, a: Vector2i, b: Vector2i) -> float:
+	var length := Vector2(b - a).length()
+	var steps := int(ceil(length * 4.0))
+	var sum := 0.0
+	for k in range(steps):
+		var p := Vector2(a).lerp(Vector2(b), (k + 0.5) / steps)
+		sum += Terrain.rough(v, Vector2i(roundi(p.x), roundi(p.y)))
+	return sum * length / steps
 
 ## Straight segment check: every touched cell walkable; segments that start
 ## and end on roads must stay on roads; no corner squeezing.

@@ -6,6 +6,7 @@ extends Node2D
 ##   overlay  – build preview, selection, effects, night light, birds
 ## Occluding buildings and trees in front of the selection fade out.
 
+const Terrain = preload("res://scripts/sim/terrain.gd")
 const Model = preload("res://scripts/village.gd")
 const WoodlingView = preload("res://scripts/view/woodling_view.gd")
 const Nav = preload("res://scripts/sim/navigation.gd")
@@ -239,7 +240,7 @@ func sync() -> void:
 		surround_cache.clear()
 		surround_taken.clear()
 		ground.queue_redraw()
-		land.sync(v, pond_cells(v), _hill_light.bind(v.expansion), objects, mat_foliage)
+		land.sync(v, Terrain.ponds(v), _hill_light.bind(v.expansion), objects, mat_foliage)
 
 ## Dense forest edge beyond the purchasable land (purely decorative).
 func _sync_scenery() -> void:
@@ -463,31 +464,14 @@ func _paint_ground(ci: CanvasItem) -> void:
 	# Flat crop beds belong to the ground (characters always stand on top).
 	_paint_fields(ci, v)
 
-## Small ponds of the moor meadows: groups of free cells. Only a drawing, a
-## pond gives way wherever something stands on the cell.
-static func pond_cells(v) -> Dictionary:
-	var cells := {}
-	if v.expansion < 4: return cells
-	for y in range(30, Model.SIZE.y):
-		for x in range(Model.SIZE.x):
-			var c := Vector2i(x, y)
-			if sin(x * 0.9 + sin(y * 1.7) * 1.3) * sin(y * 1.25 + sin(x * 0.55) * 1.6) > 0.4 and not v.occupied.has(c): cells[c] = true
-	return cells
-
-## Drawn height (0..1) of the hill country at a grid position. The ground
-## stays flat for clicks, paths and building; it runs out towards the borders.
-static func hill_height(g: Vector2) -> float:
-	var h := 0.5 + 0.32 * sin(g.x * 0.78 + sin(g.y * 0.6) * 1.1) + 0.3 * sin(g.y * 0.85 + sin(g.x * 0.5) * 1.5) + 0.05 * sin(g.x * 2.3 + g.y * 1.9)
-	return clampf(h, 0.0, 1.0) * smoothstep(39.5, 42.0, g.x) * (1.0 - smoothstep(49.5, 51.5, g.x)) * smoothstep(10.5, 13.5, g.y) * (1.0 - smoothstep(26.5, 29.5, g.y))
-
 static func _hill_slope(g: Vector2) -> Vector2:
-	return Vector2(hill_height(g + Vector2(0.2, 0)) - hill_height(g - Vector2(0.2, 0)), hill_height(g + Vector2(0, 0.2)) - hill_height(g - Vector2(0, 0.2))) / 0.4
+	return Vector2(Terrain.hill_height(g + Vector2(0.2, 0)) - Terrain.hill_height(g - Vector2(0.2, 0)), Terrain.hill_height(g + Vector2(0, 0.2)) - Terrain.hill_height(g - Vector2(0, 0.2))) / 0.4
 
 ## Higher meadows are lighter; light from the upper left shades the slopes.
 func _hill_light(c: Vector2i, expansion: int) -> float:
 	if expansion < 3 or c.x < 40 or c.y >= 30: return 0.0
 	var slope := _hill_slope(c)
-	return clampf(slope.x * 0.5 + slope.y * 0.2, -0.17, 0.14) + (hill_height(c) - 0.35) * 0.14
+	return clampf(slope.x * 0.5 + slope.y * 0.2, -0.17, 0.14) + (Terrain.hill_height(c) - 0.35) * 0.14
 
 ## Contour lines as slope edges (marching squares over quarter cells): towards
 ## the viewer an earthy bank with a shadow, away from the viewer only a lit rim.
@@ -503,8 +487,8 @@ func _hill_banks(v) -> Array:
 				var corners := [g, g + Vector2(STEP, 0), g + Vector2(STEP, STEP), g + Vector2(0, STEP)]
 				var cuts: Array = []
 				for i in range(4):
-					var a: float = hill_height(corners[i]) - level
-					var b: float = hill_height(corners[(i + 1) % 4]) - level
+					var a: float = Terrain.hill_height(corners[i]) - level
+					var b: float = Terrain.hill_height(corners[(i + 1) % 4]) - level
 					if (a < 0.0) != (b < 0.0): cuts.append(corners[i].lerp(corners[(i + 1) % 4], a / (a - b)))
 				for i in range(0, cuts.size() - 1, 2): lines.append([cuts[i], cuts[i + 1]])
 	var banks: Array = []

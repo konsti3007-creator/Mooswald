@@ -7,6 +7,7 @@ extends RefCounted
 ##   (gone while it is frozen). They keep away from walking woodlings.
 ## Movement uses the game clock: frozen in pause, faster at 2x/4x.
 
+const Terrain = preload("res://scripts/sim/terrain.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 
 ## Painted animal (assets/painted/tiere, all facing left), mirrored to the
@@ -168,7 +169,7 @@ func _spawn_wild() -> void:
 			if v.water(c):
 				if (x + y) % 2 == 0: pond.append(c)
 				continue
-			if not v.walkable(c) or v.has_road(c): continue
+			if not v.walkable(c) or v.has_road(c) or Terrain.pond(v, c): continue
 			var tree := false
 			for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 				var n: Vector2i = c + d
@@ -267,7 +268,12 @@ func _free(a: Dictionary, p: Vector2) -> bool:
 	var c := Vector2i(roundi(p.x), roundi(p.y))
 	if a.species == "ente": return v.water(c)
 	if a.species == "reh": return c.x < 0 and c.x > -4 and c.y >= 0 and c.y < v.SIZE.y
-	return v.walkable(c) and not v.has_road(c)
+	if not v.walkable(c) or v.has_road(c) or Terrain.pond(v, c): return false
+	# Nor through a pond, or up a steep bank, on the way there.
+	for i in range(1, 8):
+		var q := Vector2(a.x, a.y).lerp(p, i / 8.0)
+		if Terrain.rough(v, Vector2i(roundi(q.x), roundi(q.y))) > 0.9: return false
+	return true
 
 func animal_at(world_pos: Vector2) -> Dictionary:
 	var best: Dictionary = {}

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Buildings know what lies around them (water, forest, road, neighbours,
 ## rocks) and the enchanted decorations and seasonal pictures exist.
+const Terrain = preload("res://scripts/sim/terrain.gd")
 const Model = preload("res://scripts/village.gd")
 const Content = preload("res://scripts/data/content.gd")
 var checks := 0
@@ -11,6 +12,15 @@ func verify(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		push_error(label)
+
+## Effort of ponds and slopes on the way that is really walked.
+func _effort(nav, v, from: Vector2i, to: Vector2i) -> float:
+	var sum := 0.0
+	var at := from
+	for p in nav.waypoints(v, from, to):
+		sum += nav._effort(v, at, Vector2i(p))
+		at = Vector2i(p)
+	return sum
 
 func _initialize() -> void:
 	var m = Model.new()
@@ -86,23 +96,45 @@ func _initialize() -> void:
 		animal.free()
 	# Ponds of the moor are only a drawing on free cells of the bought area.
 	var moor = Model.new()
-	verify(View.pond_cells(moor).is_empty(), "No ponds before the moor meadows are bought")
+	verify(Terrain.ponds(moor).is_empty(), "No ponds before the moor meadows are bought")
 	moor.expansion = 4
 	moor.add_area_nature(4)
 	var before := JSON.stringify(moor.serialize())
-	var ponds: Dictionary = View.pond_cells(moor)
+	var ponds: Dictionary = Terrain.ponds(moor)
 	verify(ponds.size() > 20 and ponds.keys().all(func(c): return c.y >= 30 and moor.unlocked(c) and not moor.occupied.has(c)), "Ponds lie on free cells of the moor")
 	verify(JSON.stringify(moor.serialize()) == before, "Ponds do not change the village")
 	var pond: Vector2i = ponds.keys()[0]
 	verify(moor.can_place(pond, "Weg"), "A pond cell can be built on")
 	moor.insert(pond, "Weg")
-	verify(not View.pond_cells(moor).has(pond) and View.pond_cells(moor).size() == ponds.size() - 1, "A pond gives way where something is built")
+	verify(not Terrain.ponds(moor).has(pond) and Terrain.ponds(moor).size() == ponds.size() - 1, "A pond gives way where something is built")
 	# Distance map of the shore: negative in the water, the shore half a cell from each centre.
 	var lake := {Vector2i(3, 2): true, Vector2i(4, 2): true, Vector2i(3, 3): true, Vector2i(4, 3): true, Vector2i(5, 3): true}
 	var far: PackedFloat32Array = load("res://scripts/view/terrain_view.gd").distances(lake, Vector2i(9, 7))
 	for i in range(far.size()): verify((far[i] < 0.0) == lake.has(Vector2i(i % 9, i / 9)), "Only water lies beyond the shore")
 	verify(is_equal_approx(far[2 * 9 + 2], 0.5) and is_equal_approx(far[2 * 9 + 3], -0.5) and is_equal_approx(far[2 * 9], 2.5), "Distances to the shore are counted in cells")
+	# Residents walk around ponds and prefer gentle slopes, but nobody is cut off.
+	const Nav = preload("res://scripts/sim/navigation.gd")
+	var wet := 0.0
+	var dry_pairs := 0
+	for y in range(31, 39, 2):
+		var from := Vector2i(1, y)
+		var to := Vector2i(50, 70 - y)
+		if Terrain.pond(moor, from) or Terrain.pond(moor, to) or not Nav.reachable(moor, from, to): continue
+		dry_pairs += 1
+		wet += _effort(Nav, moor, from, to) / Terrain.POND_ROUGH
+	verify(dry_pairs > 0 and wet < 0.1 * dry_pairs, "Paths lead around the ponds (%.2f cells of water in %d paths)" % [wet, dry_pairs])
+	var basin: Vector2i = Terrain.ponds(moor).keys()[5]
+	verify(not Nav.waypoints(moor, basin, Vector2i(1, 35)).is_empty(), "Who stands in a pond still gets out")
+	var bare = Model.new()
+	bare.expansion = 3
+	var direct := 0.0
+	var walked := 0.0
+	for y in range(12, 28, 3):
+		if not Nav.reachable(bare, Vector2i(40, y), Vector2i(51, y)): continue
+		direct += Nav._effort(bare, Vector2i(40, y), Vector2i(51, y))
+		walked += _effort(Nav, bare, Vector2i(40, y), Vector2i(51, y))
+	verify(direct > 0.0 and walked < direct * 0.7, "Paths avoid steep slopes (%.1f instead of %.1f)" % [walked, direct])
 	# The hills run out before the borders of their area.
-	verify(View.hill_height(Vector2(39.5, 20)) == 0.0 and View.hill_height(Vector2(45, 29.5)) == 0.0 and View.hill_height(Vector2(45, 10.5)) == 0.0 and View.hill_height(Vector2(51.5, 20)) == 0.0, "Hills end at the borders of the hill country")
+	verify(Terrain.hill_height(Vector2(39.5, 20)) == 0.0 and Terrain.hill_height(Vector2(45, 29.5)) == 0.0 and Terrain.hill_height(Vector2(45, 10.5)) == 0.0 and Terrain.hill_height(Vector2(51.5, 20)) == 0.0, "Hills end at the borders of the hill country")
 	print("MOOSWINKEL UMGEBUNG: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

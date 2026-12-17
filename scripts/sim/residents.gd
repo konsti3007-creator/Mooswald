@@ -16,6 +16,7 @@ extends RefCounted
 ## saved, validated and tested headlessly. Functions are static (no
 ## reference cycles).
 
+const Terrain = preload("res://scripts/sim/terrain.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 const Nav = preload("res://scripts/sim/navigation.gd")
 const Society = preload("res://scripts/sim/society.gd")
@@ -326,6 +327,7 @@ static func work_spot(v, r: Dictionary, anchor: Vector2i, others_ok := false) ->
 		# Inside a field: the nearest edge counts, whatever side it is on.
 		var away := Vector2(cell).distance_to(Vector2(anchor))
 		if size == Vector2i.ONE and away > 1.01: score = away * 10.0 + _dist2(r, cell) * 0.05
+		if Terrain.pond(v, cell): score += 100.0  # nobody works standing in a pond
 		options.append([score, cell])
 	if options.is_empty(): return []
 	options.sort_custom(func(p, q): return p[0] < q[0])
@@ -562,7 +564,7 @@ static func _job_idle(v, r: Dictionary) -> void:
 			var taken := false
 			for other in v.residents:
 				if other.id != r.id and Vector2i(roundi(other.x), roundi(other.y)) == c: taken = true
-			if v.walkable(c) and not taken and not v.reserved.has(key) and Nav.reachable(v, _cell(r), c) and c != _cell(r):
+			if v.walkable(c) and not Terrain.pond(v, c) and not taken and not v.reserved.has(key) and Nav.reachable(v, _cell(r), c) and c != _cell(r):
 				var task := {"type": "stroll", "time": 2.0 + _rand(r, v, 9.0) * 3.0}
 				_reserve_spot(v, r, task, [c, Vector2(c) + Vector2(_rand(r, v, 4.0) - 0.5, _rand(r, v, 5.0) - 0.5) * 0.5])
 				_start(v, r, task)
@@ -677,6 +679,7 @@ static func _move(v, r: Dictionary, target: Vector2, dt: float) -> bool:
 
 static func _speed(v, r: Dictionary, cell: Vector2i) -> float:
 	var speed := SPEED_ROAD if v.has_road(cell) else SPEED_MEADOW
+	speed /= 1.0 + minf(Terrain.rough(v, cell), 2.0) * 0.35  # wading or climbing
 	var carrying: bool = not r.carry.is_empty() or r.item in ["logs", "stone", "sack", "planks"]
 	if carrying and not Progress.donkeys(v): speed *= CARRY_FACTOR
 	if Society.researched(v, "karren"): speed *= 1.15
