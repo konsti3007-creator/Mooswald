@@ -227,6 +227,16 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 			ci.draw_circle(P.call(9, 10), 1.2 * s, INK)
 			ci.draw_circle(P.call(15, 10), 1.2 * s, INK)
 			ci.draw_arc(P.call(12, 12), 4.6 * s, 0.35, PI - 0.35, 12, INK, 1.5 * s, true)
+		"anliegen", "anliegen_an":
+			_e(ci, P.call(12, 12), R.call(10.5, 10.5), Color("ffcf4a") if k == "anliegen" else Color("fff4d9"))
+			ci.draw_line(P.call(12, 5.5), P.call(12, 13.5), INK, 3.4 * s, true)
+			ci.draw_circle(P.call(12, 18), 1.9 * s, INK)
+		"herz", "herz_leer":
+			var heart := PackedVector2Array()
+			for i in range(24):
+				var a := float(i) / 24.0 * TAU
+				heart.append(P.call(12 + 0.6 * 16.0 * pow(sin(a), 3), 11 - 0.6 * (13.0 * cos(a) - 5.0 * cos(2 * a) - 2.0 * cos(3 * a) - cos(4 * a))))
+			_p(ci, heart, Color("e0505e") if k == "herz" else Color("e6d6b4"))
 		"frage":
 			_e(ci, P.call(12, 12), R.call(9.5, 9.5), Color("f4d9c6"))
 			ci.draw_arc(P.call(12, 9.5), 3.2 * s, PI, TAU + 1.3, 12, Color("b0433a"), 2.2 * s, true)

@@ -16,6 +16,7 @@
 | 8 Endloser Inhalt | Erledigt (1.0): Ereignisse alle zwei Dorftage, Chronik mit 20 Einträgen und Dorfruf, 5 weitere Spezialisten (jetzt 13), zwei neue Gebiete mit eigener Natur (Hügelland, Moorwiesen). |
 | 9 Veröffentlichung | Weitgehend: „Zeig mir, wie“ und Kontext-Tipps, Hilfe je System, Oberflächen-Skalierung, Leistungsmessung großer Dörfer, regulärer Release-Export mit Exportvorlagen, Installations-Skript ohne Adminrechte. Offen: siehe unten. |
 | Minispiele | Sechs Spiele mit eigener Idee und großer gemalter Bühne: Angeln, Schürfen, Backen, Schmieden, Hüten, Dorffest planen. Automatisch mit Computerspielern verschiedener Stärke und mit erzeugten Berührungen geprüft, nicht auf einem echten Touchscreen. Das Urteil des Besitzers (macht eine zweite Runde Spaß, passt die Schwierigkeit?) steht aus. Offen: Sammelbuch und Tagesaufgabe, siehe [PLAN.md](PLAN.md), Abschnitt 12. |
+| Waldlinge | Auswahl mit Umriss, Moos-Holz-Look, Ernte von Hand mit echter Haltbarkeit, Übersicht „Wer macht was“, Arbeitsplatz von Hand, Anliegen und Freundschaft ([PLAN.md](PLAN.md), Abschnitt 14). Automatisch geprüft, noch von keinem Menschen gespielt; ob Tempo und Belohnung der Anliegen Spaß machen, ist offen. |
 | Zusammenführung | 1.1.0 vereint 1.0 und 0.11 (siehe CHANGELOG). Gold und Edelsteine sind Handelsware und Baustoff der Kristalllaterne, aber keine Zutat der Schmuckwerkstatt. |
 
 ## Bewusst getroffene Entscheidungen (offene Fragen aus PLAN.md, Abschnitt 11)

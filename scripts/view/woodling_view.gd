@@ -11,6 +11,7 @@ const Rig = preload("res://scripts/anim/woodling_rig.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 
 const Residents = preload("res://scripts/sim/residents.gd")
+const Favors = preload("res://scripts/sim/favors.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 
 const NO_PLACE := Vector3i(-1, -1, -1)
@@ -54,6 +55,8 @@ func refresh(time: float) -> void:
 	# What it is doing; too small to see from far away.
 	var b: String = Residents.doing(world.village(), r)[0] if world.game.camera.zoom.x >= 0.8 else ""
 	if not world.game.show_doing and not b in ["schlaf", "frage"]: b = ""
+	var f: Dictionary = Favors.of(world.village(), r.id)
+	if not f.is_empty(): b = "anliegen_an" if f.taken else "anliegen"
 	var item: String = r.get("item", "")
 	var tool: String = r.task.get("tool", "") if not r.task.is_empty() else ""
 	var winter: bool = world.season_w[3] > 0.5
@@ -86,7 +89,8 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 15.0, 0, TAU, 28, Color(1, 0.95, 0.6, 0.9), 2.0, true)
 		draw_set_transform(Vector2.ZERO)
 	rig.draw(self, pose, display_dir, AnimDefs.WORLD_SCALE, int(r.variant))
-	if bubble != "":
+	if bubble == "anliegen": Icons.draw_icon(self, bubble, Rect2(-15, -104, 30, 30))
+	elif bubble != "":
 		var at := Vector2(0, -80)
 		draw_circle(at, 10.5, Color("fff4d9"))
 		draw_arc(at, 10.5, 0, TAU, 20, Color("4b2f1e"), 1.2, true)

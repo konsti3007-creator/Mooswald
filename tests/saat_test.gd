@@ -59,6 +59,8 @@ func arrivals() -> void:
 		if not v.can_place(at, "Feld"): continue
 		var bed := empty_bed(v, at)
 		var told := []
+		v.tick(0.1)
+		if round % 3 == 0: for r in v.residents: v.hearts[r.id] = 3  # friends walk faster
 		for i in range(1200):
 			v.tick(0.1)
 			var s: Dictionary = Residents.sowing(v, bed)

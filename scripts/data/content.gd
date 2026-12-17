@@ -9,7 +9,7 @@ const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, 
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
-const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne"]
+const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum"]
 
 const DEFS := {
 	# Enchanted decorations with their own pictures ("file" in assets/painted/natur); "glow" lights up at night.
@@ -83,6 +83,8 @@ const DEFS := {
 	# From 0.11: donkeys, crystal lantern (uses a gem), miner.
 	"Eselstall":{"label":"Eselweide", "category":"Tiere", "size":Vector2i(3,3), "cost":{"holz":40,"bretter":12,"muenzen":90}, "level":9, "herd":"esel", "pen":true},
 	"Kristalllaterne":{"label":"Kristalllaterne", "category":"Natur", "size":Vector2i.ONE, "cost":{"glas":2,"edelstein":1,"muenzen":20}, "level":12, "art":"Laterne"},
+	# Cannot be bought: a present of a woodling with five hearts (sim/favors.gd).
+	"Herzbaum":{"label":"Herzbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"herzbaum", "tall":112.0, "gift":true, "glow":Color(1.0, 0.6, 0.65)},
 	"HausBerg":{"label":"Stollenhaus des Bergmanns", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":20,"ziegel":12,"muenzen":150}, "level":10, "special":"berg", "sign":"ore", "art":"HausStein"}
 }
 
@@ -148,7 +150,7 @@ const TINTS := {
 ## Small pictures that dress a building up according to what lies around
 ## it (see village.surroundings): two per kind of neighbourhood.
 const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "neighbour": ["blumenkuebel"], "rock": ["steine_klein"]}
-const NATURE_FILES := ["leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
+const NATURE_FILES := ["herzbaum", "leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
 	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
 const TREE_SORTS := ["baum", "birke", "tanne", "apfel"]  # grow wild
 const ORCHARD_SORTS := ["kirsche", "pflaume"]  # only planted
@@ -186,6 +188,76 @@ const SEASONS := [
 
 ## Endless village wishes after the introduction quests: templates the
 ## generator fills in from what the village can actually make.
+## Requests of single woodlings (sim/favors.gd). Goods: basic amount and words.
+const FAVOR_GOODS := {
+	"holz": [12, "Mein Ofen ist fast kalt. Hast du %d Holz für mich übrig?"],
+	"stein": [8, "Ich lege einen Steinkreis vor der Tür an. Mir fehlen noch %d Steine."],
+	"getreide": [8, "Die Spatzen haben mein Korn gefunden. Kannst du mir mit %d Korn aushelfen?"],
+	"mehl": [5, "Ich möchte Pfannkuchen für alle backen. Dafür brauche ich %d Säckchen Mehl."],
+	"brot": [4, "Besuch hat sich angekündigt! %d Brote würden mich retten."],
+	"bretter": [6, "Mein Regal wackelt bedenklich. Mit %d Brettern wäre es schnell geflickt."],
+	"beeren": [8, "Heute wäre genau der richtige Tag für Beerengrütze. %d Beeren fehlen mir noch."],
+	"honig": [3, "Mein Hals kratzt. %d Gläser Honig würden wahre Wunder wirken."],
+	"marmelade": [3, "Frühstück ohne Marmelade ist nur ein halbes. Hast du %d Gläser für mich?"],
+	"karotten": [8, "Den Hasen am Waldrand habe ich %d Karotten versprochen."],
+	"kohl": [5, "Für meinen großen Suppentopf suche ich %d Kohlköpfe."],
+	"kartoffeln": [10, "Am Feuer schmecken Kartoffeln am besten. Bringst du mir %d Stück?"],
+	"zwiebeln": [6, "Ohne Zwiebeln keine Suppe! %d Stück würden reichen."],
+	"kuerbis": [3, "Ich schnitze so gern Gesichter. %d Kürbisse wären wunderbar."],
+	"flachs": [6, "Ich lerne gerade spinnen. Zum Üben brauche ich %d Bündel Flachs."],
+	"sonnenblumen": [5, "%d Sonnenblumen würden meine Stube hell machen."],
+	"tomaten": [6, "Ich probiere ein neues Rezept aus. Dafür brauche ich %d Tomaten."],
+	"erdbeeren": [8, "Ich träume schon die ganze Woche von Erdbeeren. %d Stück, bitte!"],
+	"kraeuter": [5, "Für einen Kräutertee fehlen mir %d Bund Kräuter."],
+	"aepfel": [6, "Für meinen Apfelkuchen fehlen mir %d Äpfel."],
+	"kirschen": [8, "Wer spuckt am weitesten? Für das Wettspucken brauchen wir %d Kirschen."],
+	"pflaumen": [6, "Für Omas Kuchen fehlen mir %d Pflaumen."],
+	"saft": [3, "Nach der Arbeit wäre Saft genau das Richtige. Hast du %d Krüge?"],
+	"fisch": [4, "Heute Abend gibt es Fischsuppe, wenn du mir %d Fische gibst."],
+	"raeucherfisch": [3, "Räucherfisch hält sich lange. %d Stück für meine Wanderung, ja?"],
+	"forelle": [2, "Am Feiertag gibt es bei uns Forelle. %d Stück bräuchte ich."],
+	"hecht": [1, "Niemand glaubt mir, dass es hier Hechte gibt. Kannst du mir %d zeigen?"],
+	"eier": [5, "Für meinen Kuchen fehlen mir %d Eier."],
+	"wolle": [4, "Der Winter kommt bestimmt. Aus %d Knäueln Wolle stricke ich einen Schal."],
+	"milch": [4, "Für den Pudding fehlen mir %d Kannen Milch."],
+	"kaese": [2, "Ich könnte den ganzen Tag Käse essen. Hast du %d Laibe für mich?"],
+	"kohle": [5, "Zum Zeichnen brauche ich %d Stück Holzkohle."],
+	"ziegel": [5, "Mein Dach ist undicht. %d Ziegel, und ich schlafe wieder trocken."],
+	"glas": [2, "Mein Fenster hat einen Sprung. %d Scheiben Glas würden helfen."],
+	"stoff": [2, "Ich nähe neue Vorhänge. Dafür brauche ich %d Ballen Stoff."],
+	"werkzeug": [2, "Mein altes Werkzeug ist stumpf. %d neue Stücke wären ein Traum."],
+}
+const FAVOR_LOST := {
+	"Laterne": "Gestern Abend habe ich meine kleine Laterne im Gras verloren. Hilfst du mir suchen?",
+	"Flöte": "Meine Flöte ist weg! Ohne sie bleibt es heute Abend still.",
+	"Schlüssel": "Ich komme nicht mehr an meine Truhe: Der Schlüssel ist mir aus der Tasche gefallen.",
+	"Glücksstein": "Mein Glücksstein ist verschwunden. Er glitzert ein bisschen, wenn man genau hinsieht.",
+	"Korb": "Ich habe meinen Korb beim Spazieren irgendwo stehen lassen.",
+	"Mütze": "Der Wind hat meine Lieblingsmütze davongetragen. Weit kann sie nicht sein.",
+}
+const FAVOR_DECO := {
+	"Bank": "Eine Waldliege vor meinem Haus wäre schön. Dann könnte ich abends in die Sterne schauen.",
+	"Blumenbeet": "Vor meinem Haus ist es so kahl. Ein paar Wiesenblumen würden mich jeden Morgen freuen.",
+	"Strauch": "Ich mag das Rascheln von Farn. Ob neben meinem Haus noch Platz dafür ist?",
+	"Laterne": "Nachts finde ich meine Tür kaum. Eine Glühwürmchenlaterne würde mir den Weg zeigen.",
+	"Baum": "Ein Honigbaum neben dem Haus, und im Sommer hätte ich immer Schatten.",
+	"Brunnen": "Das Wasserholen ist so weit. Ein Quellbrunnen in der Nähe wäre herrlich.",
+	"Leuchtpilze": "Hast du schon einmal Leuchtpilze in der Nacht gesehen? Die hätte ich gern vor der Tür.",
+	"Laternenpilz": "Im alten Wald stand ein Laternenpilz vor unserer Tür. So einen hätte ich gern wieder.",
+	"Kristall": "Ein Mondkristall beim Haus soll schöne Träume bringen. Probieren wir es aus?",
+}
+const FAVOR_HARVEST := "Ich sehe so gern zu, wenn geerntet wird. Säst und erntest du einmal %s für mich?"
+const FAVOR_GAMES := {
+	"angeln": "Angeln beruhigt. Fängst du drei Fische, während ich zuschaue?",
+	"forelle": "Zeig mir doch, wie man eine Bachforelle fängt! Tagsüber sollen sie am besten beißen.",
+	"hecht": "Zeig mir, wie man einen Hecht fängt! Ich traue mich nicht allein.",
+	"schuerfen": "Im Berg soll es glitzern. Schürfst du einmal so gut, dass es zwei Sterne gibt?",
+	"backen": "Aus der Ofenstube duftet es so! Backst du eine Runde und holst zwei Sterne?",
+	"schmieden": "Ich höre den Hammer so gern. Schmiedest du etwas, das zwei Sterne verdient?",
+	"hueten": "Die Tiere sind wieder ausgebüxt. Treibst du sie zusammen? Zwei Sterne schaffst du bestimmt.",
+	"dorffest": "Es wird Zeit für ein Fest! Planst du den Platz so, dass es zwei Sterne gibt?",
+}
+
 const WISH_TEXTS := {
 	"getreide": "Korn für das Erntefest", "beeren": "Beeren für die Kinderstube",
 	"bretter": "Bretter für einen neuen Steg", "mehl": "Mehl für die Wintervorräte",

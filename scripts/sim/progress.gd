@@ -16,6 +16,7 @@ extends RefCounted
 ## v.mini_boost, v.fish_book, v.trips).
 
 const Content = preload("res://scripts/data/content.gd")
+const Favors = preload("res://scripts/sim/favors.gd")
 
 const BOOST_TIME := 3600.0
 
@@ -80,6 +81,7 @@ static func game_end(v, kind: String, building: String, stars: int, score: int) 
 	v.notice = "%s: %s%s" % [d.label, "★".repeat(stars) + "☆".repeat(3 - stars), "  " + boost_text(kind) if stars >= 3 else ""]
 	var record: bool = score > int(v.mini_best.get(kind, 0))
 	if record: v.mini_best[kind] = score
+	if kind != "angeln" and stars >= 2: Favors.note(v, "minispiel", kind)
 	return record
 
 static func boost_text(kind: String) -> String:
@@ -106,6 +108,7 @@ static func fishing_catch(v, fish: Dictionary, level: String, tier: int) -> Dict
 	var entry: Array = v.fish_book.get(fish.kind, [0, 0])
 	var record: bool = int(fish.cm) > int(entry[1])
 	v.fish_book[fish.kind] = [int(entry[0]) + 1, maxi(int(entry[1]), int(fish.cm))]
+	for key in ["angeln", fish.kind]: Favors.note(v, "minispiel", key)
 	result.merge({"record": record, "first": int(entry[0]) == 0})
 	return result
 

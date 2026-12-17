@@ -193,7 +193,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 4. Dorfrang (Weiler, Dorf, Marktflecken, Waldstadt) mit Bedingungen aus Einwohnern, Forschung und Freundschaften statt nur Erfahrung.
 5. Die Auftragsreihe nicht mehr an einem einzelnen Auftrag hängen lassen: „Später“ verschiebt ihn.
 
-## 14. Waldlinge, Auswahl und Moos-Holz-Look (im Bau)
+## 14. Waldlinge, Auswahl und Moos-Holz-Look (✓ gebaut)
 
 **Wunsch des Besitzers (17. Dezember 2026):** sehen, welcher Waldling welcher Arbeit nachgeht; Waldlinge mit eigenen Aufgaben für den Spieler; Bäume hinter Bäumen besser auswählen, Auswahl sichtbar hervorheben; alle Fenster einheitlich in Moos und Holz; Aussaat mit Pflanzenbildern; nach dem Säen sehen, ob ein Waldling kommt, ob keiner frei ist und wie lange es dauert.
 
@@ -244,7 +244,7 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 - Arbeitsplatz von Hand zuweisen, wie vorgeschlagen; ohne Zuweisung verteilt das Spiel selbst.
 - **Abnahme:** Symbol und Text stimmen für jede Tätigkeit; 180 Waldlinge bleiben im Leistungsbudget.
 
-### W5 Aufgaben der Waldlinge
+### W5 Aufgaben der Waldlinge (✓ gebaut)
 
 - Bis zu drei Waldlinge haben gleichzeitig ein Anliegen. Über ihnen schwebt ein Ausrufezeichen; die Liste aus W4 und der Reiter „Aufträge“ zeigen sie ebenfalls. Ein Klick öffnet ein Gesprächsfenster mit Bild, Anliegen und Belohnung: „Mach ich“ oder „Ein andermal“.
 - Kein Zeitlimit, keine Strafe. Die bisherigen 14 Aufträge und der Dorfwunsch bleiben daneben bestehen.

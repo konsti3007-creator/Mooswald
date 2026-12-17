@@ -8,6 +8,7 @@ signal chosen(rid: int)
 const Look = preload("res://scripts/ui/look.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Residents = preload("res://scripts/sim/residents.gd")
+const Favors = preload("res://scripts/sim/favors.gd")
 const WoodlingView = preload("res://scripts/view/woodling_view.gd")
 const ROW := 56.0
 const WIDE := 480.0  # from here on everything stands side by side
@@ -94,6 +95,8 @@ func _row(i: int) -> void:
 	draw_set_transform(box.position + Vector2(25, 48))
 	WoodlingView.rig.draw(self, WoodlingView.Rig.pose("idle", 0), 0.6, 0.8, int(r.variant))
 	draw_set_transform(Vector2.ZERO)
+	var f: Dictionary = Favors.of(game.village, r.id)
+	if not f.is_empty(): Icons.draw_icon(self, "anliegen_an" if f.taken else "anliegen", Rect2(box.position + Vector2(33, 3), Vector2(16, 16)))
 	var what: Array = Residents.doing(game.village, r)
 	var x := 50.0
 	var y := box.position.y

@@ -2,6 +2,8 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Anliegen der Waldlinge** (ab Stufe 2): Bis zu drei Waldlinge tragen ein gelbes Ausrufezeichen. Ein Klick öffnet das Gespräch: Waren bringen, Verlorenes suchen (es glitzert auf der Karte), eine Deko beim Haus bauen, eine Sorte säen und ernten oder ein Minispiel schaffen. Kein Zeitlimit, „Ein andermal“ kostet nichts. Gefragt wird nur nach Dingen, die dein Dorf gerade kann. Angenommene Anliegen stehen mit Fortschritt im Reiter „Aufträge“.
+- **Freundschaft**: Jedes erfüllte Anliegen bringt Münzen, Erfahrung und ein Herz. Ab drei Herzen arbeitet der Waldling 10 % schneller, bei fünf schenkt er dir einen **Herzbaum**, den es nicht zu kaufen gibt.
 - **Wer macht was?** Im Reiter „Bewohner“ und groß in einem eigenen Fenster stehen alle Waldlinge mit Bild, Arbeitsplatz, Tätigkeit und Kraft, Untätige zuerst; sortierbar nach Arbeitsplatz, Tätigkeit, Name und Müdigkeit. Ein Klick springt hin, „Folgen“ hält den Waldling im Bild. Über den Köpfen zeigt ein kleines Symbol die Tätigkeit (abschaltbar in den Optionen). Beim ausgewählten Waldling sieht man seinen Weg, das Ziel und eine Linie zum Arbeitsplatz; am Gebäude steht, wer dort arbeitet und welche Plätze frei sind.
 - **Arbeitsplatz von Hand wählen**: Jeder Waldling lässt sich fest einem Betrieb zuteilen oder auf „Automatisch“ lassen. Die Wahl bleibt gespeichert, auch wenn der Betrieb pausiert.
 - **Behoben**: Wer in einem Betrieb ohne Zutaten arbeitete (Imkerei), ging nie nach Hause ausruhen.

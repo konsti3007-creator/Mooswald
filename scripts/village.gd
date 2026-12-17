@@ -7,6 +7,7 @@ const Nav = preload("res://scripts/sim/navigation.gd")
 const Content = preload("res://scripts/data/content.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
+const Favors = preload("res://scripts/sim/favors.gd")
 
 const NAMES := Content.NAMES
 const SIZE := Vector2i(52, 40)
@@ -96,6 +97,13 @@ var mini_best: Dictionary = {}  # game -> best score, "rezepte" -> recipes learn
 var mini_boost: Dictionary = {}  # building -> seconds of faster work left
 var mini_time: Dictionary = {}
 var trips: Dictionary = {}
+# Requests and friendship, see sim/favors.gd
+var favors: Array = []
+var hearts: Dictionary = {}    # woodling -> 1..5
+var gifts := 0                 # presents not yet placed
+var favor_count := 0
+var favor_wait := Favors.PAUSE
+var favor_last := -1
 var notice := "Willkommen in Mooswinkel. Dein Dorf beginnt mit einem kleinen Weg."
 
 ## Endless levels: total experience needed to reach `l`. Fast at first,
@@ -214,6 +222,7 @@ func placement_issue(c: Vector2i, kind: String) -> String:
 	if not DEFS.has(kind): return "Unbekannt."
 	if level() < DEFS[kind].level: return "Ab Dorfstufe %d." % DEFS[kind].level
 	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0: return "Gibt es nur einmal im Dorf."
+	if DEFS[kind].has("gift") and gifts <= 0: return "Ein Geschenk von Waldlingen mit fünf Herzen."
 	if not can_place(c, kind): return "Kein freier Bauplatz."
 	if DEFS[kind].get("near_water", false) and not near_water(c, DEFS[kind].size): return "Braucht Wasser in der Nähe."
 	if not afford(DEFS[kind].cost): return missing_text(DEFS[kind].cost)
@@ -541,6 +550,9 @@ func place(c: Vector2i, kind: String) -> bool:
 	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0:
 		notice = "%s gibt es nur einmal im Dorf." % DEFS[kind].label
 		return false
+	if DEFS[kind].has("gift") and gifts <= 0:
+		notice = "%s gibt es nicht zu kaufen: Waldlinge mit fünf Herzen verschenken ihn." % DEFS[kind].label
+		return false
 	if not can_place(c,kind):
 		notice = "Hier ist kein freier Bauplatz: Ufer, Gebäude und Kartengrenze beachten."
 		return false
@@ -548,6 +560,7 @@ func place(c: Vector2i, kind: String) -> bool:
 		notice = "%s: %s Tipp: Im Reiter Lager Waren verkaufen." % [DEFS[kind].label, missing_text(DEFS[kind].cost)]
 		return false
 	exchange(DEFS[kind].cost,-1)
+	if DEFS[kind].has("gift"): gifts -= 1
 	insert(c,kind)
 	var b: Dictionary = buildings[c]
 	if kind == "Feld": b.sown = false
@@ -558,6 +571,7 @@ func place(c: Vector2i, kind: String) -> bool:
 		notice = "%s, %s, zieht nach Mooswinkel! %s" % [sp.name,sp.role,sp.effect]
 	elif kind == "Feld": notice = "Kornbeet angelegt. Ein freier Waldling sät es ein."
 	elif kind == "Wildbaum": notice = "Jungbaum gepflanzt. In der Nähe einer Forsthütte wird er später geerntet."
+	elif DEFS[kind].has("gift"): notice = "%s gepflanzt. Ein Zeichen echter Freundschaft." % DEFS[kind].label
 	elif DEFS[kind].has("tree"): notice = "%s gepflanzt. Trägt immer wieder, ganz ohne Aussaat." % DEFS[kind].label
 	elif is_workplace(kind): notice = "%s gebaut. Ein freier Waldling übernimmt die Arbeit." % DEFS[kind].label
 	else: notice = "%s gebaut." % DEFS[kind].label
@@ -577,11 +591,14 @@ func remove(c: Vector2i, refund := true) -> bool:
 	revision += 1
 	if refund:
 		for k in DEFS[kind].cost: resources[k] += int(DEFS[kind].cost[k] / 2)
+		if DEFS[kind].has("gift"): gifts += 1
 	if kind == "Wildbaum" and refund:
 		resources.holz += 2
 		notice = "Baum entfernt: +2 Holz."
 	elif kind == "Felsen":
 		notice = "Findling beiseitegeräumt."
+	elif DEFS[kind].has("gift"):
+		notice = "%s ausgegraben. Du kannst ihn woanders pflanzen." % DEFS[kind].label
 	else:
 		notice = "Abgerissen. Die Hälfte der Baukosten wurde erstattet."
 	return true
@@ -823,6 +840,7 @@ func harvest(c: Vector2i) -> bool:
 		b.tended = false
 	events.append({"type": "harvested", "bid": b.id, "goods": yield_items, "x": float(a.x), "y": float(a.y)})
 	if events.size() > Residents.MAX_EVENTS: events.pop_front()
+	if b.type == "Feld": Favors.note(self, "ernten", b.crop)
 	if not lost.is_empty(): notice += " Lager voll: %s gingen verloren. Baue eine Vorratsscheune oder verkaufe Waren." % ", ".join(lost)
 	check_quests()
 	return true
@@ -896,10 +914,13 @@ func _step(delta: float) -> void:
 	contract_time = maxf(0,contract_time-delta)
 	wish_skip_time = maxf(0,wish_skip_time-delta)
 	animal_time = maxf(0,animal_time-delta)
-	for c in buildings: buildings[c].crew = 0
+	for c in buildings:
+		buildings[c].crew = 0
+		buildings[c].friends = 0
 	Residents.step(self, delta)
 	Society.step(self, delta)
 	Progress.step(self, delta)
+	Favors.step(self, delta)
 	for c in buildings:
 		var b: Dictionary = buildings[c]
 		var d: Dictionary = DEFS[b.type]
@@ -944,7 +965,7 @@ func _step(delta: float) -> void:
 					b.supply -= 1
 					b.working = true
 			if b.working:
-				var pace: float = (1+0.2*(b.tier-1)) * (0.75 if hungry else 1.0) * (1.0 + 0.25 * (mini(b.crew, b.tier) - 1)) * (TOOL_BONUS if int(resources.werkzeug) > 0 else 1.0) * Society.pace(self) * Progress.boost(self, b.type)
+				var pace: float = (1+0.2*(b.tier-1)) * (0.75 if hungry else 1.0) * (1.0 + 0.25 * (mini(b.crew, b.tier) - 1)) * (TOOL_BONUS if int(resources.werkzeug) > 0 else 1.0) * (1.0 + 0.1 * int(b.get("friends", 0)) / b.crew) * Society.pace(self) * Progress.boost(self, b.type)
 				b.progress += delta*pace/d.duration
 				if b.progress >= 0.999999:
 					for k in d.output:
@@ -1060,7 +1081,7 @@ func serialize() -> Dictionary:
 		if b.has("stock"): row.stock = b.stock
 		if b.has("picked"): row.picked = b.picked
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self)}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1192,4 +1213,5 @@ func restore(data: Variant) -> bool:
 	produced = products.duplicate()
 	Society.restore(self, data.get("society", {}))
 	Progress.restore(self, data.get("progress"))
+	Favors.restore(self, data.get("favors"))
 	return true

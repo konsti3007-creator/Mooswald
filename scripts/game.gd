@@ -10,6 +10,7 @@ const Look = preload("res://scripts/ui/look.gd")
 const PeopleList = preload("res://scripts/ui/people_list.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
+const Favors = preload("res://scripts/sim/favors.gd")
 const Content = preload("res://scripts/data/content.gd")
 const STAGES := {
 	"angeln": preload("res://scripts/ui/fishing_stage.gd"),
@@ -54,6 +55,12 @@ var job_choice: OptionButton
 var people_lists: Array = []   # in the tab and in the window of their own
 var people_window: AcceptDialog
 var crew_list: Control         # who works in the selected building
+var friend_row: HBoxContainer  # hearts of the selected woodling
+var talk_button: Button
+var favor_box: VBoxContainer   # open requests in the tab of the quests
+var favor_window: AcceptDialog
+var favor_rid := -1            # who is speaking in the window
+var favor_parts := {}
 var following := false         # the camera stays with the selected woodling
 var show_doing := true         # what everybody does, as an icon over the head
 var catalog: VBoxContainer
@@ -449,6 +456,8 @@ func _setup_ui() -> void:
 			quest_label = _label("",content)
 			quest_label.custom_minimum_size.x = 209
 			quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			favor_box = VBoxContainer.new()
+			content.add_child(favor_box)
 			_button("Zeig mir, wie",content,func(): _guide(); _update_ui()).tooltip_text = "Wählt das passende Gebäude aus und erklärt den nächsten Schritt."
 			advice_label = _label("",content,13)
 			advice_label.custom_minimum_size.x = 209
@@ -493,6 +502,8 @@ func _setup_ui() -> void:
 			people_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			people_tools = VBoxContainer.new()
 			content.add_child(people_tools)
+			friend_row = _hearts_row(people_tools)
+			talk_button = _button("Anliegen ansehen",people_tools,func(): _open_favor(inspected_resident))
 			follow_button = CheckBox.new()
 			follow_button.text = "Folgen"
 			follow_button.tooltip_text = "Die Ansicht bleibt bei diesem Waldling, bis du sie selbst verschiebst."
@@ -508,7 +519,7 @@ func _setup_ui() -> void:
 			job_choice.item_selected.connect(_choose_job)
 			people_tools.add_child(job_choice)
 			_button("Alle Waldlinge groß zeigen",content,func(): _popup(people_window, Vector2i(820,620)); _update_ui())
-			_people_list(content, Vector2(250, 290))
+			_people_list(content, Vector2(250, 230))
 		else:
 			stock_label = _label("",content,13)
 			stock_label.custom_minimum_size.x = 209
@@ -598,8 +609,140 @@ func _setup_ui() -> void:
 	_label("Ein Klick springt zum Waldling.", people_box, 13)
 	_people_list(people_box, Vector2(560, 300))
 	layer.add_child(people_window)
+	_setup_favor(layer)
 	_setup_book(layer)
 	_catalog()
+
+func _hearts_row(box: Container) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	for i in range(Favors.FULL): row.add_child(Icons.make("herz_leer", 20))
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.tooltip_text = "Freundschaft: Jedes erfüllte Anliegen bringt ein Herz. Ab drei Herzen wird 10 % schneller gearbeitet, bei fünf gibt es einen Herzbaum geschenkt."
+	box.add_child(row)
+	return row
+
+func _fill_hearts(row: HBoxContainer, rid: int) -> void:
+	var n: int = Favors.hearts(village, rid)
+	for i in range(row.get_child_count()):
+		var icon: Control = row.get_child(i)
+		icon.kind = "herz" if i < n else "herz_leer"
+		icon.queue_redraw()
+
+## Window in which a woodling asks for something.
+func _setup_favor(layer: CanvasLayer) -> void:
+	favor_window = AcceptDialog.new()
+	Look.dress(favor_window, ui_theme)
+	favor_window.get_ok_button().hide()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	favor_window.add_child(row)
+	var picture := Control.new()
+	picture.custom_minimum_size = Vector2(130, 190)
+	picture.draw.connect(func():
+		picture.draw_style_box(Look.slip(Color("dfe8c0"), Color("8a5f38"), 2), Rect2(Vector2.ZERO, picture.size))
+		for r in village.residents:
+			if r.id != favor_rid: continue
+			picture.draw_set_transform(Vector2(65, 168))
+			world.WoodlingView.rig.draw(picture, world.WoodlingView.Rig.pose("idle", 0), 0.5, 2.7, int(r.variant)))
+	row.add_child(picture)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 10)
+	row.add_child(side)
+	favor_parts = {"picture": picture, "hearts": _hearts_row(side), "words": _label("", side, 17), "task": _label("", side, 14)}
+	for key in ["words", "task"]:
+		favor_parts[key].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		favor_parts[key].custom_minimum_size.x = 380
+	var buttons := HBoxContainer.new()
+	side.add_child(buttons)
+	favor_parts.yes = _button("", buttons, _favor_yes)
+	favor_parts.no = _button("", buttons, func():
+		var f: Dictionary = Favors.of(village, favor_rid)
+		if not f.is_empty(): Favors.drop(village, f)
+		favor_window.hide()
+		_update_ui())
+	layer.add_child(favor_window)
+
+func _open_favor(rid: int) -> void:
+	if Favors.of(village, rid).is_empty(): return
+	favor_rid = rid
+	_update_favor()
+	favor_parts.picture.queue_redraw()
+	_popup(favor_window, Vector2i(580, 250))
+
+## Accept, hand over the goods, or be shown the place.
+func _favor_yes() -> void:
+	var f: Dictionary = Favors.of(village, favor_rid)
+	if f.is_empty(): return
+	if not f.taken:
+		Favors.take(village, f)
+		village.notice = "Angenommen: %s." % Favors.task(f)
+		if f.kind == "bringen":
+			_update_ui()
+			return
+	elif f.kind == "bringen":
+		if Favors.give(village, f): favor_window.hide()
+		_update_ui()
+		return
+	favor_window.hide()
+	_show_favor(f)
+
+## Leads to the place where the request can be fulfilled.
+func _show_favor(f: Dictionary) -> void:
+	var at := Vector2i(-1, -1)
+	for r in village.residents: if r.id == f.rid: at = village.anchor_of(r.home)
+	mode = "Info"
+	if f.kind == "verschoenern":
+		open_drawer("Natur")
+		selected = f.key
+		mode = "Bauen"
+		_catalog()
+	elif f.kind in ["ernten", "minispiel"]:
+		var kinds: Array = ["Feld"] if f.kind == "ernten" else Content.MINIGAMES["angeln" if f.key in ["forelle", "hecht"] else f.key].buildings
+		for c in village.buildings: if village.buildings[c].type in kinds: at = c
+		_inspect(at)
+		village.notice = Favors.task(f) + "."
+	if at.x >= 0: camera.position = cell_pos(at)
+	following = false
+	_update_ui()
+
+func _update_favor() -> void:
+	var f: Dictionary = Favors.of(village, favor_rid)
+	if f.is_empty():
+		favor_window.hide()
+		return
+	for r in village.residents: if r.id == favor_rid: favor_window.title = resident_name(r)
+	_fill_hearts(favor_parts.hearts, favor_rid)
+	favor_parts.words.text = "„%s“" % Favors.text(f)
+	var p: Array = Favors.progress(village, f)
+	var lines := "%s%s\nBelohnung: %d Münzen · %d Erfahrung · 1 Herz\nEs eilt nicht." % [Favors.task(f), " (%d von %d)" % p if f.taken or f.kind == "bringen" else "", f.coins, f.xp]
+	favor_parts.task.text = lines
+	favor_parts.yes.text = "Mach ich" if not f.taken else "Geben" if f.kind == "bringen" else "Zeig mir, wo"
+	favor_parts.yes.disabled = f.taken and f.kind == "bringen" and p[0] < p[1]
+	favor_parts.yes.tooltip_text = "Im Lager fehlen noch %d %s." % [p[1] - p[0], Model.NAMES[f.key]] if favor_parts.yes.disabled else ""
+	favor_parts.no.text = "Doch nicht" if f.taken else "Ein andermal"
+
+## Short lines in the tab of the quests.
+func _update_favor_box() -> void:
+	while favor_box.get_child_count() < village.favors.size():
+		var b := _button("", favor_box, func(): pass)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.x = 250
+		b.add_theme_font_size_override("font_size", 12)
+		b.pressed.connect(func():
+			var rid: int = b.get_meta("rid")
+			_select_resident(rid, true)
+			_open_favor(rid))
+	for i in range(favor_box.get_child_count()):
+		var b: Button = favor_box.get_child(i)
+		b.visible = i < village.favors.size()
+		if not b.visible: continue
+		var f: Dictionary = village.favors[i]
+		b.set_meta("rid", f.rid)
+		var who := ""
+		for r in village.residents: if r.id == f.rid: who = resident_name(r)
+		b.text = "%s: %s (%d von %d)" % ([who, Favors.task(f)] + Favors.progress(village, f)) if f.taken else "! %s hat ein Anliegen" % who
 
 ## Choice of the order and the list below it.
 func _people_list(box: Container, extent: Vector2) -> void:
@@ -738,7 +881,7 @@ func _catalog() -> void:
 		does.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		does.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		does.add_theme_color_override("font_color", Color("4f6a3a"))
-		var sub := _cost(d.cost) if unlocked else "Ab Stufe %d" % d.level
+		var sub := ("Geschenk: %d zum Pflanzen" % village.gifts if village.gifts > 0 else "Geschenk von Waldlingen mit fünf Herzen") if d.has("gift") else _cost(d.cost) if unlocked else "Ab Stufe %d" % d.level
 		if d.has("special") and village.count(kind) > 0: sub = "%s wohnt schon hier." % Model.SPECIALISTS[d.special].name
 		var cost_label := _label(sub,labels,11)
 		cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -954,6 +1097,8 @@ func _update_ui() -> void:
 	_update_catalog_info()
 	_update_building_panel()
 	_update_people_panel()
+	_update_favor_box()
+	if favor_window.visible: _update_favor()
 	_update_book()
 	var q: Dictionary = village.contract()
 	trade_label.text = "%s\n\nLieferung: %d %s\nBelohnung: %d Münzen + %d Erfahrung\n\n%s\n\nDer freie Verkauf kauft jeweils drei Waren." % [q.title,q.amount,Model.NAMES[q.kind],q.coins,q.xp,"Bereit zur Lieferung" if village.contract_time <= 0 else "Neue Lieferung in %ds" % ceili(village.contract_time)]
@@ -1188,6 +1333,8 @@ func _update_people_panel() -> void:
 		people_label.text = "%d Waldlinge, %d gerade bei der Arbeit.\n\nKlicke im Info-Modus auf einen Waldling, um zu sehen, was er gerade tut." % [village.residents.size(),working]
 		return
 	follow_button.set_pressed_no_signal(following)
+	_fill_hearts(friend_row, r.id)
+	talk_button.visible = not Favors.of(village, r.id).is_empty()
 	_fill_job_choice(r)
 	var job := workplace_name(r) + (" (von dir gewählt)" if r.get("pin", -1) >= 0 and r.pin == r.job else "")
 	var doing := doing_text(r)
@@ -1531,9 +1678,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			if picked.x >= 0: c = picked
 			last_pick = world_pos
 		if event.button_index == MOUSE_BUTTON_LEFT and mode == "Info":
+			var thing: Dictionary = world.lost_at(world_pos)
+			if not thing.is_empty():
+				Favors.found(village, thing)
+				_update_ui()
+				return
 			var rid: int = world.resident_at(world_pos)
 			if rid >= 0:
 				_select_resident(rid)
+				_open_favor(rid)
 				return
 			var animal: Dictionary = world.animals_view.animal_at(world_pos)
 			if not animal.is_empty():

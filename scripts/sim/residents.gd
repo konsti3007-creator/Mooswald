@@ -20,6 +20,7 @@ const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 const Nav = preload("res://scripts/sim/navigation.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
+const Favors = preload("res://scripts/sim/favors.gd")
 
 const SPEED_ROAD := 0.80
 const SPEED_MEADOW := 0.56
@@ -250,7 +251,7 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 		_finish(v, r)
 		return
 	var step_name: String = steps[t.step]
-	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * (Progress.boost(v, "Angler") if t.type == "fish" else Progress.boost(v, "Bergwerk") if t.get("good", "") == "erz" else 1.0)
+	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * Favors.pace(v, r.id) * (Progress.boost(v, "Angler") if t.type == "fish" else Progress.boost(v, "Bergwerk") if t.get("good", "") == "erz" else 1.0)
 	if step_name != "idle" and step_name != "rest": r.energy = maxf(0.0, r.energy - dt * ENERGY_DRAIN)
 	if step_name.begins_with("go_"):
 		var target := _walk_target(v, r, step_name)
@@ -713,7 +714,7 @@ static func _path_time(v, r: Dictionary, path: Array) -> float:
 			var p: Vector2 = pos.lerp(next, (i + 0.5) / n)
 			time += piece / _speed(v, r, Vector2i(roundi(p.x), roundi(p.y)))
 		pos = next
-	return time / (HUNGRY_FACTOR if v.hungry else 1.0)
+	return time / (HUNGRY_FACTOR if v.hungry else 1.0) / Favors.pace(v, r.id)
 
 ## Seconds until a woodling on its way to work arrives there.
 static func arrival(v, r: Dictionary) -> float:
@@ -1079,6 +1080,7 @@ static func _work(v, r: Dictionary, dt: float) -> void:
 		_finish(v, r)
 		return
 	b.crew = int(b.get("crew", 0)) + 1
+	if Favors.pace(v, r.id) > 1.0: b.friends = int(b.get("friends", 0)) + 1
 	var anim: String = r.anim
 	var t0: float = r.get("ev", -1.0)
 	var t1: float = r.at + dt

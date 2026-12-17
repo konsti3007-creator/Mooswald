@@ -347,6 +347,9 @@ func _consume_events(v) -> void:
 					_burst(at + Vector2(0, -12), 4, [Color("ffe9a0"), Color("fff6d0")], 90.0, 0.25, 1.4)
 					_dust(at + Vector2(0, -2), 3)
 					game.play_sfx("pick", at)
+			"friend":
+				hearts(at + Vector2(0, -40))
+				game.play_sfx("done", at)
 			"find":
 				_burst(at + Vector2(0, -18), 12, [Color("9fe8f0"), Color("ffffff")] if e.gem else [Color("f2c330"), Color("fff1b2")], 55.0, 0.9, 2.0, -10.0)
 				game.play_sfx("done", at)
@@ -1413,7 +1416,9 @@ func sprite_rect(kind: String, tree_scale := 1.0) -> Rect2:
 	var size := Vector2(140, 163) * tree_scale
 	if kind == "Baum" or Model.DEFS[kind].has("tree"): return Rect2(Vector2(-size.x / 2, 20.0 - size.y), size)
 	if kind in Model.FIELD_TYPES: size = Vector2(73, 73.0 * tex.get_height() / tex.get_width())
-	elif Model.DEFS[kind].has("file"): size = Vector2(54.0 * tex.get_width() / tex.get_height(), 54.0)
+	elif Model.DEFS[kind].has("file"):
+		var tall: float = Model.DEFS[kind].get("tall", 54.0)
+		size = Vector2(tall * tex.get_width() / tex.get_height(), tall)
 	elif art_key(kind) == "Laterne": size = Vector2(76, 100)
 	else:
 		# Painted buildings: the stone base lies centred on the plot. Pictures of
@@ -1674,6 +1679,7 @@ func _paint_overlay(ci: CanvasItem) -> void:
 				var col: Color = Model.DEFS[v.buildings[c].type].glow
 				var pulse := 0.8 + 0.2 * sin(visual_time * 1.3 + c.x * 1.7 + c.y)
 				for radius in range(5, 34, 5): ci.draw_circle(cell_pos(c) + Vector2(0, -24), radius, Color(col.r, col.g, col.b, 0.05 * pulse * night))
+	_paint_lost(ci)
 	if night < 0.5:
 		for i in range(4):
 			var bird := Vector2(fmod(visual_time * 18 + i * 370, 1600) - 800, 200 + i * 180 + sin(visual_time + i) * 12)
@@ -1698,6 +1704,24 @@ func _paint_way(ci: CanvasItem) -> void:
 		ci.draw_polyline(way, Color("ffd35c"), 2.5, true)
 		ci.draw_circle(way[-1], 5.0, Color("ffd35c"))
 	if game.hover_resident != selected_resident: _sign(ci, feet + Vector2(0, 12), "%s: %s" % [game.resident_name(r), game.doing_text(r)])
+
+## Something a woodling has lost glitters in the grass, also at night.
+func _paint_lost(ci: CanvasItem) -> void:
+	for f in village().favors:
+		if f.kind != "suchen" or not f.taken: continue
+		var at := cell_pos(Vector2i(f.cell[0], f.cell[1])) + Vector2(0, -6)
+		ci.draw_circle(at, 17.0 + sin(visual_time * 2.2) * 3.0, Color(1, 0.9, 0.5, 0.28))
+		for i in range(3):
+			var shine := absf(sin(visual_time * 2.2 + i * 1.1))
+			var p := at + Vector2([-12, 11, 1][i], [2, -1, -13][i])
+			for d in [Vector2(0, 12), Vector2(12, 0)]:
+				ci.draw_line(p - d * shine, p + d * shine, Color(1, 0.88, 0.4, 0.5 + 0.5 * shine), 3.0, true)
+				ci.draw_line(p - d * shine * 0.8, p + d * shine * 0.8, Color(1, 1, 0.92, shine), 1.2, true)
+
+func lost_at(world_pos: Vector2) -> Dictionary:
+	for f in village().favors:
+		if f.kind == "suchen" and f.taken and world_pos.distance_to(cell_pos(Vector2i(f.cell[0], f.cell[1])) + Vector2(0, -6)) < 26.0: return f
+	return {}
 
 ## Small sign on the map, centred below `at`.
 func _sign(ci: CanvasItem, at: Vector2, text: String, color := Look.INK) -> void:
