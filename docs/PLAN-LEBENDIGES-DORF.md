@@ -1,6 +1,6 @@
 # Plan: Lebendiges Dorf
 
-Stand: 20. Dezember 2026. Geplant, noch nicht gebaut. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus.
+Stand: 20. Dezember 2026. Geplant, noch nicht gebaut. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
 
 **Zeitmaß:** Ein Dorftag dauert bei einfachem Tempo 4 Minuten, eine Jahreszeit 3 Dorftage (12 Minuten), ein Dorfjahr 12 Dorftage (48 Minuten). Alle Fristen unten rechnen damit.
 
@@ -13,12 +13,13 @@ Stand: 20. Dezember 2026. Geplant, noch nicht gebaut. Auftrag des Besitzers: leb
 | L3 | Feste je Jahreszeit | Braucht das Wetter (kein Gewitter am Festtag); liefert „alle kommen zum Platz“ | 8 |
 | L4 | Lebendigere Nachbardörfer | Liefert Spaziergänger ohne Arbeit (Besucher), die L5 für Kinder nutzt; Besucher kommen auch zu Festen | 0 |
 | L5 | Familien | Größter Eingriff in die Bewohner, steht auf allem anderen | 0 |
+| L6 | Alter und Abschied | Direkt nach den Familien: Erst wenn Kinder nachkommen, darf jemand gehen | 3 |
 
 Jede Stufe wird einzeln gebaut, getestet, gesichert und hochgeladen. Nach L3 ist ein guter Punkt für eine Spielrunde des Besitzers.
 
 ## Regeln für alle Stufen
 
-- **Keine Strafen:** Niemand stirbt, nichts geht durch Wetter oder verpasste Feste verloren. Verpasstes kommt im nächsten Dorfjahr wieder.
+- **Keine Strafen:** Waldlinge sterben nur an hohem Alter (L6), nie durch Hunger, Wetter oder Fehler des Spielers. Nichts geht durch Wetter oder verpasste Feste verloren. Verpasstes kommt im nächsten Dorfjahr wieder.
 - **Alte Spielstände laden:** Jede Stufe speichert in einem eigenen, freiwilligen Abschnitt. Fehlt er, beginnt sie leer. Kein neues Speicherschema.
 - **Nichts Unlösbares:** Verlangt wird nur, was das Dorf schon herstellen kann (`Favors.reachable()` gibt es dafür schon).
 - **Leistung:** `tests/perf.gd` bleibt im Budget (82,5 ms je Spielsekunde), auch mit Kindern, Besuchern und Regen.
@@ -136,7 +137,7 @@ Jedes der sechs Dörfer bekommt eine kleine Geschichte in fünf Kapiteln, eines 
    - Tag 5 bis 12: spielt mit anderen Kindern am Platz (Fangen, Ball, zuschauen), geht vormittags zur Waldschule, falls es eine gibt.
 4. **Großwerden:** Ein kleines Fest, der Spieler darf den Namen ändern. Das Kind wird ein normaler Waldling, sobald irgendwo ein Platz frei ist, und wird dabei neuen Zuzüglern vorgezogen. Bis dahin hilft es zu Hause. Wer zur Schule ging, arbeitet dauerhaft 10 % schneller.
 
-**Grenzen:** höchstens ein Kind je Paar gleichzeitig, höchstens ein Kind je sechs Erwachsene und nie mehr als 12 Kinder. Kinder brauchen halb so viel Nahrung, arbeiten nie und belegen kein Bett. Erwachsene altern nicht, niemand stirbt, Paare trennen sich nicht.
+**Grenzen:** höchstens ein Kind je Paar gleichzeitig, höchstens ein Kind je sechs Erwachsene und nie mehr als 12 Kinder. Kinder brauchen halb so viel Nahrung, arbeiten nie und belegen kein Bett. Paare trennen sich nicht. Altern und Tod kommen mit L6.
 
 **Anzeige:** In der Liste „Wer macht was“ und im Fenster des Waldlings steht die Familie (Eltern, Kinder, Partner) mit Sprung zur Person. Dorfchronik: „Erstes Kind“, „Drei Generationen“.
 
@@ -151,6 +152,38 @@ Jedes der sechs Dörfer bekommt eine kleine Geschichte in fünf Kapiteln, eines 
 
 ---
 
+## L6 Alter und Abschied
+
+**Wunsch des Besitzers (20. Dezember 2026):** Dorfbewohner sollen auch sterben.
+
+**So spielt es sich:**
+1. **Lebenszeit:** Ein Waldling lebt nach der Kindheit etwa fünf Dorfjahre, bei jedem etwas anders (54 bis 66 Dorftage, rund 4 Stunden bei einfachem Tempo).
+2. **Alter:** Im letzten Dorfjahr bekommt er graue Haare und einen Gehstock, geht langsamer und arbeitet nur noch halbe Tage. Er sitzt öfter auf der Bank und erzählt Kindern Geschichten. Im Fenster des Waldlings steht „im hohen Alter“, es kommt also nie überraschend.
+3. **Abschied:** Er schläft nachts friedlich zu Hause ein. Am Morgen sagt es eine ruhige Meldung mit Namen und einem Satz über sein Leben, gebildet aus Beruf, Familie und Freundschaft. Die Familie und seine Freunde kommen kurz zusammen. Es ist nichts Schlimmes zu sehen.
+4. **Erinnerung:** Im Erinnerungshain, einem kleinen Platz mit Gedenkstein, erscheint eine Laterne mit seinem Namen. Der Hain ist kostenlos zu bauen; gibt es keinen, stehen die Namen nur in der Chronik. Anklicken zeigt alle Verstorbenen mit Lebenslauf. Am Lichterfest leuchten dort alle Laternen.
+5. **Wie es weitergeht:** Sein Platz im Haus geht zuerst an ein großes Kind der Familie, dann an ein anderes wartendes Kind, sonst an einen Zuzügler. Das Dorf schrumpft dadurch nicht.
+
+**Todesursache ist nur das Alter.** Hunger macht weiterhin nur langsamer, Gewitter und Arbeit sind ungefährlich, Kinder sterben nicht.
+
+**Was mit dem Rest passiert:**
+- **Freundschaft:** Geschenke wie der Herzbaum bleiben. Wer aus der Familie nachrückt, beginnt mit zwei Herzen.
+- **Offenes Anliegen:** Niemand stirbt, solange du sein Anliegen angenommen hast. Ein nicht angenommenes verschwindet ohne Nachteil.
+- **Arbeitsplatz:** Getragene Waren kommen ins Lager, die Stelle wird wie bisher neu besetzt. Eine feste Zuteilung von Hand geht an das nachrückende Kind.
+- **Besondere Bewohner** altern auch. Im letzten Jahr lernen sie jemanden an, der Haus, Kostüm und Wirkung übernimmt, mit eigenem Namen. Die Wirkung fällt nie aus.
+- **Nachbardörfer:** Dorfoberhäupter und Besucher altern nicht, damit die Geschichten aus L4 zu Ende gehen können.
+
+**Schutz gegen ein Massensterben:** höchstens ein Abschied je Dorftag und keiner am Festtag. Vorhandene Spielstände bekommen gestreute Alter zwischen einem und dreieinhalb Dorfjahren, der erste Abschied kommt dort also frühestens nach einem Dorfjahr. Bei geschlossenem Spiel altert niemand.
+
+**Gleichgewicht:** Ein Kind je sechs Erwachsene und ein Dorfjahr Kindheit ersetzen in fünf Jahren höchstens etwa fünf von sechs Bewohnern. Das Dorf erneuert sich also zum größten Teil selbst, den Rest füllen Zuzügler.
+
+**Technik:** Geburtstag und Lebenszeit am Bewohner (gespeichert), Ablauf in `families.gd`, weil Tod, Erbe und Nachwuchs dieselben Plätze betreffen. Alle Verweise (Partner, Anliegen, Reservierung, ausgewählter Waldling, Minispiel) löst eine einzige Funktion `farewell()`; sie benutzt das vorhandene `_drop_resident`. Verstorbene stehen nur als kurze Zeile in der Chronik, höchstens 200.
+
+**Bilder:** Erinnerungshain, Laterne, ein Satz grauer Haare und Bärte mit Gehstock. Entwürfe zeige ich vorher.
+
+**Abnahme:** Langzeitlauf über 20 Dorfjahre: Einwohnerzahl bleibt bei den vorhandenen Plätzen, nie mehr als ein Abschied je Dorftag, kein Verweis ins Leere, Wirkung besonderer Bewohner ohne Lücke; Abschied während jeder Tätigkeit, auch beim Warentragen, Folgen mit der Kamera und geöffneten Fenster; Speichern und Laden davor und danach; Spielstand des Besitzers ohne Sterbewelle.
+
+---
+
 ## Entscheidungen des Besitzers
 
 Ohne andere Ansage gilt der Vorschlag.
@@ -159,9 +192,11 @@ Ohne andere Ansage gilt der Vorschlag.
 2. **Kinder ohne freien Platz:** Sie warten zu Hause, bis ein Haus gebaut oder ausgebaut wird. Alternative: Sie ziehen in ein Nachbardorf und man trifft sie dort wieder.
 3. **Feste:** fester Termin in jeder Jahreszeit. Alternative: Der Spieler löst sie selbst aus.
 4. **Gewitter:** kostet kurz Arbeitszeit, zerstört nichts.
+5. **Lebenszeit:** fünf Dorfjahre nach der Kindheit (rund 4 Stunden). Länger hieße weniger Abschiede, aber auch seltener neue Gesichter.
+6. **Todesursache:** nur das Alter. Alternative: Auch langer Hunger kann töten; dann verliert man Bewohner durch Fehler oder wenn man das Spiel unbeaufsichtigt laufen lässt.
 
 ## Größte Risiken
 
 - **Zu viel auf einmal:** Anliegen, Dorfwünsche, Bestellungen, Festwunsch, Geschichten und Besucher wollen alle etwas. Deshalb bekommt der Reiter „Aufträge“ in L3 Gruppen zum Auf- und Zuklappen, und es meldet sich höchstens eine neue Sache je Spielminute.
-- **Gleichgewicht:** Regen, Feste und Schule beschleunigen das Dorf. Nach L2, L3 und L5 läuft der vorhandene Langzeit-Bot (`tests/campaign.gd`) und wird mit heute verglichen.
+- **Gleichgewicht:** Regen, Feste und Schule beschleunigen das Dorf. Nach L2, L3, L5 und L6 läuft der vorhandene Langzeit-Bot (`tests/campaign.gd`) und wird mit heute verglichen.
 - **Texte:** Rund 150 neue Sätze für L4. Automatik prüft Länge und Lücken, ob sie Spaß machen, entscheidet der Besitzer.
