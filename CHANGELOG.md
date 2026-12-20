@@ -2,6 +2,15 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Nachbardörfer zum Besuchen**: Die Waldkarte (Knopf oben oder Taste K) zeigt alle sechs Nachbardörfer. Ein Klick bringt dich hin: Jedes Dorf hat eigene Häuser, eigene Landschaft, ein Dorfoberhaupt und Waldlinge, die arbeiten und auf Anklicken etwas erzählen. Je besser die Freundschaft, desto größer das Dorf. Beim Besuch lassen sich Waren der Nachbarn kaufen. Zu Hause geht die Arbeit solange weiter.
+- **Große Bestellungen** (ab Stufe 8): Nachbardörfer bitten um große Mengen, zum Beispiel 125 Brot für ein Fest, und geben acht Dorftage Zeit. Geliefert wird in Teilen, jede Lieferung wird sofort bezahlt; ist alles da, gibt es Münzen und Freundschaft dazu.
+- **Dorfrang**: Weiler, Dorf, Marktflecken, Waldstadt. Der Rang hängt an Einwohnern, Forschung, Wahrzeichen und Freundschaften; jeder Rang vergrößert das Lager. Stand und nächste Bedingungen stehen in der Chronik.
+- **Großprojekte als Bauwerke**: Dorfbrunnen, Markthalle, Handelstor, Uhrturm und Denkmal bekommen einen Bauplatz auf der Karte. Waldlinge tragen die Waren hin, das Gebäude wächst sichtbar, zur Fertigstellung gibt es ein Feuerwerk.
+- **Aufträge verschieben**: „Später erledigen“ stellt einen Auftrag zurück, „Andere Lieferung“ tauscht einen Lieferwunsch.
+- **Hügel heben sich**: Das Hügelland ist nicht mehr flach gezeichnet. Wege, Beete und Häuser folgen dem Hang, Waldlinge und Tiere steigen sichtbar bergauf und bergab.
+- **Weniger Gedränge**: Bis zu zwölf Waldlinge stehen an derselben Stelle nebeneinander (vorher fünf).
+- **Schritte von hinten**: Laufen Esel, Rehe, Schafe und Ziegen vom Betrachter weg, setzen sie die Beine jetzt deutlich vor und zurück.
+
 - **Tiere von hinten**: Laufen Esel, Rehe, Schafe, Ziegen, Hühner, Enten, Igel, Hasen und Eichhörnchen vom Betrachter weg, sieht man jetzt ihren Rücken statt ihres Gesichts, beim Laufen, Grasen und Springen.
 - **Gemalte Traglasten**: Brot, Teig, Honigwaben, Bretter, Marmelade, Honig, Körbe mit und ohne Beeren, Fische, Saatbeutel, Mehlsack, leerer Sack, Münzbeutel, Tuch, Lehm, Erz und das Buch sind gemalt statt gezeichnet, ebenso die Angelrute.
 - **Eigene Bewegungen für Berufe**: Schmiedinnen und Schmiede hämmern am Amboss mit glühendem Eisen (auch in der Schmuckwerkstatt), Lehrkräfte in Schule, Bibliothek, Universität und Akademie lesen vor und zeigen mit dem Zeigestock, Bergleute hauen mit der Spitzhacke waagerecht in den Stollen, Lehm- und Sandgräber graben mit der Schaufel. In der Töpferei liegt Lehm, in der Weberei Stoff vor dem Waldling.

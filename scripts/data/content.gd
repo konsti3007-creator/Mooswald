@@ -392,6 +392,45 @@ const NEIGHBORS := [
 	{"key": "hochalm", "name": "Hochalm", "kind": "Almdorf", "wants": {"getreide": 1.4, "mehl": 1.4, "kohle": 1.3, "barren": 1.3, "kuerbis": 1.3, "saft": 1.5}, "offers": "wolle", "time": 220.0},
 ]
 
+## What the visitor sees in a neighbour village (sim/neighbors.gd): where its
+## middle lies, which land it owns, the water (0 the lake, -1 none), the place on
+## the painted map (share of its size), the house of the elder and what stands
+## there. The first BASE entries always stand, two more come with every level
+## of friendship.
+const NEIGHBOR_VILLAGES := {
+	"schilfhafen": {"at": Vector2i(20, 13), "land": 2, "water": 0, "map": Vector2(0.24, 0.28), "elder": "HausAngler", "elder_name": "Wellmut", "crop": "kohl",
+		"houses": ["HausAngler", "Angler", "Haus", "Raeucherei", "Haus", "Angler", "Haus", "Lager", "Gasthaus", "Haus", "Weberei", "Angler", "Haus", "Huehnerhof", "Brunnen", "Haus", "Handelstor", "Haus"],
+		"talk": ["Heute beißen sie gut, hörst du das Plätschern?", "Bei uns riecht es immer ein bisschen nach Rauch und Schilf.", "Brot aus Mooswinkel! Das gibt es hier nur an Festtagen.", "Wer am Wasser wohnt, braucht keine Uhr. Der Nebel sagt, wie spät es ist."]},
+	"steinklamm": {"at": Vector2i(45, 19), "land": 3, "water": -1, "map": Vector2(0.64, 0.25), "elder": "HausBerg", "elder_name": "Grantel", "crop": "kartoffeln",
+		"houses": ["HausBerg", "Bergwerk", "Haus", "Schmelze", "Haus", "Steinbruch", "Haus", "Schmiede", "Lager", "Haus", "Bergwerk", "Gasthaus", "Haus", "Koehlerei", "Kristall", "Haus", "Uhrturm", "Haus"],
+		"talk": ["Horch! Der Berg singt, wenn man still ist.", "Ein Stück Käse im Stollen ist mehr wert als Gold.", "Pass auf deine Füße auf, hier ist alles Stein.", "Mein Großvater hat den ersten Stollen gegraben. Mit einem Löffel, sagt er."]},
+	"rebenau": {"at": Vector2i(15, 17), "land": 2, "water": -1, "map": Vector2(0.36, 0.76), "elder": "HausGarten", "elder_name": "Mirabella", "crop": "sonnenblumen",
+		"houses": ["HausGarten", "Kirschbaum", "Haus", "Mosterei", "Apfelbaum", "Haus", "Pflaumenbaum", "Kochhaus", "Haus", "Imkerei", "Kirschbaum", "Haus", "Apfelbaum", "Gasthaus", "Haus", "Pflaumenbaum", "Dorfbrunnen", "Haus"],
+		"talk": ["Nimm dir ruhig eine Kirsche, wir zählen nicht nach.", "Unter dem Apfelbaum schläft es sich am besten.", "Die Bienen kennen hier jeden beim Namen.", "Glas aus Mooswinkel ist so klar wie unser Saft."]},
+	"eichenfurt": {"at": Vector2i(17, 15), "land": 2, "water": 0, "map": Vector2(0.80, 0.80), "elder": "HausHandel", "elder_name": "Talerine", "crop": "korn",
+		"houses": ["HausHandel", "Kontor", "Haus", "Markthalle", "Haus", "Rathaus", "Haus", "Goldschmiede", "Haus", "Gasthaus", "Haus", "Schule", "Haus", "Brunnen", "Uhrturm", "Haus", "Bibliothek", "Haus"],
+		"talk": ["Alles hat seinen Preis, nur ein Lächeln nicht.", "Am Markttag hörst du dein eigenes Wort nicht.", "Schmuck aus Mooswinkel? Davon träumt die halbe Stadt.", "Ich wollte nur kurz einkaufen. Das war vorgestern."]},
+	"nebelmoor": {"at": Vector2i(15, 34), "land": 4, "water": -1, "map": Vector2(0.15, 0.60), "elder": "HausKraeuter", "elder_name": "Nebula", "crop": "kraeuter",
+		"houses": ["HausKraeuter", "Koehlerei", "Haus", "Forsthaus", "Haus", "Lehmgrube", "Leuchtpilze", "Toepferei", "Haus", "Laternenpilz", "Haus", "Muehle", "Leuchtpilze", "Haus", "Gasthaus", "Laternenpilz", "Denkmal", "Haus"],
+		"talk": ["Bleib auf dem Weg, dann bleiben die Schuhe trocken.", "Nachts leuchten die Pilze. Wir brauchen kaum Laternen.", "Das Moor vergisst nichts. Meinen Hut hat es auch noch.", "Holz ist bei uns immer nass. Gut, dass es euch gibt."]},
+	"hochalm": {"at": Vector2i(45, 20), "land": 3, "water": -1, "map": Vector2(0.82, 0.43), "elder": "HausHirte", "elder_name": "Almfried", "crop": "flachs",
+		"houses": ["HausHirte", "Ziegenstall", "Haus", "Schafweide", "Haus", "Kaeserei", "Haus", "Weberei", "Haus", "Eselstall", "Lager", "Haus", "Huehnerhof", "Haus", "Gasthaus", "Brunnen", "Haus", "Dorfbrunnen"],
+		"talk": ["Hier oben ist der Himmel näher.", "Die Ziege dort? Die hat gestern meinen Hut gefressen.", "Im Winter reden wir mehr mit den Schafen als miteinander.", "Ein Laib Käse braucht Geduld. Ich auch."]},
+}
+
+## Why a neighbour village orders a lot at once.
+const ORDER_REASONS := ["für ein großes Fest", "für eine Hochzeit im Dorf", "für den Wintervorrat", "nach einem schweren Sturm", "für den Jahrmarkt", "für viele Gäste"]
+
+## Standing of the village. Not only experience counts: woodlings, knowledge,
+## friends and landmarks. A rank once reached stays.
+const RANKS := [
+	{"name": "Weiler"},
+	{"name": "Dorf", "needs": {"volk": 12, "stufe": 5}, "coins": 200},
+	{"name": "Marktflecken", "needs": {"volk": 24, "forschung": 3, "freunde": 2}, "coins": 1000},
+	{"name": "Waldstadt", "needs": {"volk": 40, "forschung": 10, "freunde": 8, "bauwerke": 1}, "coins": 4000},
+]
+const RANK_NEEDS := {"volk": "Waldlinge", "stufe": "Dorfstufe", "forschung": "Forschungen", "freunde": "Freundschaft mit allen Nachbarn zusammen", "bauwerke": "Großprojekte"}
+
 ## Village events, one every second day. "season" limits an event.
 const EVENTS := [
 	{"key": "markttag", "label": "Markttag", "text": "Händler von überall: Der Direktverkauf und die Nachbarn zahlen einen Tag lang 20 % mehr."},

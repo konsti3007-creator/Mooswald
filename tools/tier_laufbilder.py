@@ -288,7 +288,9 @@ def build_hinten(name):
         for phase, layer in legs:
             sx, up = foot(u + phase)
             q = np.clip((yy - hip_y) / (ch - hip_y), 0, 1.2)
-            out = over(out, sample(layer, np.where(yy > hip_y, yy + up * .14 * H * q, yy), xx - sx * .02 * H * q))
+            # Das Tier laeuft nach links oben: der Fuss schiebt schraeg nach rechts unten und schwingt zurueck.
+            weit = (.055 if len(legs) > 2 else .035) * H * q
+            out = over(out, sample(layer, np.where(yy > hip_y, yy + up * .12 * H * q - (sx - 1) * .45 * weit, yy), xx - sx * weit))
         bob = .008 * H * np.cos(u * 4 * np.pi)
         put(over(out, sample(body, yy + bob, xx)), f, 0)
     gras = FLUX / f'Hinten_{name}_gras_1.png'

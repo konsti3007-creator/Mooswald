@@ -27,8 +27,16 @@ static func ponds(v) -> Dictionary:
 			if pond(v, Vector2i(x, y)): cells[Vector2i(x, y)] = true
 	return cells
 
-## The ground stays flat for clicks and building; the hills run out towards
-## the borders of the hill country.
+## Pixels the ground rises on the map. Display only, the rules know no height.
+## shortcut: above 40 the steepest slopes would fold over themselves.
+const LIFT := 32.0
+static var raised := false  # set by the world view: the shown village owns the hill country
+
+static func lift(g: Vector2) -> float:
+	if not raised or g.x < 39.5 or g.y < 10.5 or g.y > 29.5: return 0.0
+	return hill_height(g) * LIFT
+
+## The hills run out towards the borders of the hill country.
 static func hill_height(g: Vector2) -> float:
 	var h := 0.5 + 0.32 * sin(g.x * 0.78 + sin(g.y * 0.6) * 1.1) + 0.3 * sin(g.y * 0.85 + sin(g.x * 0.5) * 1.5) + 0.05 * sin(g.x * 2.3 + g.y * 1.9)
 	return clampf(h, 0.0, 1.0) * smoothstep(39.5, 42.0, g.x) * (1.0 - smoothstep(49.5, 51.5, g.x)) * smoothstep(10.5, 13.5, g.y) * (1.0 - smoothstep(26.5, 29.5, g.y))

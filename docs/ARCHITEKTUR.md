@@ -7,6 +7,8 @@
 | Wirtschaft / Welt | `scripts/village.gd` | Bauobjekte, Ressourcen, Belegung, Wege, Produktion, Aufträge, Handel, Spezialisten-Effekte, Speicherschema 3 und Migration |
 | Bewohner-Aufgaben | `scripts/sim/residents.gd` | Zustände, Aufgabenwahl, Reservierungen, Aktionsereignisse, Warenübergabe, Abbruch, Speichern der Bewohner |
 | Dorfgesellschaft | `scripts/sim/society.gd` | Forschung, Gemeindekasse und Kredite, Nachbarhandel mit Karawanen und Routen, Ereignisse, Chronik; Zustand im Dorfmodell, Tabellen in `data/content.gd` |
+| Großprojekte | `scripts/sim/projects.gd` | Bauplatz als Gebäude mit `site` (fehlende Waren), Träger (Aufgabe `haul`), Fertigstellung, Rückgabe beim Abriss |
+| Nachbardörfer | `scripts/sim/neighbors.gd`, `scripts/ui/forest_map.gd` | Große Bestellungen, Einkauf, Aufbau der Gastdörfer; Waldkarte und Besuchsleiste |
 | Angeln | `scripts/sim/fishing.gd`, `scripts/ui/fishing_stage.gd` | Regeln (Schwimmen, Biss, Drill) ohne Zeichnung und ohne Maus testbar; die Bühne zeichnet sie und nimmt Maus und Finger an. Fische und Köder: `FISH`, `BAITS` in `content.gd`. Jeder Fisch wird beim Landen sofort gutgeschrieben (`Progress.fishing_catch`). |
 | Übrige Minispiele | `scripts/sim/mining.gd`, `baking.gd`, `smithing.gd`, `herding.gd`, `festival.gd`; `scripts/ui/*_stage.gd` | Regeln je Spiel ohne Zeichnung. Alle Bühnen erben von `scripts/ui/mini_stage.gd` (Schwierigkeitswahl, Hinweise, Ergebnis, Maus und Finger) und füllen die dort markierten Funktionen. Neues Spiel: Eintrag in `MINIGAMES` (`content.gd`) und `STAGES` (`game.gd`). |
 | Belohnung und Funde | `scripts/sim/progress.gd` | Mitwachsende Belohnung, Verkauf bei vollem Lager, Bestwerte, Tatendrang, Pause des Dorffests, gespeicherter Zähler für Gold-, Edelstein- und Fischfunde, Eselweide; Abschnitt `progress` im Spielstand. |
@@ -91,3 +93,8 @@ Boden wird gecacht, Bewohner zeichnen nur bei Bildwechsel, Pfade werden gecacht,
 ## Minispiele, Sammelbuch und Tagesaufgabe
 
 `progress.gd` hält den Zustand der Minispiele im Dorfmodell: Bestwerte, Fischbuch, meiste Sterne je Spiel (`mini_stars`), gefundene Schätze (`treasures`) und den Tag der zuletzt erfüllten Tagesaufgabe (`daily_done`). Die Seiten des Sammelbuchs werden aus diesem Zustand abgeleitet (`page()`), nicht eigens gespeichert; Geschenke sind Dekorationen mit `book` in `content.gd`, je eine im Dorf. Die Tagesaufgabe hängt nur vom Kalendertag und den vorhandenen Gebäuden ab (`daily(v, tag)`); `pay()` merkt sich den Lohn der laufenden Runde (`round_pay`, nicht gespeichert), `game_end()` zahlt ihn bei erfüllter Aufgabe ein zweites Mal. Alte Spielstände laden ohne diese Felder und behalten ihre Fische und Rezepte.
+
+## Besuche und Höhen
+
+- **Gastdorf**: `Neighbors.build()` füllt ein zweites Dorfmodell (`guest = true`) aus `Content.NEIGHBOR_VILLAGES`, immer gleich für denselben Freundschaftsstand. `game.visit()` tauscht nur das angezeigte Modell aus, das eigene liegt solange in `game.home` und läuft weiter. Gespeichert, gekauft und geliefert wird immer über `own_village()`. Im Gastdorf laufen weder Aufträge noch Hunger, Anliegen oder Gemeindekasse.
+- **Höhen**: `Terrain.lift()` ist nur Darstellung, die Regeln kennen keine Höhe. `world_view.grid_to_screen()` zieht sie ab, `game.ground_at()` rechnet sie für Klicks zurück. Das Gelände zeichnet über die flache Fläche ein angehobenes Netz und gibt dem Shader den flachen Ort als UV mit. `Terrain.raised` schaltet die Darstellung mit dem Hügelland ein. Über etwa 40 Bildpunkten Höhe würden Hänge sich überdecken; `auswahl_test` prüft das.

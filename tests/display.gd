@@ -8,7 +8,7 @@ func run() -> void:
  var game = preload("res://main.tscn").instantiate()
  root.add_child(game)
  await create_timer(0.4).timeout
- check(root.mode == Window.MODE_FULLSCREEN,"Fullscreen startup")
+ check(game._is_fullscreen(),"Fullscreen startup")
  # Fullscreen covers exactly the screen it is on.
  var screen := root.current_screen
  print("SCREEN ",screen," ",DisplayServer.screen_get_position(screen)," ",DisplayServer.screen_get_size(screen)," window ",root.position," ",root.size)
@@ -41,7 +41,7 @@ func run() -> void:
  event.pressed = true
  game._unhandled_input(event)
  await create_timer(0.5).timeout
- check(root.mode == Window.MODE_FULLSCREEN,"F11 enables fullscreen")
+ check(game._is_fullscreen(),"F11 enables fullscreen")
  game._unhandled_input(event)
  await create_timer(0.3).timeout
  check(root.mode == Window.MODE_WINDOWED,"F11 restores window mode")

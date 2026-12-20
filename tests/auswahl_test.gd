@@ -88,5 +88,19 @@ func _initialize() -> void:
 		await process_frame
 		game._update_hover()
 		verify((game.hover_cell.x >= 0) == place[1], "Mark follows the mouse, not through panels: %s" % [place])
+	# On the raised hills a click still finds the cell that is drawn there.
+	v.expansion = 4
+	game.world.sync()
+	var highest := 0.0
+	for x in range(38, 52):
+		for y in range(8, 32):
+			var c := Vector2i(x, y)
+			highest = maxf(highest, game.Terrain.lift(Vector2(c)))
+			verify(game.world_cell(game.cell_pos(c)) == c, "Cell on the hill is found: %s" % c)
+			verify(game.cell_pos(c + Vector2i.ONE).y > game.cell_pos(c).y, "The slope does not fold over: %s" % c)
+	verify(highest > 20.0, "The hills rise visibly")
+	v.expansion = 0
+	game.world.sync()
+	verify(game.Terrain.lift(Vector2(45, 20)) == 0.0, "Without the hill country the land stays flat")
 	print("MOOSWINKEL AUSWAHL: %d checks, %d failures (bis zu %d Bilder übereinander)" % [checks, failures, most])
 	quit(0 if failures == 0 else 1)

@@ -12,7 +12,7 @@
 | 4 Rohstoffe und Metall | Erledigt (1.0): Köhlerei, Lehmgrube, Töpferei, Bergwerk, Schmelze, Schmiede, Sandgrube, Glashütte, Weberei, Schmuckwerkstatt; Werkzeug als Bedarf (+20 % Werkstatt-Tempo, nutzt sich ab). |
 | 5 Forschung | Erledigt (1.0): Waldschule, Bibliothek, Universität, Akademie; 18 Forschungen in 7 Zweigen, 4 endlose Meisterforschungen, 5 Großprojekte des Rathauses; alle kosten auch Münzen. |
 | 6 Gemeindekasse | Erledigt (1.0): Rathaus, Abgaben, Unterhalt, drei Kredite, Bonität, Pfändung ohne Spielende, Wünsche der Waldlinge, Dorffest. |
-| 7 Nachbardörfer | Erledigt (1.0): Handelskontor, 6 Dörfer mit eigener Nachfrage, Karawanen, Tauschware, Freundschaft, Handelsrouten, sinkende Preise bei Überangebot. |
+| 7 Nachbardörfer | Erledigt (1.0): Handelskontor, 6 Dörfer mit eigener Nachfrage, Karawanen, Tauschware, Freundschaft, Handelsrouten, sinkende Preise bei Überangebot. Seit Dezember 2026 auf der Waldkarte zu besuchen, mit großen Bestellungen über mehrere Dorftage. |
 | 8 Endloser Inhalt | Erledigt (1.0): Ereignisse alle zwei Dorftage, Chronik mit 20 Einträgen und Dorfruf, 5 weitere Spezialisten (jetzt 13), zwei neue Gebiete mit eigener Natur (Hügelland, Moorwiesen). |
 | 9 Veröffentlichung | Weitgehend: „Zeig mir, wie“ und Kontext-Tipps, Hilfe je System, Oberflächen-Skalierung, Leistungsmessung großer Dörfer, regulärer Release-Export mit Exportvorlagen, Installations-Skript ohne Adminrechte. Offen: siehe unten. |
 | Minispiele | Sechs Spiele mit eigener Idee und großer gemalter Bühne: Angeln, Schürfen, Backen, Schmieden, Hüten, Dorffest planen. Automatisch mit Computerspielern verschiedener Stärke und mit erzeugten Berührungen geprüft, nicht auf einem echten Touchscreen. Das Urteil des Besitzers (macht eine zweite Runde Spaß, passt die Schwierigkeit?) steht aus. Sammelbuch und Tagesaufgabe sind gebaut ([PLAN.md](PLAN.md), Abschnitt 12). |
@@ -30,13 +30,14 @@
 
 ## Bekannte Mängel
 
-1. Ab dem sechsten Waldling an derselben Stelle und beim Kreuzen unterwegs überlappen sich Träger.
+1. Beim Kreuzen unterwegs und ab dem 13. Waldling an derselben Stelle überlappen sich Figuren.
 2. Im späten Spiel sammeln sich Münzen an. Seit Dezember 2026 schlucken Meisterausbauten (Stufe 4 und 5) viel davon; ob das reicht, braucht menschliche Spieltests.
-3. Die Rückansichten der Tiere bewegen die Beine nur angedeutet (sie heben sich abwechselnd); Hühner, Enten und Igel wippen nur.
-4. Hügel sind flach gezeichnet: Waldlinge meiden steile Hänge und werden dort langsamer, sie steigen aber nicht sichtbar auf und ab. Die Bildrate im Winter und in sehr großen Dörfern ist nicht gemessen.
+3. Von hinten gesehen wippen Hühner, Enten und Igel nur; die vierbeinigen Tiere schreiten.
+4. Häuser stehen auf den Hügeln auf der Höhe ihrer Mitte, der Hang darunter wird nicht eingeebnet. Nur das Hügelland hat Höhen. Die Bildrate im Winter und in sehr großen Dörfern ist nicht gemessen.
 5. Die Tagesaufgabe richtet sich nach der Uhr des Rechners; wer sie verstellt, bekommt eine andere Aufgabe.
 6. Die Oberfläche ist von 1024 × 768 bis 1920 × 1200 und bis 150 % Größe automatisch geprüft (`tests/display.gd`), kleinere Bildschirme nicht.
 7. Musik und Klänge sind im Code erzeugt und nur gemessen; Geschmack und Lautstärke hat noch kein Mensch beurteilt.
+8. Nachbardörfer werden bei jedem Besuch neu aufgebaut; ihre Bewohner merken sich nichts. Bauen und Ernten kann man dort nicht. Preise, Mengen und Fristen der großen Bestellungen hat noch kein Mensch gespielt.
 
 ## Noch notwendig für eine Veröffentlichung
 

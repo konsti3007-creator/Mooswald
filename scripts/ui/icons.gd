@@ -276,6 +276,12 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 		"wege":
 			_p(ci, PackedVector2Array([P.call(9, 2), P.call(15, 2), P.call(21, 22), P.call(3, 22)]), Color("dbc795"))
 			for y in [7.0, 13.0, 19.0]: ci.draw_line(P.call(12, y - 2), P.call(12, y), Color("a08e62"), 1.4 * s, true)
+		"karte":
+			_p(ci, PackedVector2Array([P.call(2, 5), P.call(9, 3), P.call(15, 5), P.call(22, 3), P.call(22, 19), P.call(15, 21), P.call(9, 19), P.call(2, 21)]), Color("f1dfb0"))
+			ci.draw_line(P.call(9, 3), P.call(9, 19), Color("b08a58"), 1.0 * s, true)
+			ci.draw_line(P.call(15, 5), P.call(15, 21), Color("b08a58"), 1.0 * s, true)
+			ci.draw_polyline(PackedVector2Array([P.call(4, 17), P.call(8, 12), P.call(13, 14), P.call(17, 8)]), Color("5f8a45"), 1.6 * s, true)
+			_e(ci, P.call(18, 8), R.call(2, 2), Color("c8483a"))
 		"natur":
 			ci.draw_rect(Rect2(P.call(10.5, 14), R.call(3, 8)), Color("7a4a2a"))
 			_e(ci, P.call(12, 10), R.call(8, 7), Color("7fa04a"))

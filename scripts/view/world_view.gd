@@ -71,7 +71,7 @@ const FIELD_ART: Texture2D = preload("res://assets/painted/feld/beet_teile.png")
 const CART_WIDTH := 68.0  # its donkey is as tall as those in the paddock
 const CART_BEYOND := 3.0  # cells a cart drives on past the map edge
 # Standing places for woodlings sharing one spot: x along the wall, y away from it.
-const SPREAD := [Vector2(0, 0), Vector2(0.38, 0.38), Vector2(-0.45, 0), Vector2(-0.15, 0.5), Vector2(-0.6, 0.3)]
+const SPREAD := [Vector2(0, 0), Vector2(0.38, 0.38), Vector2(-0.45, 0), Vector2(-0.15, 0.5), Vector2(-0.6, 0.3), Vector2(0.8, 0.1), Vector2(0.8, 0.6), Vector2(-0.95, 0.05), Vector2(-0.6, 0.75), Vector2(0.25, 0.85), Vector2(-1.0, 0.5), Vector2(1.2, 0.35)]
 var spread_slots: Dictionary = {}  # Vector3i(spot, place) -> resident id
 var night := 0.0  # 0 by day, 1 at night; buildings fade into their night picture
 var crop_art: Dictionary = {}
@@ -140,14 +140,14 @@ func village():
 	return game.village
 
 static func cell_pos(c: Vector2i) -> Vector2:
-	return Vector2((c.x - c.y) * TILE.x / 2, (c.x + c.y) * TILE.y / 2)
+	return grid_to_screen(Vector2(c))
 
 static func grid_to_screen(p: Vector2) -> Vector2:
-	return Vector2((p.x - p.y) * TILE.x / 2, (p.x + p.y) * TILE.y / 2)
+	return Vector2((p.x - p.y) * TILE.x / 2, (p.x + p.y) * TILE.y / 2 - Terrain.lift(p))
 
 func diamond(c: Vector2i, size := Vector2i.ONE) -> PackedVector2Array:
-	var p := cell_pos(c) + Vector2(0, -TILE.y / 2)
-	return PackedVector2Array([p, p + Vector2(size.x * TILE.x / 2, size.x * TILE.y / 2), p + Vector2((size.x - size.y) * TILE.x / 2, (size.x + size.y) * TILE.y / 2), p + Vector2(-size.y * TILE.x / 2, size.y * TILE.y / 2)])
+	var p := Vector2(c) - Vector2(0.5, 0.5)
+	return PackedVector2Array([grid_to_screen(p), grid_to_screen(p + Vector2(size.x, 0)), grid_to_screen(p + Vector2(size)), grid_to_screen(p + Vector2(0, size.y))])
 
 ## Sort point of an object: centre of its footprint, slightly forward.
 func sort_point(c: Vector2i, kind: String) -> Vector2:
@@ -162,6 +162,7 @@ func sort_point(c: Vector2i, kind: String) -> Vector2:
 # ------------------------------------------------------------- sync
 
 func rebuild() -> void:
+	land.revision = -1
 	for n in building_nodes.values(): n.queue_free()
 	for n in resident_nodes.values(): n.queue_free()
 	for n in scenery_nodes: n.queue_free()
@@ -180,6 +181,7 @@ func rebuild() -> void:
 
 func sync() -> void:
 	var v = village()
+	Terrain.raised = v.expansion >= 3
 	var seen := {}
 	for c in v.buildings:
 		var b: Dictionary = v.buildings[c]
@@ -520,14 +522,16 @@ func _paint_hills(ci: CanvasItem, v) -> void:
 	var drop := func(bank: Array, from: float, to: float, top: Color, bottom: Color) -> void:
 		var a: Vector2 = bank[0][0]
 		var b: Vector2 = bank[1][0]
-		if minf(bank[0][1], bank[1][1]) < 0.5 or b.x - a.x < 0.2: return
+		if minf(bank[0][1], bank[1][1]) < 3.0 or b.x - a.x < 0.2: return
 		ci.draw_polygon(PackedVector2Array([a + Vector2(0, bank[0][1] * from), b + Vector2(0, bank[1][1] * from), b + Vector2(0, bank[1][1] * to), a + Vector2(0, bank[0][1] * to)]), PackedColorArray([top, top, bottom, bottom]))
 	for bank in banks: drop.call(bank, 0.9, 2.3, Color(0.1, 0.2, 0.08, 0.4), Color(0.1, 0.2, 0.08, 0.0))
 	for bank in banks: drop.call(bank, 0.0, 1.0, Color("75643f"), Color("4f4a2c"))
 	for i in range(banks.size()):
 		var a: Vector2 = banks[i][0][0]
 		var b: Vector2 = banks[i][1][0]
-		ci.draw_line(a, b, Color("9fb95c"), 1.8, true)
+		# Slopes facing away show no rim: the raised ground itself tells them.
+		var rim := clampf((banks[i][0][1] - 2.5) / 3.0, 0.0, 1.0)
+		if rim > 0.05: ci.draw_line(a, b, Color(Color("9fb95c"), rim), 1.8, true)
 		# Stones in the bank and grass hanging over its rim, irregular.
 		var h := absi(int(a.x * 7.3 + a.y * 13.7)) % 11
 		var deep: float = banks[i][0][1]
@@ -686,7 +690,25 @@ func _same_field(v, c: Vector2i, kind: String) -> bool:
 	return v.buildings.has(c) and v.buildings[c].type == kind
 
 func _field_part(ci: CanvasItem, part: int, at: Vector2) -> void:
-	ci.draw_texture_rect_region(FIELD_ART, Rect2(at - Vector2(36, 34), Vector2(72, 60)), Rect2(part * 288, 0, 288, 240))
+	var g := game.flat_grid(at) as Vector2
+	if not Terrain.raised or g.x < 38.0:
+		ci.draw_texture_rect_region(FIELD_ART, Rect2(at - Vector2(36, 34), Vector2(72, 60)), Rect2(part * 288, 0, 288, 240))
+		return
+	# On the hills the bed follows the slope.
+	g = game.ground_at(at) as Vector2
+	const N := 4
+	var base := Terrain.lift(g)
+	for iy in range(N):
+		for ix in range(N):
+			var pts := PackedVector2Array()
+			var uvs := PackedVector2Array()
+			for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var t: Vector2 = (Vector2(ix, iy) + corner) / N
+				var off := t * Vector2(72, 60) - Vector2(36, 34)
+				var here: Vector2 = g + game.flat_grid(off)
+				pts.append(at + off + Vector2(0, base - Terrain.lift(here)))
+				uvs.append(Vector2((part + t.x) * 288.0, t.y * 240.0) / FIELD_ART.get_size())
+			ci.draw_colored_polygon(pts, Color.WHITE, uvs, FIELD_ART)
 
 ## Painted crop pictures (assets/painted/feld), loaded on first use.
 func _crop_tex(crop: String) -> Texture2D:
@@ -711,6 +733,8 @@ func draw_object(node: ObjectNode) -> void:
 	if Model.DEFS.has(kind) and Model.DEFS[kind].get("pen", false):
 		_pen_back(node, b, shift)
 		return
+	# On a slope the whole building stands at the height of its middle.
+	if Model.DEFS.has(kind): shift.y += Terrain.lift(Vector2(node.cell)) - Terrain.lift(Vector2(node.cell) + Vector2(Model.DEFS[kind].size - Vector2i.ONE) * 0.5)
 	match kind:
 		"Scenery":
 			_sprite(node, Vector2(0, -4), "Baum", Color(0.8, 0.92, 0.78), 1.0)
@@ -786,9 +810,9 @@ func _site(node: ObjectNode, c: Vector2i, kind: String, shift: Vector2, done: fl
 	var plot := sprite_rect("Rathaus")  # the plot itself has the normal size
 	plot.position += cell_pos(c) + shift
 	node.draw_texture_rect(game.site_art, plot, false)
-	# Only what stands on the mound grows; its top edge follows the goods.
-	if done > 0.0:
-		var high := 0.22 + 0.78 * done
+	# First the goods pile up on the plot, then the building grows out of it.
+	if done > 0.2:
+		var high := done
 		var size := tex.get_size()
 		node.draw_texture_rect_region(tex, Rect2(full.position + Vector2(0, full.size.y * (1.0 - high)), Vector2(full.size.x, full.size.y * high)), Rect2(0, size.y * (1.0 - high), size.x, size.y * high))
 	node.rect = Rect2(plot.position + node.position, plot.size)
@@ -1338,7 +1362,7 @@ func _surround(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 		var tex: Texture2D = game.nature[prop[0]]
 		var height := 24.0 if prop[0] in ["steg", "blumenkuebel", "steine_klein"] else 30.0
 		var size := Vector2(height * tex.get_width() / tex.get_height(), height)
-		var foot: Vector2 = p + cell_pos(prop[1] - node.cell) + Vector2(0, 10)
+		var foot: Vector2 = p + cell_pos(prop[1]) - cell_pos(node.cell) + Vector2(0, 10)
 		node.draw_texture_rect(tex, Rect2(foot - Vector2(size.x / 2, size.y), size), false)
 
 ## Free cells along the two front sides of a 2x2 building; the id varies the order.

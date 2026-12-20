@@ -5,6 +5,7 @@ extends Node2D
 ## or the owned land changes.
 
 const Model = preload("res://scripts/village.gd")
+const Terrain = preload("res://scripts/sim/terrain.gd")
 const SHEET: Texture2D = preload("res://assets/painted/gelaende/blatt.png")
 const PART := 192.0  # one part of the sheet, standing on its lower edge
 const COLUMNS := 6
@@ -50,10 +51,29 @@ func _init() -> void:
 static func _screen(g: Vector2) -> Vector2:
 	return Vector2((g.x - g.y) * 36.0, (g.x + g.y) * 18.0)
 
+static func _ground(g: Vector2) -> Vector2:
+	return _screen(g) - Vector2(0, Terrain.lift(g))
+
 func _draw() -> void:
 	var a := Vector2.ONE * (-MARGIN - 0.5)
 	var b := Vector2(Model.SIZE) + Vector2.ONE * (MARGIN - 0.5)
-	draw_colored_polygon(PackedVector2Array([_screen(a), _screen(Vector2(b.x, a.y)), _screen(b), _screen(Vector2(a.x, b.y))]), Color.WHITE)
+	# The shader takes the flat place from UV, so the hills can be lifted.
+	var flat := PackedVector2Array([_screen(a), _screen(Vector2(b.x, a.y)), _screen(b), _screen(Vector2(a.x, b.y))])
+	draw_polygon(flat, PackedColorArray([Color.WHITE]), flat)
+	if not Terrain.raised: return
+	const STEP := 0.5
+	var points := PackedVector2Array()
+	var places := PackedVector2Array()
+	var corners := PackedInt32Array()
+	for y in range(39):
+		for x in range(25):
+			var g := Vector2(39.5 + x * STEP, 10.5 + y * STEP)
+			points.append(_ground(g))
+			places.append(_screen(g))
+			if x < 24 and y < 38:
+				var i := y * 25 + x
+				corners.append_array([i, i + 1, i + 26, i, i + 26, i + 25])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), corners, points, PackedColorArray([Color.WHITE]), places)
 
 func part(ci: CanvasItem, kind: int, at: Vector2, tint := Color.WHITE) -> void:
 	var w: float = WIDTH[kind]
@@ -65,9 +85,10 @@ func sync(v, ponds: Dictionary, light: Callable, objects: Node2D, foliage: Mater
 	if revision == v.revision: return
 	revision = v.revision
 	flowers.material = foliage
-	var now := hash([v.expansion, ponds.keys()])
+	var now := hash([v.expansion, v.lake, ponds.keys()])
 	if now != key:
 		key = now
+		queue_redraw()
 		_map(v, ponds, light)
 		_plant_shore(v, ponds, objects, foliage)
 	_plant_meadow(v, ponds)
@@ -177,6 +198,6 @@ func _plant_meadow(v, ponds: Dictionary) -> void:
 				var dice := _dice(c, 10 + i)
 				var kind: int = patch if dice % 3 else MEADOW[dice / 3 % MEADOW.size()]
 				var at := Vector2(c) + Vector2(dice / 50 % 9 - 4, dice / 500 % 9 - 4) * 0.09
-				flowers.items.append([kind, _screen(at) + Vector2(0, 3), shade])
+				flowers.items.append([kind, _ground(at) + Vector2(0, 3), shade])
 	flowers.items.sort_custom(func(a, b): return a[1].y < b[1].y)
 	flowers.queue_redraw()

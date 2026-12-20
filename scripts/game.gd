@@ -7,11 +7,14 @@ const Residents = preload("res://scripts/sim/residents.gd")
 const Sfx = preload("res://scripts/audio/sfx.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Look = preload("res://scripts/ui/look.gd")
+const ForestMap = preload("res://scripts/ui/forest_map.gd")
+const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const PeopleList = preload("res://scripts/ui/people_list.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
+const Terrain = preload("res://scripts/sim/terrain.gd")
 const Content = preload("res://scripts/data/content.gd")
 const STAGES := {
 	"angeln": preload("res://scripts/ui/fishing_stage.gd"),
@@ -30,7 +33,13 @@ const SAVE := "user://village_v1.json"
 const SETTINGS := "user://settings.cfg"
 const NAMES := ["Moosbart","Eichela","Farnwin","Lindel","Kieselin","Birkla","Tannjo","Holunda","Wurzelin","Fili","Haselmut","Ilmi","Bucheck","Mirabel","Schlehwin","Ahornia","Rindel","Distelin","Weidrun","Erlo","Brombel","Quendel","Mispel","Ulmo"]
 const CATEGORIES := ["Wohnen","Bewohner","Ernte","Tiere","Handwerk","Bergbau","Gemeinde","Wege","Natur"]
-var village = Model.new()
+var village = Model.new()  # the village on the screen
+var home = null            # the own village while the player visits a neighbour
+var home_view: Array = []  # camera place and zoom to come back to
+var talks := 0
+var map_window: AcceptDialog
+var forest_map: ForestMap
+var visit_bar: ForestMap
 var world: WorldView
 var camera: Camera2D
 var art: Dictionary = {}
@@ -253,10 +262,19 @@ func _ready() -> void:
 		get_tree().quit()
 
 func cell_pos(c: Vector2i) -> Vector2:
-	return Vector2((c.x-c.y)*TILE.x/2,(c.x+c.y)*TILE.y/2)
+	return WorldView.grid_to_screen(Vector2(c))
+
+func flat_grid(p: Vector2) -> Vector2:
+	return Vector2(p.x / TILE.x + p.y / TILE.y, p.y / TILE.y - p.x / TILE.x)
+
+## Place on the ground under a point of the picture, also on the hills.
+func ground_at(p: Vector2) -> Vector2:
+	var g := flat_grid(p)
+	for i in range(12): g = flat_grid(p + Vector2(0, Terrain.lift(g)))
+	return g
 
 func world_cell(p: Vector2) -> Vector2i:
-	return Vector2i(floori(p.x/TILE.x + p.y/TILE.y + 0.5),floori(p.y/TILE.y - p.x/TILE.x + 0.5))
+	return Vector2i((ground_at(p) + Vector2(0.5, 0.5)).floor())
 
 # ------------------------------------------------------------------ theme/UI
 
@@ -376,7 +394,8 @@ func _setup_ui() -> void:
 	clock_label = _label("", season_box, 15)
 	for value in [0,1,2,4]:
 		speed_buttons[value] = _icon_button("pause" if value == 0 else "x%d" % value, "Pause (Leertaste)" if value == 0 else "%d-fache Geschwindigkeit" % value, row, func(): village.speed = value; _update_ui(), 36)
-	_icon_button("buch", "Dorfbuch: Forschung, Gemeindekasse, Nachbardörfer, Chronik und Hilfe (B)", row, func(): _popup(book, Vector2i(760,620)); _update_ui(), 36)
+	_icon_button("buch", "Dorfbuch: Forschung, Gemeindekasse, Nachbardörfer, Chronik und Hilfe (B)", row, _open_book, 36)
+	_icon_button("karte", "Waldkarte: Nachbardörfer besuchen und Großbestellungen (K)", row, _open_map, 36)
 	_icon_button("optionen", "Optionen", row, func(): _popup(options, Vector2i(540,560)), 36)
 	# The way out carries its name and a colour of its own.
 	var leave := _icon_button("beenden", "Speichern, Hilfe, Optionen und Spiel beenden (Esc oder Strg+Q)", row, _open_menu, 36)
@@ -573,6 +592,7 @@ func _setup_ui() -> void:
 	reset_dialog.ok_button_text = "Neu beginnen"
 	reset_dialog.cancel_button_text = "Abbrechen"
 	reset_dialog.confirmed.connect(func():
+		go_home()
 		village = Model.new()
 		village.seed()
 		moving = Vector2i(-1,-1)
@@ -599,7 +619,7 @@ func _setup_ui() -> void:
 	Look.dress(tips, ui_theme)
 	tips.title = "Willkommen in Mooswinkel"
 	tips.ok_button_text = "Los geht's"
-	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Leere Beete ruft der nächste\nfreie Waldling zum Säen, gegossen wird auch. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. \nERNTEN ist deine Aufgabe: Reifes anklicken oder mit gedrückter Maus darüberziehen.\nAlles wächst weiter, auch wenn das Spiel geschlossen ist. Reifes bleibt so lange frisch,\nwie es zum Wachsen brauchte (mindestens 10 Minuten), danach gibt es halben Ertrag,\nund am Ende verwelkt das Beet oder das Obst fällt ab.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Ab Dorfstufe 14 und 20 gibt es Meisterausbauten\n(Stufe 4 und 5) mit Ziegeln, Glas und Werkzeug. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
+	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Leere Beete ruft der nächste\nfreie Waldling zum Säen, gegossen wird auch. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. \nERNTEN ist deine Aufgabe: Reifes anklicken oder mit gedrückter Maus darüberziehen.\nAlles wächst weiter, auch wenn das Spiel geschlossen ist. Reifes bleibt so lange frisch,\nwie es zum Wachsen brauchte (mindestens 10 Minuten), danach gibt es halben Ertrag,\nund am Ende verwelkt das Beet oder das Obst fällt ab.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Ab Dorfstufe 14 und 20 gibt es Meisterausbauten\n(Stufe 4 und 5) mit Ziegeln, Glas und Werkzeug. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDie WALDKARTE (K) zeigt die Nachbarn: besuchen, einkaufen und Großbestellungen abgeben.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
 	var tips_scroll := ScrollContainer.new()
 	tips_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tips.add_child(tips_scroll)
@@ -617,6 +637,7 @@ func _setup_ui() -> void:
 	layer.add_child(people_window)
 	_setup_favor(layer)
 	_setup_book(layer)
+	_setup_map(layer)
 	_catalog()
 
 func _hearts_row(box: Container) -> HBoxContainer:
@@ -977,6 +998,7 @@ func _cost(items: Dictionary) -> String:
 	return ", ".join(parts) if not parts.is_empty() else "kostenlos"
 
 func resident_name(r: Dictionary) -> String:
+	if village.guest != "": return visitor_name(r)
 	if Model.SPECIALISTS.has(r.get("special","")):
 		var sp: Dictionary = Model.SPECIALISTS[r.special]
 		return "%s, %s" % [sp.name,sp.role]
@@ -1052,14 +1074,15 @@ func building_state(b: Dictionary) -> String:
 
 func _update_ui() -> void:
 	if catalog_level != village.level(): _catalog()
-	var r: Dictionary = village.resources
+	# The bar always shows the own stores, also on a visit.
+	var r: Dictionary = own_village().resources
 	for k in res_labels:
-		var full: bool = k != "muenzen" and int(r.get(k,0)) >= village.capacity(k)
+		var full: bool = k != "muenzen" and int(r.get(k,0)) >= own_village().capacity(k)
 		res_labels[k].text = str(int(r.get(k,0)))
 		res_labels[k].add_theme_color_override("font_color", Color("b0433a") if full else Color("2b493b"))
 		res_chips[k].tooltip_text = "%s: %d%s" % [Model.NAMES[k], int(r.get(k,0)), "" if k == "muenzen" else " / %d Lagerplatz%s" % [village.capacity(k), " – voll!" if full else ""]]
 	level_label.text = "Stufe %d" % village.level()
-	level_label.tooltip_text = "Dorfstufe %d · %d / %d Erfahrung" % [village.level(), village.xp, Model.xp_for_level(village.level()+1)]
+	level_label.tooltip_text = "%s · Dorfstufe %d · %d / %d Erfahrung" % [Content.RANKS[village.rank].name, village.level(), village.xp, Model.xp_for_level(village.level()+1)]
 	pop_label.text = str(village.population())
 	res_chips["waldlinge"].tooltip_text = "%d Waldlinge" % village.population()
 	var season_kind: String = ["fruehling","sommer","herbst","winter"][village.season()]
@@ -1120,6 +1143,8 @@ func _update_ui() -> void:
 	_update_people_panel()
 	_update_favor_box()
 	if favor_window.visible: _update_favor()
+	if map_window.visible: forest_map.update()
+	if home != null: visit_bar.update()
 	_update_book()
 	var q: Dictionary = village.contract()
 	trade_label.text = "%s\n\nLieferung: %d %s\nBelohnung: %d Münzen + %d Erfahrung\n\n%s\n\nDer freie Verkauf kauft jeweils drei Waren." % [q.title,q.amount,Model.NAMES[q.kind],q.coins,q.xp,"Bereit zur Lieferung" if village.contract_time <= 0 else "Neue Lieferung in %ds" % ceili(village.contract_time)]
@@ -1457,6 +1482,8 @@ func advice() -> String:
 	if v.level() >= 6 and v.count("Koehlerei") + v.count("Lehmgrube") == 0: return "Neu ab Stufe 6: Bergbau – Köhlerei, Lehmgrube und Töpferei (Kategorie Bergbau)."
 	if v.level() >= 8 and v.count("Schule") == 0: return "Neu ab Stufe 8: Waldschule und Rathaus (Kategorie Gemeinde). Das Dorfbuch (B) zeigt Forschung und Kasse."
 	if v.level() >= 9 and v.count("Kontor") == 0: return "Neu ab Stufe 9: Das Handelskontor schickt Karawanen zu den Nachbardörfern."
+	for o in v.orders:
+		if int(v.resources[o.good]) >= 10: return "%s wartet auf %s: Waldkarte (K) öffnen und abgeben." % [Neighbors.data(o.to).name, Model.NAMES[o.good]]
 	if int(v.resources.wissen) >= 20 and v.research.is_empty() and v.count("Schule") > 0: return "Es ist genug Wissen für die erste Forschung da: Dorfbuch (B), Reiter Forschung."
 	return ""
 
@@ -1567,6 +1594,25 @@ func _choose_project(key: String) -> void:
 	_catalog()
 	village.notice = "Wähle einen Bauplatz für: %s." % Model.DEFS[selected].label
 
+func _setup_map(layer: CanvasLayer) -> void:
+	map_window = AcceptDialog.new()
+	Look.dress(map_window, ui_theme)
+	map_window.title = "Waldkarte"
+	map_window.ok_button_text = "Schließen"
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	map_window.add_child(scroll)
+	forest_map = ForestMap.new()
+	forest_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(forest_map)
+	forest_map.setup(self, true)
+	layer.add_child(map_window)
+	visit_bar = ForestMap.new()
+	var bar := _panel(Vector2(10, 84), Vector2(660, 0), layer, "visit")
+	bar.add_child(visit_bar)
+	visit_bar.setup(self, false)
+	layout_panels.visit.visible = false
+
 func _book_page(tabs: TabContainer, title: String) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = title
@@ -1661,12 +1707,18 @@ func _update_book() -> void:
 		lines.append("    " + "  ·  ".join(rows.map(func(r): return ("✓ " if r[1] else "○ ") + str(r[0]))))
 	book_labels.collection.text = "\n".join(lines)
 	# Chronicle
-	lines = ["Dorfruf: %s   (%d von %d Einträgen)" % ["★".repeat(Society.stars(v)) + "☆".repeat(5 - Society.stars(v)), v.achievements.size(), Content.ACHIEVEMENTS.size()], ""]
+	lines = ["Dorfruf: %s   (%d von %d Einträgen)" % ["★".repeat(Society.stars(v)) + "☆".repeat(5 - Society.stars(v)), v.achievements.size(), Content.ACHIEVEMENTS.size()], _rank_text(v), ""]
 	for a in Content.ACHIEVEMENTS:
 		var p: Array = Society.achievement_progress(v, a)
 		if v.achievements.has(a.key): lines.append("✓ %s – %s (Tag %d)" % [a.label, a.text, v.achievements[a.key]])
 		else: lines.append("○ %s – %s: %d / %d   (+%d Münzen)" % [a.label, a.text, p[0], p[1], a.coins])
 	book_labels.chronicle.text = "\n".join(lines)
+
+func _rank_text(v) -> String:
+	var text := "Rang: %s" % Content.RANKS[v.rank].name
+	var rows: Array = Society.rank_progress(v)
+	if rows.is_empty(): return text + " – mehr geht nicht!"
+	return text + "   ·   Nächster Rang %s: %s" % [Content.RANKS[v.rank + 1].name, ", ".join(rows.map(func(r): return "%s %s %d/%d" % ["✓" if r[1] >= r[2] else "○", Content.RANK_NEEDS[r[0]], r[1], r[2]]))]
 
 # ------------------------------------------------------------------ input
 
@@ -1676,6 +1728,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"):
 			minigame.close()
 		return
+	if home != null and _visit_input(event): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and not drawer_open and moving.x < 0 and mode == "Info": _open_menu()
 		elif event.keycode == KEY_ESCAPE:
@@ -1686,7 +1739,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			inspected_resident = -1
 			world.selected_resident = -1
 		if event.keycode == KEY_F5: _save()
-		if event.keycode == KEY_B: _popup(book, Vector2i(760,620))
+		if event.keycode == KEY_K: _open_map()
+		if event.keycode == KEY_B: _open_book()
 		if event.keycode == KEY_Q and event.ctrl_pressed: _open_menu()
 		if event.keycode == KEY_F11: _set_fullscreen(not _is_fullscreen())
 		if event.keycode == KEY_SPACE: village.speed = 1 if village.speed == 0 else 0
@@ -1874,6 +1928,13 @@ func _process(delta: float) -> void:
 	camera.position.y = clampf(camera.position.y,100,1800)
 	var dt: float = minf(delta, 0.25)*village.speed
 	village.tick(dt)
+	if home != null:
+		# Life at home goes on, its news are shown here too.
+		var news: String = home.notice
+		home.speed = village.speed
+		home.tick(dt)
+		home.events.clear()
+		if home.notice != news: village.notice = home.notice
 	world.update(delta, dt)
 	ui_timer += delta
 	save_timer += delta
@@ -1905,8 +1966,9 @@ func _paint_roads(from: Vector2i, to: Vector2i) -> void:
 func _save() -> void:
 	var file := FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if file == null: village.notice = "Speichern fehlgeschlagen: Datei nicht beschreibbar."; return
-	var saved_data: Dictionary = village.serialize()
+	var saved_data: Dictionary = own_village().serialize()
 	saved_data.settings = {"nightlight":dark,"grid":grid,"sound":sound_on,"zoom":camera.zoom.x,"camera_x":camera.position.x,"camera_y":camera.position.y}
+	if home != null: saved_data.settings.merge({"zoom":home_view[1].x,"camera_x":home_view[0].x,"camera_y":home_view[0].y}, true)
 	saved_data.saved_at = Time.get_unix_time_from_system()
 	file.store_string(JSON.stringify(saved_data,"  "))
 	file.close()
@@ -1922,6 +1984,7 @@ func _save() -> void:
 	_update_ui()
 
 func _load(manual: bool) -> bool:
+	go_home()
 	for path in [SAVE,SAVE+".bak"]:
 		if not FileAccess.file_exists(path): continue
 		var file := FileAccess.open(path,FileAccess.READ)
@@ -2121,8 +2184,95 @@ func _layout_ui() -> void:
 	drawer_panel.size.y = room
 	var bottom: Control = layout_panels.bottom
 	bottom.position = Vector2((extent.x-bottom.size.x)*0.5, extent.y-bottom.size.y-14)
+	layout_panels.visit.position = Vector2(10, y)
 	pause_sign.size = Vector2.ZERO
 	pause_sign.position = Vector2((extent.x-pause_sign.size.x)*0.5, y + 6)
+
+# ------------------------------------------------------------------ neighbours
+
+func own_village():
+	return village if home == null else home
+
+func _open_book() -> void:
+	if home != null: village.notice = "Das Dorfbuch liegt zu Hause in Mooswinkel."
+	else: _popup(book, Vector2i(760,620))
+	_update_ui()
+
+func _open_map() -> void:
+	if home != null or minigame != null: return
+	for o in village.orders: forest_map.chosen = o.to
+	forest_map.update()
+	_popup(map_window, Vector2i(760, 620))
+
+## Shows a neighbour village. Nothing can be built there; the own village goes
+## on meanwhile.
+func visit(key: String) -> void:
+	if home != null: return
+	map_window.hide()
+	home = village
+	home_view = [camera.position, camera.zoom]
+	village = Model.new()
+	Neighbors.build(village, key, home)
+	village.speed = home.speed
+	village.notice = "Willkommen in %s! Klicke die Waldlinge an, sie erzählen gern." % Neighbors.data(key).name
+	_show_village(false)
+	camera.position = cell_pos(Content.NEIGHBOR_VILLAGES[key].at)
+	camera.zoom = Vector2.ONE
+	visit_bar.chosen = key
+	_update_ui()
+
+func go_home() -> void:
+	if home == null: return
+	home.speed = village.speed
+	village = home
+	home = null
+	_show_village(true)
+	camera.position = home_view[0]
+	camera.zoom = home_view[1]
+	_update_ui()
+
+func _show_village(own: bool) -> void:
+	mode = "Info"
+	moving = Vector2i(-1, -1)
+	inspected = moving
+	inspected_resident = -1
+	following = false
+	drawer_open = false
+	drawer.visible = false
+	world.selected_resident = -1
+	for panel in main_panels: panel.visible = own and panels_visible
+	layout_panels.visit.visible = not own
+	world.rebuild()
+
+## Looking around in a neighbour village: moving the view and talking.
+## Returns true for what would change something there.
+func _visit_input(event: InputEvent) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			go_home()
+			return true
+		return event.keycode in [KEY_B, KEY_K, KEY_G, KEY_HOME, KEY_TAB]
+	if not event is InputEventMouseButton or not event.pressed or not event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]: return false
+	var at: Vector2 = get_canvas_transform().affine_inverse() * event.position
+	var rid: int = world.resident_at(at)
+	for r in village.residents:
+		if r.id != rid: continue
+		talks += 1
+		village.notice = "%s: „%s“" % [visitor_name(r), Neighbors.talk(village.guest, rid, talks)]
+		world.hearts(world.resident_nodes[rid].position)
+		_update_ui()
+		return true
+	var animal: Dictionary = world.animals_view.animal_at(at)
+	if not animal.is_empty():
+		village.notice = "%s schaut dich an." % world.animals_view.LABELS.get(animal.species, "Ein Tier")
+		world.hearts(world.grid_to_screen(Vector2(animal.x, animal.y)))
+	_update_ui()
+	return true
+
+## The elder has a name of their own, the others are named like everybody.
+func visitor_name(r: Dictionary) -> String:
+	if r.has("special"): return Content.NEIGHBOR_VILLAGES[village.guest].elder_name
+	return NAMES[(r.id * 7 + village.guest.length()) % NAMES.size()]
 
 # ------------------------------------------------------------------ mini-games
 

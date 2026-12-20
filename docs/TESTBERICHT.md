@@ -166,3 +166,9 @@ Tiere: `tests/animal_sheet.gd` rendert alle 8 Arten in 8 Richtungen und alle Bew
 ## Punkte 1 bis 6 (17. Dezember 2026)
 
 Tiere von hinten, gemalte Traglasten, eigene Bewegungen, Tümpel und Hänge, Sammelbuch mit Tagesaufgabe, Meisterausbau. Alle 20 Tests ohne Fehler, darunter `umgebung_test` (259 Prüfungen), `residents_test` (324), `progress_test` (505), `expansion` (192). Leistung: 32,55 ms je Spielsekunde bei 735 Gebäuden und 179 Waldlingen (Budget 82,5 ms). Die Kopie des Spielstands des Besitzers lädt (Stufe 31). Angesehen wurden Prüfbilder von Schmieden, Lehren, Graben und Hauen (`tests/rig_sheet.gd`), allen Traglasten, den Tieren von vorn und hinten (`tests/qa_tiere.gd`), dem Sammelbuch und den Geschenken (`tests/qa_sammel.gd`). Nicht geprüft: Hügel sind weiter flach gezeichnet, nur der Weg weicht aus; Beine der Tiere von hinten nur angedeutet; Touchscreen; echtes Spielen durch Menschen.
+
+## Nachbardörfer, Großprojekte, Hügel (20. Dezember 2026)
+
+Alle 21 Tests ohne Fehler, neu dabei `projekte_test` (135 Prüfungen: Aufträge verschieben, Bauplätze, große Bestellungen, Einkauf, Rang, alle sechs Gastdörfer bei wenig und viel Freundschaft). `auswahl_test` (3035) prüft, dass ein Klick auf den Hügeln das gezeichnete Feld trifft und kein Hang sich überdeckt; `runtime` prüft Gespräch, Speichern und Heimkehr beim Besuch. `display.gd` ohne Fehler; es erwartete bisher noch den alten Vollbildmodus. Leistung: 30,34 ms je Spielsekunde bei 729 Gebäuden und 169 Waldlingen (Budget 82,5 ms). Die Kopie des Spielstands des Besitzers (Stufe 31) lädt.
+
+Bildprüfung: `tests/qa_nachbarn.gd`, `qa_huegel.gd`, `qa_projekte.gd`, `qa_besitzer.gd`. Nicht geprüft: Bildrate, Spielspaß und Balance durch Menschen.

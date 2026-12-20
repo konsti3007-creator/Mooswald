@@ -13,7 +13,7 @@ HOUSES = {f[5:-6]: f[:-4] for f in sorted(os.listdir(src)) if f.startswith("Hell
 HOUSES.update({"Haus": "Hell_probe_d_1", "Haus_2": "Hell_probe_f_1"})
 # Landmarks of the large projects and their building site (bildplan.tsv, section 27).
 HOUSES.update({"Dorfbrunnen": "Projekt_brunnen_1", "Markthalle": "Projekt_markthalle_1", "Handelstor": "Projekt_torbogen_1",
-               "Uhrturm": "Projekt_uhrturm_1", "Denkmal": "Projekt_denkmal_1", "Baustelle": "Projekt_baustelle_1"})
+               "Uhrturm": "Projekt_uhrturm_1", "Denkmal": "Projekt_denkmal_1", "Baustelle": "Projekt_baustelle_3"})
 # What shines at night, in pixels of the finished picture: centre x, y, half sizes;
 # a fifth number marks fires and open shops, which keep their own colours.
 WINDOWS = {

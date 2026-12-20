@@ -185,13 +185,15 @@ Mit 1.0 nach den Vorschlägen entschieden; die Entscheidungen stehen in [STATUS.
 
 **Umgesetzt:** Alle Forschungen kosten zusätzlich Münzen, fünf weitere Forschungen und zwei weitere endlose Meisterforschungen, fünf Großprojekte des Rathauses (Münzen und viele Waren, das letzte endlos), ein Tipp bei gut gefüllter Kasse.
 
-**Nächste Ideen, noch nicht gebaut:**
+**Weitere Ideen (alle gebaut, 20. Dezember 2026):**
 
-1. Großprojekte auf der Karte sichtbar machen: Bauplatz, Waldlinge tragen die Waren hin, fertiges Wahrzeichen. Das braucht fünf Bilder.
+1. ✓ Großprojekte auf der Karte sichtbar machen: Bauplatz, Waldlinge tragen die Waren hin, fertiges Wahrzeichen. Das braucht fünf Bilder.
 2. ✓ Ausbaustufen 4 und 5 für Gebäude (ab Dorfstufe 14 und 20), bezahlt mit Münzen, Ziegeln, Glas und Werkzeug je Feld des Gebäudes (gebaut am 17. Dezember 2026). Besondere Häuser und Deko bleiben ohne Ausbau.
-3. Aufträge der Nachbardörfer über mehrere Tage (zum Beispiel 300 Brote für ein Fest).
-4. Dorfrang (Weiler, Dorf, Marktflecken, Waldstadt) mit Bedingungen aus Einwohnern, Forschung und Freundschaften statt nur Erfahrung.
-5. Die Auftragsreihe nicht mehr an einem einzelnen Auftrag hängen lassen: „Später“ verschiebt ihn.
+3. ✓ Aufträge der Nachbardörfer über mehrere Tage (zum Beispiel 300 Brote für ein Fest).
+4. ✓ Dorfrang (Weiler, Dorf, Marktflecken, Waldstadt) mit Bedingungen aus Einwohnern, Forschung und Freundschaften statt nur Erfahrung.
+5. ✓ Die Auftragsreihe nicht mehr an einem einzelnen Auftrag hängen lassen: „Später“ verschiebt ihn.
+6. ✓ Nachbardörfer besuchen: Waldkarte, sechs eigene Dörfer, Gespräche, kleiner Einkauf.
+7. ✓ Hügel heben sich sichtbar.
 
 ## 14. Waldlinge, Auswahl und Moos-Holz-Look (✓ gebaut)
 

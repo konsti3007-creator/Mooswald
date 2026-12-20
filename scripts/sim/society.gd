@@ -6,6 +6,7 @@ extends RefCounted
 
 const Content = preload("res://scripts/data/content.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
+const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const DAY := 240.0
 const CARAVAN_LOAD := 30
 
@@ -241,7 +242,7 @@ static func neighbor(key: String) -> Dictionary:
 
 ## Friendship level 0..5 from delivered value.
 static func relation_level(v, key: String) -> int:
-	return mini(5, int(sqrt(float(v.relations.get(key, 0)) / 40.0)))
+	return Neighbors.friendship(v, key)
 
 static func caravan_slots(v) -> int:
 	var slots := 0
@@ -428,6 +429,33 @@ static func _check_achievements(v) -> void:
 		v.xp += int(a.coins)
 		v.notice = "Dorfchronik: „%s“ erreicht! +%d Münzen, +%d Erfahrung." % [a.label, a.coins, a.coins]
 
+## What the next rank asks for: [[key, have, goal]]; empty at the top.
+static func rank_progress(v) -> Array:
+	if v.rank + 1 >= Content.RANKS.size(): return []
+	var rows: Array = []
+	var needs: Dictionary = Content.RANKS[v.rank + 1].needs
+	for k in needs:
+		var have := 0
+		match k:
+			"volk": have = v.population()
+			"stufe": have = v.level()
+			"freunde":
+				for n in Content.NEIGHBORS: have += relation_level(v, n.key)
+			_:
+				for r in v.research:
+					if Content.RESEARCH[r].has("goods") == (k == "bauwerke"): have += 1
+		rows.append([k, mini(have, int(needs[k])), int(needs[k])])
+	return rows
+
+static func _check_rank(v) -> void:
+	var rows := rank_progress(v)
+	if rows.is_empty() or rows.any(func(r): return r[1] < r[2]): return
+	v.rank += 1
+	var r: Dictionary = Content.RANKS[v.rank]
+	v.resources.muenzen += int(r.coins)
+	v.xp += int(r.coins) / 4
+	v.notice = "Mooswinkel ist jetzt: %s! +%d Münzen, +%d Erfahrung und 20 Lagerplatz mehr je Ware." % [r.name, r.coins, int(r.coins) / 4]
+
 ## Village reputation in stars (0..5) from the chronicle.
 static func stars(v) -> int:
 	return int(floor(5.0 * v.achievements.size() / maxf(1.0, Content.ACHIEVEMENTS.size()) + 0.0001))
@@ -444,10 +472,12 @@ static func step(v, delta: float) -> void:
 		v.society_time = 5.0
 		if not v.routes.is_empty(): _run_routes(v)
 		_check_achievements(v)
+		_check_rank(v)
 	while int(v.last_day) < day(v):
 		v.last_day = int(v.last_day) + 1
 		_day_end(v)
 		_maybe_event(v)
+		Neighbors.day_end(v)
 
 static func serialize(v) -> Dictionary:
 	return {"research": v.research.duplicate(), "loans": v.loans.duplicate(true), "bonitaet": v.bonitaet, "arrears": v.arrears, "ledger": v.ledger.duplicate(), "last_day": v.last_day, "caravans": v.caravans.duplicate(true), "relations": v.relations.duplicate(), "saturation": v.saturation.duplicate(true), "routes": v.routes.duplicate(true), "trade_runs": v.trade_runs, "event": v.event.duplicate(), "achievements": v.achievements.duplicate()}

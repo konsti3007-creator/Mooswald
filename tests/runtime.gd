@@ -303,6 +303,32 @@ func run() -> void:
 			if r.anim in ["chop", "reap", "sow", "water"]: saw_work = true
 	check(saw_work, "Residents perform real work actions")
 	check(game.world.resident_nodes.size() == game.village.residents.size(), "Every resident has a view")
+	# Visiting a neighbour: talking, saving the own village and coming home.
+	var own = game.village
+	game.visit("rebenau")
+	await process_frame
+	check(game.village != own and game.own_village() == own, "The neighbour village is shown")
+	var host = game.world.resident_nodes.values()[0]
+	game.camera.position = host.position + Vector2(0, -30)
+	game.camera.force_update_scroll()
+	await process_frame
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = game.get_canvas_transform() * (host.position + Vector2(0, -30))
+	game._unhandled_input(click)
+	check(game.talks > 0 and game.village.notice.contains("„"), "A neighbour answers")
+	var day: float = own.elapsed
+	for i in range(5): await process_frame
+	check(own.elapsed >= day, "The own village goes on")
+	game._save()
+	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(game.SAVE))
+	check(kept.buildings.size() == own.serialize().buildings.size() and int(kept.xp) == own.xp, "Saving on a visit keeps the own village")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	game._unhandled_input(esc)
+	check(game.village == own and game.home == null and not game.layout_panels.visit.visible, "Esc leads home")
 	# Real files: save, load, backup recovery.
 	game.dark = true
 	game._save()

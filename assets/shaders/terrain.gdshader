@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // Painted terrain: grass, shore and water from seamless pictures, joined along
-// a distance map of the lake and the ponds. One quad, never redrawn: seasons
+// a distance map of the lake and the ponds. One quad and a raised patch for the hills, never redrawn: seasons
 // and the movement of the water are only uniforms.
 uniform sampler2D mask : filter_linear, repeat_disable;  // r: cells to the shore (water negative), g: locked land, b: light on the hills
 uniform vec2 mask_size = vec2(76.0, 64.0);
@@ -21,7 +21,7 @@ uniform float flow = 0.0;  // seconds the water has moved, stands still under ic
 varying vec2 pos;
 
 void vertex() {
-	pos = VERTEX;
+	pos = UV;  // flat place, the hills are lifted above it
 }
 
 float hash(vec2 p) {

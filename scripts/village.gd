@@ -7,6 +7,7 @@ const Nav = preload("res://scripts/sim/navigation.gd")
 const Content = preload("res://scripts/data/content.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
+const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
@@ -40,6 +41,11 @@ const QUESTS := Content.QUESTS
 const WILD_TREES := Content.WILD_TREES
 const WILD_ROCKS := Content.WILD_ROCKS
 
+var guest := ""  # key of the neighbour village this model shows; "" = the own village
+var lake := 0    # 0 the lake in the north, -1 no water
+var orders: Array = []           # big orders of the neighbours, sim/neighbors.gd
+var bought: Dictionary = {}      # neighbour -> [day, pieces bought there]
+var rank := 0                    # Content.RANKS
 var resources: Dictionary = INITIAL.duplicate(true)
 var buildings: Dictionary = {}
 var occupied: Dictionary = {}
@@ -181,7 +187,7 @@ func expand() -> bool:
 func capacity(k: String) -> int:
 	if k in UNCAPPED: return 1 << 30
 	_refresh_cache()
-	return _cache_storage + (60 if Society.researched(self, "regale") else 0) + (80 if Society.researched(self, "markthalle") else 0) + 20 * int(research.get("meister_lager", 0))
+	return _cache_storage + (60 if Society.researched(self, "regale") else 0) + (80 if Society.researched(self, "markthalle") else 0) + 20 * int(research.get("meister_lager", 0)) + 20 * rank
 
 ## Storage room and specialists are asked many times per simulation step;
 ## they only change when the world changes (revision).
@@ -529,7 +535,7 @@ func work_cells(c: Vector2i) -> Array[Vector2i]:
 	return result
 
 func water(c: Vector2i) -> bool:
-	return c.x >= 24 and c.y < 11 and c.x + c.y > 28
+	return lake == 0 and c.x >= 24 and c.y < 11 and c.x + c.y > 28
 
 func anchor(c: Vector2i) -> Vector2i:
 	return occupied.get(c, Vector2i(-1,-1))
@@ -688,6 +694,7 @@ func population() -> int:
 	return total
 
 func check_quests() -> void:
+	if guest != "": return
 	_check_wish()
 	for i in late.duplicate():
 		if _pay_quest(QUESTS[i]): late.erase(i)
@@ -958,7 +965,9 @@ func tick(delta: float) -> void:
 func _step(delta: float) -> void:
 	var previous_minute := int(elapsed/60)
 	elapsed += delta
-	if int(elapsed/60) > previous_minute:
+	if guest != "":
+		if int(elapsed / 10) > int((elapsed - delta) / 10): Neighbors.tend(self)
+	elif int(elapsed/60) > previous_minute:
 		var needed := ceili(population()/2.0 * (0.75 if has_special("kraeuter") else 1.0) * (0.9 if Society.researched(self, "feste") else 1.0))
 		hungry = resources.nahrung < needed and needed > 0
 		resources.nahrung = maxi(0,resources.nahrung-needed)
@@ -974,9 +983,10 @@ func _step(delta: float) -> void:
 		buildings[c].crew = 0
 		buildings[c].friends = 0
 	Residents.step(self, delta)
-	Society.step(self, delta)
-	Progress.step(self, delta)
-	Favors.step(self, delta)
+	if guest == "":
+		Society.step(self, delta)
+		Progress.step(self, delta)
+		Favors.step(self, delta)
 	for c in buildings:
 		var b: Dictionary = buildings[c]
 		var d: Dictionary = DEFS[b.type]
@@ -1138,7 +1148,7 @@ func serialize() -> Dictionary:
 		if b.has("picked"): row.picked = b.picked
 		if b.has("site"): row.site = b.site.duplicate(true)
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self)}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1275,6 +1285,8 @@ func restore(data: Variant) -> bool:
 	produced = products.duplicate()
 	Society.restore(self, data.get("society", {}))
 	Projects.repair(self)
+	rank = int(data.rank) if _number(data.get("rank"), 0, Content.RANKS.size() - 1) else 0
+	Neighbors.restore(self, data.get("neighbors"))
 	Progress.restore(self, data.get("progress"))
 	Favors.restore(self, data.get("favors"))
 	return true
