@@ -17,6 +17,7 @@ const Content = preload("res://scripts/data/content.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Residents = preload("res://scripts/sim/residents.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
+const Weather = preload("res://scripts/sim/weather.gd")
 const Look = preload("res://scripts/ui/look.gd")
 const TILE := Vector2(72, 36)
 
@@ -48,6 +49,8 @@ var ground_revision := -1
 var road_season := 1
 var visual_time := 0.0
 var particles: Array = []
+var mushroom_nodes: Array = []
+var flash := 0.0              # lightning, 0..1
 var shakes: Dictionary = {}  # building id -> remaining shake time
 var pulses: Dictionary = {}  # building id -> remaining "produced" glow
 var sparks: Array = []
@@ -241,6 +244,7 @@ func sync() -> void:
 			resident_nodes.erase(id)
 	_sync_scenery()
 	_sync_caravans(v)
+	_sync_mushrooms(v)
 	var season_now: int = v.season_weights().find(v.season_weights().max())
 	if ground_revision != v.revision or road_season != season_now:
 		ground_revision = v.revision
@@ -249,6 +253,19 @@ func sync() -> void:
 		surround_taken.clear()
 		ground.queue_redraw()
 		land.sync(v, Terrain.ponds(v), _hill_light.bind(v.expansion), objects, mat_foliage)
+
+func _sync_mushrooms(v) -> void:
+	if mushroom_nodes.map(func(n): return n.data.spot) == v.mushrooms: return
+	for n in mushroom_nodes: n.queue_free()
+	mushroom_nodes.clear()
+	for m in v.mushrooms:
+		var node := ObjectNode.new()
+		node.world = self
+		node.cell = Vector2i(int(m[0]), int(m[1]))
+		node.data = {"type": "Pilze", "id": -2, "spot": m.duplicate()}
+		node.position = cell_pos(node.cell)
+		objects.add_child(node)
+		mushroom_nodes.append(node)
 
 ## Dense forest edge beyond the purchasable land (purely decorative).
 func _sync_scenery() -> void:
@@ -430,9 +447,16 @@ func _weather(delta: float) -> void:
 	var cam: Vector2 = game.camera.position
 	var half: Vector2 = get_viewport_rect().size / game.camera.zoom * 0.6
 	var at := cam + Vector2(randf_range(-half.x, half.x), -half.y - 20.0)
-	var heavy: float = season_w[3]
-	if heavy > 0.3:
-		for i in range(2 + int(heavy * 3.0)):
+	var sky: String = Weather.now(village())
+	var much: float = Weather.strength(village())
+	if sky in ["regen", "gewitter"]:
+		# Rings where the drops fall into water.
+		for i in range(4):
+			var p := cam + Vector2(randf_range(-half.x, half.x), randf_range(-half.y, half.y))
+			if randf() < much and village().water(game.world_cell(p)): particles.append({"pos": p, "vel": Vector2.ZERO, "t": 0.0, "life": 0.9, "col": Color(0.9, 0.97, 1.0, 0.8), "size": 1.0, "grav": 0.0, "game": false, "ring": true})
+		return
+	if season_w[3] > 0.3:
+		for i in range(5 if sky == "schnee" and much > 0.2 else randi() % 2):
 			var p := cam + Vector2(randf_range(-half.x, half.x), randf_range(-half.y, -half.y * 0.2))
 			particles.append({"pos": p, "vel": Vector2(randf_range(-12, 6), randf_range(28, 46)), "t": 0.0, "life": 14.0, "col": Color(1, 1, 1, 0.85), "size": randf_range(1.2, 2.6), "grav": 0.0, "game": false, "flake": true})
 	elif season_w[2] > 0.3 and randf() < 0.55:
@@ -729,6 +753,11 @@ func _crop_tex(crop: String) -> Texture2D:
 func draw_object(node: ObjectNode) -> void:
 	var b: Dictionary = node.data
 	var kind: String = b.type
+	if kind == "Pilze":
+		var tex: Texture2D = game.nature.pilze
+		var wide := 42.0 + node.cell.x % 3 * 4.0
+		node.draw_texture_rect(tex, Rect2(-wide / 2, 8.0 - wide * 0.78, wide, wide * 0.78), false)
+		return
 	if kind == "Caravan":
 		_caravan(node)
 		return
@@ -1729,6 +1758,7 @@ func _paint_air(ci: CanvasItem) -> void:
 	var dusk := clampf(minf(hour - 16.5, 20.0 - hour) / 1.5, 0.0, 1.0)
 	if dawn > 0.0: ci.draw_rect(Rect2(Vector2(-2400, -1200), Vector2(5400, 4600)), Color(1.0, 0.93, 0.86, 0.09 * dawn))
 	if dusk > 0.0: ci.draw_rect(Rect2(Vector2(-2400, -1200), Vector2(5400, 4600)), Color(1.0, 0.62, 0.28, 0.13 * dusk))
+	_paint_rain(ci, v)
 	if night > 0.01:
 		# Dusk and night: a deep blue veil; the lights layer glows on top.
 		var veil := night * (0.22 if game.dark else 0.5)
@@ -1745,6 +1775,37 @@ func _paint_air(ci: CanvasItem) -> void:
 			var bird := Vector2(fmod(visual_time * 18 + i * 370, 1600) - 800, 200 + i * 180 + sin(visual_time + i) * 12)
 			var flap := sin(visual_time * 6 + i) * 4
 			ci.draw_polyline(PackedVector2Array([bird + Vector2(-7, -flap), bird, bird + Vector2(7, -flap)]), Color("52694088"), 1.7, true)
+
+## Slanting streaks over the visible part of the map, a darker sky and, if the
+## player allows it, a soft flash now and then.
+func _paint_rain(ci: CanvasItem, v) -> void:
+	var kind: String = Weather.now(v)
+	if not kind in ["regen", "gewitter"]:
+		flash = 0.0
+		return
+	var much: float = Weather.strength(v)
+	var half: Vector2 = get_viewport_rect().size / game.camera.zoom * 0.5
+	var view := Rect2(game.camera.position - half, half * 2.0)
+	ci.draw_rect(view.grow(60.0), Color(0.12, 0.18, 0.28, (0.34 if kind == "gewitter" else 0.2) * much))
+	var lines := PackedVector2Array()
+	for i in range(int((230 if kind == "gewitter" else 150) * much)):
+		var speed := 1.5 + fmod(i * 0.37, 0.6)
+		var fall := fposmod(i * 0.6180339 + visual_time * speed, 1.0)
+		var at := view.position + Vector2(fposmod(i * 0.7548776 + floorf(i * 0.6180339 + visual_time * speed) * 0.317, 1.0), fall) * view.size * 1.1
+		lines.append(at)
+		lines.append(at + Vector2(-5.0, 19.0))
+	if not lines.is_empty(): ci.draw_multiline(lines, Color(0.85, 0.92, 1.0, 0.6), 1.5)
+	flash = 0.0
+	if kind == "gewitter" and game.flashes:
+		# One soft glow every few seconds, never a flicker.
+		var beat := fmod(visual_time, 7.0)
+		if beat < 1.0: flash = minf(beat / 0.25, (1.0 - beat) / 0.75) * much
+		if flash > 0.0: ci.draw_rect(view.grow(60.0), Color(0.93, 0.95, 1.0, 0.22 * flash))
+
+func mushroom_at(world_pos: Vector2) -> Vector2i:
+	for n in mushroom_nodes:
+		if world_pos.distance_to(n.position + Vector2(0, -6)) < 22.0: return n.cell
+	return Vector2i(-1, -1)
 
 ## The selected woodling: its way to the goal, a thin line to its workplace
 ## and a sign with name and activity.

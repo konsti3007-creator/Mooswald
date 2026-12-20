@@ -1,6 +1,6 @@
 # Plan: Lebendiges Dorf
 
-Stand: 20. Dezember 2026. Gebaut: L0 Dorfmitte, L1 Fotomodus. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
+Stand: 20. Dezember 2026. Gebaut: L0 Dorfmitte, L1 Fotomodus, L2 Wetter. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
 
 **Zeitmaß:** Ein Dorftag dauert bei einfachem Tempo 4 Minuten, eine Jahreszeit 3 Dorftage (12 Minuten), ein Dorfjahr 12 Dorftage (48 Minuten). Alle Fristen unten rechnen damit.
 

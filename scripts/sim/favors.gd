@@ -142,6 +142,7 @@ static func reachable(v) -> Dictionary:
 	var can := {"holz": true, "stein": true, "nahrung": true, "muenzen": true}
 	var kinds := {}
 	for b in v.buildings.values(): if not b.paused: kinds[b.type] = true
+	if v.season() in [0, 2] and kinds.has("Wildbaum"): can.pilze = true  # after the rain
 	var before := 0
 	while can.size() > before:
 		before = can.size()

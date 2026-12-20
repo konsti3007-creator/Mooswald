@@ -16,6 +16,7 @@ func _ready() -> void:
 	streams.swish = _make(0.25, func(t, n): return n.randf_range(-1, 1) * 0.4 * sin(PI * t / 0.25))
 	streams.rustle = _make(0.3, func(t, n): return n.randf_range(-1, 1) * 0.22 * sin(PI * t / 0.3) * (0.6 + 0.4 * sin(TAU * 23.0 * t)))
 	streams.splash = _make(0.35, func(t, n): return n.randf_range(-1, 1) * 0.25 * exp(-t * 8.0) + sin(TAU * (600.0 + 900.0 * t) * t) * 0.08 * exp(-t * 10.0))
+	streams.thunder = _make(2.6, func(t, n): return (sin(TAU * 46.0 * t) * 0.5 + sin(TAU * 61.0 * t + sin(t * 9.0)) * 0.35 + n.randf_range(-1, 1) * 0.16) * (1.0 - exp(-t * 5.0)) * exp(-t * 1.5) * (0.75 + 0.25 * sin(t * 13.0)))
 	streams.lift = _make(0.16, func(t, n): return sin(TAU * 220.0 * t) * 0.3 * exp(-t * 18.0))
 	streams.drop = _make(0.2, func(t, n): return (sin(TAU * 110.0 * t) * 0.7 + n.randf_range(-1, 1) * 0.2) * exp(-t * 22.0))
 	streams.done = _make(0.55, func(t, n): return (sin(TAU * 784.0 * t) * exp(-t * 7.0) + (sin(TAU * 1047.0 * t) * exp(-(t - 0.12) * 7.0) if t > 0.12 else 0.0)) * 0.22)
@@ -93,6 +94,34 @@ static func ambience() -> AudioStreamWAV:
 				var envelope := sin(since * PI / 0.5) * sin(since * 34) * 0.08
 				value += sin(TAU * (2200 * since + 500 * since * since)) * envelope
 		bytes.encode_s16(i * 2, int(clampf(value, -1, 1) * 32767))
+	wave.data = bytes
+	return wave
+
+## Steady rain on leaves (4 s loop); the end is blended into the start.
+static func rainfall() -> AudioStreamWAV:
+	var count := RATE * 4
+	var lap := RATE / 4
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 2207
+	var tone := PackedFloat32Array()
+	tone.resize(count + lap)
+	var low := 0.0
+	var drop := 0.0
+	for i in range(count + lap):
+		var hiss := noise.randf_range(-1, 1)
+		low = low * 0.7 + hiss * 0.3
+		drop = drop * 0.97 + (noise.randf() if noise.randf() < 0.004 else 0.0)
+		tone[i] = low * 0.2 + hiss * drop * 0.2
+	var bytes := PackedByteArray()
+	bytes.resize(count * 2)
+	for i in range(count):
+		var value := tone[i] if i >= lap else lerpf(tone[count + i], tone[i], float(i) / lap)
+		bytes.encode_s16(i * 2, int(clampf(value, -1, 1) * 32767))
+	var wave := AudioStreamWAV.new()
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate = RATE
+	wave.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wave.loop_end = count
 	wave.data = bytes
 	return wave
 

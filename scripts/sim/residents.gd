@@ -22,6 +22,7 @@ const Nav = preload("res://scripts/sim/navigation.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
+const Weather = preload("res://scripts/sim/weather.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
 const SPEED_ROAD := 0.80
@@ -61,6 +62,7 @@ const STEPS := {
 	"fish": ["go_work", "cast", "angle", "reel", "go_drop", "putdown"],
 	"idle": ["idle"],
 	"stroll": ["go_work", "idle"],
+	"shelter": ["go_work", "shelter"],
 }
 const STEP_ANIM := {
 	"draw": "draw_tool", "stow": "stow_tool", "chop": "chop", "mine": "mine",
@@ -73,7 +75,7 @@ const CRAFT := {
 	"saw": "Sägt und hämmert", "pour": "Füllt ab", "knead": "Arbeitet mit den Händen", "bees": "Schaut nach den Bienen",
 	"stir": "Rührt um", "forge": "Schmiedet am Amboss", "teach": "Liest vor und erklärt", "serve": "Bedient Gäste", "sow": "Streut Futter",
 }
-const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "ore", "lehm": "clay", "sand": "sack", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries", "saft": "jar"}
+const ITEM_FOR := {"holz": "logs", "stein": "stone", "getreide": "basket_grain", "beeren": "basket_berries", "mehl": "sack", "bretter": "planks", "brot": "bread", "honig": "honey", "marmelade": "jar", "muenzen": "coins", "nahrung": "basket_berries", "karotten": "basket_veg", "kartoffeln": "basket_veg", "zwiebeln": "basket_veg", "kuerbis": "basket_veg", "kohl": "basket_veg", "flachs": "basket_grain", "sonnenblumen": "basket_grain", "fisch": "fish", "raeucherfisch": "fish", "erz": "ore", "lehm": "clay", "sand": "sack", "barren": "stone", "ziegel": "stone", "forelle": "fish", "hecht": "fish", "tomaten": "basket_veg", "erdbeeren": "basket_berries", "kraeuter": "basket_veg", "pilze": "basket_berries", "aepfel": "basket_berries", "kirschen": "basket_berries", "pflaumen": "basket_berries", "saft": "jar"}
 const SOURCES := {
 	"holz": ["Forsthaus", "Haus"], "stein": ["Steinbruch", "Haus"], "getreide": ["Haus", "Muehle"],
 	"mehl": ["Muehle", "Haus"], "brot": ["Baeckerei", "Haus"], "honig": ["Imkerei", "Haus"],
@@ -227,7 +229,11 @@ static func step(v, dt: float) -> void:
 	if v.residents_rev != v.revision:
 		v.residents_rev = v.revision
 		sync_population(v)
+	var storm: bool = Weather.storm(v)
 	for r in v.residents:
+		if storm and not r.trapped and not r.task.is_empty() and r.task.type != "shelter" and not _indoors(r):
+			abort_task(v, r, "")
+			r.think = 0.0
 		if r.trapped:
 			r.think -= dt
 			if r.think <= 0:
@@ -255,6 +261,7 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 		return
 	var step_name: String = steps[t.step]
 	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * Favors.pace(v, r.id) * (Progress.boost(v, "Angler") if t.type == "fish" else Progress.boost(v, "Bergwerk") if t.get("good", "") == "erz" else 1.0)
+	if t.type == "shelter" and step_name != "shelter": factor *= 1.7  # everybody runs
 	if step_name != "idle" and step_name != "rest": r.energy = maxf(0.0, r.energy - dt * ENERGY_DRAIN)
 	if step_name.begins_with("go_"):
 		var target := _walk_target(v, r, step_name)
@@ -274,6 +281,7 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 # ------------------------------------------------------------- choosing
 
 static func choose_task(v, r: Dictionary) -> void:
+	if Weather.storm(v) and _job_shelter(v, r): return
 	if r.energy < 0.25 and _start(v, r, {"type": "rest"}): return
 	# Sowing goes first: an empty bed calls whoever has just finished a piece
 	# of work, fixed workplace or not.
@@ -297,6 +305,21 @@ static func choose_task(v, r: Dictionary) -> void:
 					if _job_workshop(v, r, a, b): return
 	if _job_fields(v, r): return
 	_job_idle(v, r)
+
+## Under a roof: at work in a workshop or sheltering.
+static func _indoors(r: Dictionary) -> bool:
+	return r.task.get("type", "") in ["work", "shelter"] and int(r.task.step) == 1
+
+## The nearest house or workshop with a way to its door.
+static func _job_shelter(v, r: Dictionary) -> bool:
+	v.centre()  # refreshes the list
+	var order: Array = v.shelters.duplicate()
+	order.sort_custom(func(a, b): return _dist2(r, a) < _dist2(r, b))
+	for a in order:
+		for e in v.entrances(a):
+			if not Nav.reachable(v, _cell(r), e): continue
+			return _start(v, r, {"type": "shelter", "spot_x": float(e.x), "spot_y": float(e.y)})
+	return false
 
 static func _start(v, r: Dictionary, task: Dictionary) -> bool:
 	task.step = 0
@@ -781,6 +804,7 @@ static func _free_in(v, r: Dictionary) -> float:
 			elif name == "go_home": goal = Vector2(v.anchor_of(r.home))
 			time += _path_time(v, r, r.path) if now and not r.path.is_empty() else at.distance_to(goal) / 0.65
 			at = goal
+		elif name == "shelter": time += 45.0
 		elif name == "idle": time += maxf(0.0, t.get("time", 3.0) - (r.at if now else 0.0))
 		elif name == "rest": time += maxf(0.0, _rest_time(v, r) - (r.at if now else 0.0))
 		elif name == "work":
@@ -852,6 +876,7 @@ static func doing(v, r: Dictionary) -> Array:
 		"tend": return ["giessen", "Gießt ein Beet" if there else "Geht zum Gießen"]
 		"fish": return ["angel", "Angelt" if there else "Geht zum Angeln"]
 		"rest": return ["schlaf", "Ruht sich zu Hause aus" if step == "rest" else "Geht nach Hause ausruhen"]
+		"shelter": return ["wohnen", "Wartet das Gewitter ab" if there else "Läuft ins Trockene"]
 		"stroll": return ["frei", "Geht spazieren"]
 		"idle": return ["frei", "Hat gerade frei"]
 		"fetch":
@@ -950,7 +975,7 @@ static func _rest_time(v, r: Dictionary) -> float:
 static func _action(v, r: Dictionary, name: String, dt: float) -> void:
 	var t: Dictionary = r.task
 	# Stand still and turn to face the work before the action starts.
-	if name != "idle" and name != "rest":
+	if name != "idle" and name != "rest" and name != "shelter":
 		var focus := _focus(v, r)
 		var remaining := _turn_towards(r, face_angle(Vector2(r.x, r.y), focus), dt)
 		if remaining > 0.3 and r.at == 0.0:
@@ -959,6 +984,10 @@ static func _action(v, r: Dictionary, name: String, dt: float) -> void:
 		_turn_towards(r, 0.7, dt)
 	if name == "work":
 		_work(v, r, dt)
+		return
+	if name == "shelter":
+		r.energy = minf(1.0, r.energy + dt / REST_TIME)
+		if not Weather.storm(v): t.step += 1
 		return
 	if name == "idle":
 		r.at += dt

@@ -3,9 +3,9 @@ extends RefCounted
 ## natural positions and seasons. Balancing and new content are edited here;
 ## the simulation reads these tables. Positions use Vector2i, sizes too.
 
-const NAMES := {"holz":"Holz","stein":"Stein","nahrung":"Nahrung","getreide":"Korn","mehl":"Mehl","bretter":"Bretter","brot":"Brot","muenzen":"Münzen","beeren":"Beeren","honig":"Honig","marmelade":"Marmelade","karotten":"Karotten","kartoffeln":"Kartoffeln","kohl":"Kohl","zwiebeln":"Zwiebeln","kuerbis":"Kürbisse","flachs":"Flachs","sonnenblumen":"Sonnenblumen","fisch":"Fisch","raeucherfisch":"Räucherfisch","eier":"Eier","wolle":"Wolle","milch":"Milch","kaese":"Käse","kohle":"Holzkohle","erz":"Erz","lehm":"Lehm","sand":"Sand","barren":"Barren","werkzeug":"Werkzeug","ziegel":"Ziegel","glas":"Glas","stoff":"Stoff","schmuck":"Schmuck","wissen":"Wissen","gold":"Gold","edelstein":"Edelsteine","tomaten":"Tomaten","erdbeeren":"Erdbeeren","kraeuter":"Kräuter","forelle":"Forellen","hecht":"Hechte","aepfel":"Äpfel","kirschen":"Kirschen","pflaumen":"Pflaumen","saft":"Saft"}
+const NAMES := {"holz":"Holz","stein":"Stein","nahrung":"Nahrung","getreide":"Korn","mehl":"Mehl","bretter":"Bretter","brot":"Brot","muenzen":"Münzen","beeren":"Beeren","honig":"Honig","marmelade":"Marmelade","karotten":"Karotten","kartoffeln":"Kartoffeln","kohl":"Kohl","zwiebeln":"Zwiebeln","kuerbis":"Kürbisse","flachs":"Flachs","sonnenblumen":"Sonnenblumen","fisch":"Fisch","raeucherfisch":"Räucherfisch","eier":"Eier","wolle":"Wolle","milch":"Milch","kaese":"Käse","kohle":"Holzkohle","erz":"Erz","lehm":"Lehm","sand":"Sand","barren":"Barren","werkzeug":"Werkzeug","ziegel":"Ziegel","glas":"Glas","stoff":"Stoff","schmuck":"Schmuck","wissen":"Wissen","gold":"Gold","edelstein":"Edelsteine","tomaten":"Tomaten","erdbeeren":"Erdbeeren","kraeuter":"Kräuter","forelle":"Forellen","hecht":"Hechte","aepfel":"Äpfel","kirschen":"Kirschen","pflaumen":"Pflaumen","pilze":"Pilze","saft":"Saft"}
 
-const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, "bretter":0, "brot":0, "muenzen":220, "beeren":0, "honig":0, "marmelade":0, "karotten":0, "kartoffeln":0, "kohl":0, "zwiebeln":0, "kuerbis":0, "flachs":0, "sonnenblumen":0, "fisch":0, "raeucherfisch":0, "eier":0, "wolle":0, "milch":0, "kaese":0, "kohle":0, "erz":0, "lehm":0, "sand":0, "barren":0, "werkzeug":0, "ziegel":0, "glas":0, "stoff":0, "schmuck":0, "wissen":0, "gold":0, "edelstein":0, "tomaten":0, "erdbeeren":0, "kraeuter":0, "forelle":0, "hecht":0, "aepfel":0, "kirschen":0, "pflaumen":0, "saft":0}
+const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, "bretter":0, "brot":0, "muenzen":220, "beeren":0, "honig":0, "marmelade":0, "karotten":0, "kartoffeln":0, "kohl":0, "zwiebeln":0, "kuerbis":0, "flachs":0, "sonnenblumen":0, "fisch":0, "raeucherfisch":0, "eier":0, "wolle":0, "milch":0, "kaese":0, "kohle":0, "erz":0, "lehm":0, "sand":0, "barren":0, "werkzeug":0, "ziegel":0, "glas":0, "stoff":0, "schmuck":0, "wissen":0, "gold":0, "edelstein":0, "tomaten":0, "erdbeeren":0, "kraeuter":0, "forelle":0, "hecht":0, "aepfel":0, "kirschen":0, "pflaumen":0, "pilze":0, "saft":0}
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
@@ -170,7 +170,7 @@ const TINTS := {
 ## Small pictures that dress a building up according to what lies around
 ## it (see village.surroundings): two per kind of neighbourhood.
 const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "neighbour": ["blumenkuebel"], "rock": ["steine_klein"]}
-const NATURE_FILES := ["herzbaum", "gabe_fisch", "gabe_kristall", "gabe_backhaus", "gabe_sterne", "leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
+const NATURE_FILES := ["pilze", "fest_maibaum", "fest_feuer", "fest_erntekrone", "fest_lichterbaum", "deko_bluetenbogen", "deko_lampionbaum", "deko_erntewagen", "deko_schneelaterne", "hain", "herzbaum", "gabe_fisch", "gabe_kristall", "gabe_backhaus", "gabe_sterne", "leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
 	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
 const TREE_SORTS := ["baum", "birke", "tanne", "apfel"]  # grow wild
 const ORCHARD_SORTS := ["kirsche", "pflaume"]  # only planted
@@ -189,7 +189,7 @@ const AREAS := [
 ## Display groups for the stock overview.
 const RESOURCE_GROUPS := [
 	["Rohstoffe", ["holz", "stein"]],
-	["Ernte", ["getreide", "beeren", "honig", "karotten", "kartoffeln", "kohl", "zwiebeln", "kuerbis", "flachs", "sonnenblumen", "tomaten", "erdbeeren", "kraeuter", "aepfel", "kirschen", "pflaumen"]],
+	["Ernte", ["getreide", "beeren", "honig", "karotten", "kartoffeln", "kohl", "zwiebeln", "kuerbis", "flachs", "sonnenblumen", "tomaten", "erdbeeren", "kraeuter", "aepfel", "kirschen", "pflaumen", "pilze"]],
 	["Fang", ["fisch", "forelle", "hecht", "raeucherfisch"]],
 	["Tiere", ["eier", "wolle", "milch", "kaese"]],
 	["Waren", ["bretter", "mehl", "brot", "marmelade", "saft", "stoff"]],
@@ -232,6 +232,7 @@ const FAVOR_GOODS := {
 	"aepfel": [6, "Für meinen Apfelkuchen fehlen mir %d Äpfel."],
 	"kirschen": [8, "Wer spuckt am weitesten? Für das Wettspucken brauchen wir %d Kirschen."],
 	"pflaumen": [6, "Für Omas Kuchen fehlen mir %d Pflaumen."],
+	"pilze": [4, "Es riecht nach Pilzen im Wald! %d Stück für meine Pfanne, das wäre ein Fest."],
 	"saft": [3, "Nach der Arbeit wäre Saft genau das Richtige. Hast du %d Krüge?"],
 	"fisch": [4, "Heute Abend gibt es Fischsuppe, wenn du mir %d Fische gibst."],
 	"raeucherfisch": [3, "Räucherfisch hält sich lange. %d Stück für meine Wanderung, ja?"],
@@ -335,7 +336,7 @@ const WINDOW_LIGHTS := {
 }
 
 ## Goods that count as food for winter demand in the neighbour villages.
-const FOODS := ["brot", "fisch", "raeucherfisch", "kaese", "eier", "milch", "marmelade", "honig", "getreide", "mehl", "karotten", "kartoffeln", "kohl", "zwiebeln", "kuerbis", "beeren", "aepfel", "kirschen", "pflaumen", "saft"]
+const FOODS := ["brot", "fisch", "raeucherfisch", "kaese", "eier", "milch", "marmelade", "honig", "getreide", "mehl", "karotten", "kartoffeln", "kohl", "zwiebeln", "kuerbis", "beeren", "aepfel", "kirschen", "pflaumen", "saft", "pilze"]
 
 ## Research: cost in knowledge, the building that must stand in the
 ## village, an optional earlier research. "repeat" = endless master levels.
@@ -444,7 +445,6 @@ const RANK_NEEDS := {"volk": "Waldlinge", "stufe": "Dorfstufe", "forschung": "Fo
 const EVENTS := [
 	{"key": "markttag", "label": "Markttag", "text": "Händler von überall: Der Direktverkauf und die Nachbarn zahlen einen Tag lang 20 % mehr."},
 	{"key": "erntefest", "label": "Erntefest", "text": "Musik auf den Feldern: Einen Tag lang wächst alles 25 % schneller.", "season": 2},
-	{"key": "sturm", "label": "Sturm", "text": "Ein Sturm hat Bäume umgeworfen. Das Sturmholz liegt schon im Lager; der Wald wächst nach."},
 	{"key": "wanderhaendler", "label": "Wanderhändler", "text": "Ein Wanderhändler bietet heute eine seltene Ware an (Dorfbuch, Reiter Handel)."},
 	{"key": "sternschnuppen", "label": "Sternschnuppennacht", "text": "Alle schauen in den Himmel und wünschen sich etwas: Erfahrung für das ganze Dorf."},
 	{"key": "dorffest", "label": "Dorffest", "text": "Das Dorf feiert: Einen Tag lang wächst alles 25 % schneller und die Werkstätten arbeiten 10 % schneller.", "manual": true},
@@ -476,7 +476,7 @@ const ACHIEVEMENTS := [
 ]
 
 ## Unit prices of the travelling merchant.
-const PRICES := {"schmuck": 45, "werkzeug": 16, "glas": 14, "barren": 11, "stoff": 10, "ziegel": 6, "kohle": 3, "erz": 3, "sand": 2, "lehm": 2, "kaese": 9, "wolle": 4, "eier": 3, "milch": 3, "marmelade": 10, "raeucherfisch": 7, "honig": 6, "kuerbis": 5, "brot": 8, "bretter": 4, "mehl": 4, "kohl": 3, "flachs": 3, "sonnenblumen": 3, "fisch": 3, "beeren": 3, "karotten": 2, "kartoffeln": 2, "zwiebeln": 2, "getreide": 2, "holz": 1, "stein": 1, "hecht": 14, "forelle": 6, "erdbeeren": 4, "tomaten": 3, "kraeuter": 4, "edelstein": 18, "gold": 10, "aepfel": 3, "kirschen": 5, "pflaumen": 4, "saft": 9}
+const PRICES := {"schmuck": 45, "werkzeug": 16, "glas": 14, "barren": 11, "stoff": 10, "ziegel": 6, "kohle": 3, "erz": 3, "sand": 2, "lehm": 2, "kaese": 9, "wolle": 4, "eier": 3, "milch": 3, "marmelade": 10, "raeucherfisch": 7, "honig": 6, "kuerbis": 5, "brot": 8, "bretter": 4, "mehl": 4, "kohl": 3, "flachs": 3, "sonnenblumen": 3, "fisch": 3, "beeren": 3, "karotten": 2, "kartoffeln": 2, "zwiebeln": 2, "getreide": 2, "holz": 1, "stein": 1, "hecht": 14, "forelle": 6, "erdbeeren": 4, "tomaten": 3, "kraeuter": 4, "edelstein": 18, "gold": 10, "aepfel": 3, "kirschen": 5, "pflaumen": 4, "pilze": 5, "saft": 9}
 
 const WISH_BUILD := ["Huehnerhof", "Haus", "Feld", "Beeren", "Laterne", "Blumenbeet", "Bank", "Brunnen", "Strauch", "Wildbaum", "Lager"]
 

@@ -11,6 +11,7 @@ const ForestMap = preload("res://scripts/ui/forest_map.gd")
 const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const PeopleList = preload("res://scripts/ui/people_list.gd")
 const PhotoMode = preload("res://scripts/ui/photo_mode.gd")
+const Weather = preload("res://scripts/sim/weather.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
@@ -73,6 +74,9 @@ var favor_window: AcceptDialog
 var favor_rid := -1            # who is speaking in the window
 var favor_parts := {}
 var following := false         # the camera stays with the selected woodling
+var flashes := true           # lightning lights up the picture
+var rain: AudioStreamPlayer
+var thundered := false
 var show_doing := true         # what everybody does, as an icon over the head
 var catalog: VBoxContainer
 var xp_bar: ProgressBar
@@ -127,6 +131,7 @@ var res_chips: Dictionary = {}
 var level_label: Label
 var pop_label: Label
 var season_icon: Control
+var weather_icon: Control
 var tool_buttons: Dictionary = {}
 var cat_buttons: Dictionary = {}
 var drawer: Control
@@ -399,6 +404,8 @@ func _setup_ui() -> void:
 	season_icon = Icons.make("fruehling", 26)
 	season_box.add_child(season_icon)
 	clock_label = _label("", season_box, 15)
+	weather_icon = Icons.make("sonne", 26)
+	season_box.add_child(weather_icon)
 	for value in [0,1,2,4]:
 		speed_buttons[value] = _icon_button("pause" if value == 0 else "x%d" % value, "Pause (Leertaste)" if value == 0 else "%d-fache Geschwindigkeit" % value, row, func(): village.speed = value; _update_ui(), 36)
 	_icon_button("buch", "Dorfbuch: Forschung, Gemeindekasse, Nachbardörfer, Chronik und Hilfe (B)", row, _open_book, 36)
@@ -844,7 +851,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 	scale_slider.drag_ended.connect(func(_changed): ui_scale = scale_slider.value; _apply_scale(); _save_settings())
 	box.add_child(scale_slider)
 	options.about_to_popup.connect(func(): scale_slider.set_value_no_signal(ui_scale))
-	for flag in [["Vollbild (F11)","fullscreen"],["Nachtlicht: Nächte bleiben hell","dark"],["Raster anzeigen (G)","grid"],["Statussymbole über Gebäuden","status"],["Tätigkeit über den Waldlingen","doing"]]:
+	for flag in [["Vollbild (F11)","fullscreen"],["Nachtlicht: Nächte bleiben hell","dark"],["Raster anzeigen (G)","grid"],["Statussymbole über Gebäuden","status"],["Tätigkeit über den Waldlingen","doing"],["Blitze bei Gewitter (sanftes Aufhellen)","flashes"]]:
 		var check := CheckBox.new()
 		check.text = flag[0]
 		check.set_meta("flag",flag[1])
@@ -856,6 +863,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 				"grid": grid = on; world.ground_revision = -1
 				"status": show_status = on
 				"doing": show_doing = on
+				"flashes": flashes = on
 			_save_settings())
 	options.about_to_popup.connect(func():
 		sound.set_pressed_no_signal(sound_on)
@@ -868,6 +876,7 @@ func _setup_options(layer: CanvasLayer) -> void:
 					"grid": value = grid
 					"status": value = show_status
 					"doing": value = show_doing
+					"flashes": value = flashes
 				child.set_pressed_no_signal(value))
 	layer.add_child(options)
 
@@ -1097,6 +1106,11 @@ func _update_ui() -> void:
 	if season_icon.kind != season_kind:
 		season_icon.kind = season_kind
 		season_icon.queue_redraw()
+	var sky: String = Weather.now(village)
+	if weather_icon.kind != sky:
+		weather_icon.kind = sky
+		weather_icon.queue_redraw()
+	weather_icon.tooltip_text = Weather.forecast(village)
 	season_icon.tooltip_text = Model.SEASONS[village.season()].name
 	for t in tool_buttons:
 		tool_buttons[t].modulate = Color(0.78,0.95,0.7) if (mode == t and (t != "Bauen" or drawer_open)) else Color.WHITE
@@ -1813,6 +1827,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				Favors.found(village, thing)
 				_update_ui()
 				return
+			var fungus: Vector2i = world.mushroom_at(world_pos)
+			if fungus.x >= 0:
+				Weather.pick(village, fungus)
+				sweeping = true
+				last_sweep = get_global_mouse_position()
+				_update_ui()
+				return
 			var rid: int = world.resident_at(world_pos)
 			if rid >= 0:
 				_select_resident(rid)
@@ -1910,6 +1931,8 @@ func _sweep(to: Vector2) -> void:
 	last_sweep = to
 	var steps := maxi(1, ceili(from.distance_to(to) / 14.0))
 	for i in range(1, steps + 1):
+		var fungus: Vector2i = world.mushroom_at(from.lerp(to, float(i) / steps))
+		if fungus.x >= 0: Weather.pick(village, fungus)
 		var c: Vector2i = world.building_at(from.lerp(to, float(i) / steps))
 		var b: Dictionary = village.buildings.get(c, {})
 		if b.is_empty() or not Model.DEFS[b.type].has("harvest") or not b.get("sown", true) or b.progress < 1.0 or village.resting(b): continue
@@ -1952,6 +1975,7 @@ func _process(delta: float) -> void:
 		home.events.clear()
 		if home.notice != news: village.notice = home.notice
 	world.update(delta, dt)
+	_weather_sound()
 	ui_timer += delta
 	save_timer += delta
 	toast_time -= delta
@@ -2072,6 +2096,7 @@ func _save_settings() -> void:
 	cfg.set_value("audio","on",sound_on)
 	cfg.set_value("display","status",show_status)
 	cfg.set_value("display","doing",show_doing)
+	cfg.set_value("display","flashes",flashes)
 	cfg.set_value("display","nightlight",dark)
 	cfg.set_value("display","scale",ui_scale)
 	cfg.save(SETTINGS)
@@ -2084,6 +2109,7 @@ func _load_settings() -> void:
 	for k in volumes: volumes[k] = clampf(float(cfg.get_value("audio",k,volumes[k])),0.0,1.0)
 	sound_on = cfg.get_value("audio","on",false) == true
 	show_status = cfg.get_value("display","status",true) == true
+	flashes = cfg.get_value("display","flashes",true) == true
 	show_doing = cfg.get_value("display","doing",true) == true
 	dark = cfg.get_value("display","nightlight",false) == true
 	ui_scale = clampf(float(cfg.get_value("display","scale",1.0)),0.8,1.5)
@@ -2102,6 +2128,10 @@ func _setup_audio() -> void:
 	ambient.bus = "Ambience"
 	add_child(ambient)
 	ambient.stream = Sfx.ambience()
+	rain = AudioStreamPlayer.new()
+	rain.bus = "Ambience"
+	add_child(rain)
+	rain.stream = Sfx.rainfall()
 	music = AudioStreamPlayer.new()
 	music.bus = "Music"
 	add_child(music)
@@ -2134,6 +2164,17 @@ func _finish_music_task() -> void:
 
 func _exit_tree() -> void:
 	_finish_music_task()
+
+## Rain in the background; thunder follows a moment after the lightning.
+func _weather_sound() -> void:
+	var wet: float = Weather.strength(village) if sound_on and Weather.now(village) in ["regen", "gewitter"] else 0.0
+	if wet > 0.01:
+		rain.volume_db = linear_to_db(wet)
+		if not rain.playing: rain.play()
+	elif rain.playing: rain.stop()
+	var rumble := wet > 0.5 and Weather.storm(village) and fmod(world.visual_time, 7.0) > 1.2
+	if rumble and not thundered: play_sfx("thunder", camera.position)
+	thundered = rumble
 
 func play_sfx(kind: String, at: Vector2) -> void:
 	if not sound_on or sfx == null: return

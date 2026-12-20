@@ -17,6 +17,10 @@ static func make(k: String, size_px := 26.0) -> Control:
 func _draw() -> void:
 	draw_icon(self, kind, Rect2(Vector2.ZERO, size))
 
+static func _cloud(ci: CanvasItem, P: Callable, R: Callable, col: Color) -> void:
+	for q in [[9.0, 15.0, 4.5, 3.4], [18.0, 15.0, 4.2, 3.2], [13.5, 12.0, 5.2, 4.6]]: _e(ci, P.call(q[0], q[1]), R.call(q[2], q[3]), col)
+	for q in [[9.0, 15.0, 4.5, 3.4], [18.0, 15.0, 4.2, 3.2], [13.5, 12.6, 5.0, 4.4]]: _e(ci, P.call(q[0], q[1]), R.call(q[2] - 0.6, q[3] - 0.6), col, false)
+
 static func _e(ci: CanvasItem, c: Vector2, r: Vector2, col: Color, outline := true) -> void:
 	var pts := PackedVector2Array()
 	for i in range(20):
@@ -335,6 +339,23 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 				var a := float(i) / 5.0 * TAU
 				_e(ci, P.call(12 + cos(a) * 5, 12 + sin(a) * 5), R.call(3.6, 3.6), Color("f6cfe0"))
 			_e(ci, P.call(12, 12), R.call(2.4, 2.4), Color("f2d55a"))
+		"sonne":
+			for i in range(8):
+				var a := float(i) / 8.0 * TAU
+				ci.draw_line(P.call(9 + cos(a) * 5, 9 + sin(a) * 5), P.call(9 + cos(a) * 8, 9 + sin(a) * 8), Color("f2c330"), 2.0 * s, true)
+			_e(ci, P.call(9, 9), R.call(4.2, 4.2), Color("f2c330"))
+			_cloud(ci, P, R, Color("ffffff"))
+		"regen", "gewitter", "schnee":
+			_cloud(ci, P, R, Color("7f8c99") if k == "gewitter" else Color("aebccb"))
+			if k == "gewitter": _p(ci, PackedVector2Array([P.call(13, 15), P.call(9, 20), P.call(12, 20), P.call(10, 24), P.call(16, 18), P.call(13, 18)]), Color("f2c330"))
+			else:
+				for x in [8.0, 13.0, 18.0]:
+					if k == "regen": ci.draw_line(P.call(x, 18), P.call(x - 1.5, 22), Color("4f8fc8"), 2.0 * s, true)
+					else: ci.draw_circle(P.call(x, 20 + fmod(x, 2.0)), 1.5 * s, Color("8ab8d8"))
+		"pilze":
+			_p(ci, PackedVector2Array([P.call(9, 12), P.call(15, 12), P.call(16, 21), P.call(8, 21)]), Color("f3e6c8"))
+			_p(ci, PackedVector2Array([P.call(2, 13), P.call(4, 7), P.call(9, 3), P.call(15, 3), P.call(20, 7), P.call(22, 13)]), Color("a4552c"))
+			_e(ci, P.call(9, 7), R.call(2.2, 1.4), Color("d08a58"), false)
 		"sommer":
 			for i in range(8):
 				var a := float(i) / 8.0 * TAU

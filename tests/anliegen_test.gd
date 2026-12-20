@@ -184,6 +184,7 @@ func friendship() -> void:
 ## Goods that can be had, worked out a second way: building by building
 ## until nothing new turns up, only with what really stands there.
 func possible(v, good: String, seen := {}) -> bool:
+	if good == "pilze": return v.season() in [0, 2] and v.count("Wildbaum") > 0
 	if good in ["holz", "stein", "nahrung", "muenzen"]: return true
 	if seen.has(good): return false
 	seen = seen.duplicate()

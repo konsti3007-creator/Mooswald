@@ -176,3 +176,7 @@ Bildprüfung: `tests/qa_nachbarn.gd`, `qa_huegel.gd`, `qa_projekte.gd`, `qa_besi
 ## Dorfmitte und Fotomodus (20. Dezember 2026)
 
 Neu `mitte_test` (53 Prüfungen: Linde, Ausruhen, Treffpunkt, Wahrzeichen und Weg in allen sechs Nachbardörfern, Fotomodus mit Rückkehr und freien Dateinamen). Bildprüfung `tests/qa_mitte.gd`: alle Jahreszeiten, Nacht, sechs Nachbardörfer bei Tag und Nacht, gespeichertes Foto ohne Leiste und Symbole.
+
+## Wetter (20. Dezember 2026)
+
+Neu `wetter_test` (1784 Prüfungen: Kalender über 1200 Dorftage, Regen gießt alle gesäten Beete, 20 Sekunden nach Beginn eines Gewitters ist niemand mehr im Freien, danach arbeiten alle weiter, Pilze nie auf Wegen, Wasser oder Gebäuden, Speichern im Gewitter, alte und kaputte Spielstände). Der Testspieler schafft die Aufträge mit Regen in 3225 statt 4205 Sekunden Spielzeit. Bildprüfung `tests/qa_wetter.gd`. Nicht geprüft: wie Regen und Donner klingen.

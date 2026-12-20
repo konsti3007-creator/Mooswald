@@ -9,6 +9,7 @@ const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
+const Weather = preload("res://scripts/sim/weather.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
 const NAMES := Content.NAMES
@@ -45,6 +46,8 @@ const WILD_ROCKS := Content.WILD_ROCKS
 var guest := ""  # key of the neighbour village this model shows; "" = the own village
 var lake := 0    # 0 the lake in the north, -1 no water
 var orders: Array = []           # big orders of the neighbours, sim/neighbors.gd
+var mushrooms: Array = []        # [x, y, until], sim/weather.gd
+var mushroom_day := 0
 var bought: Dictionary = {}      # neighbour -> [day, pieces bought there]
 var rank := 0                    # Content.RANKS
 var resources: Dictionary = INITIAL.duplicate(true)
@@ -195,6 +198,7 @@ func capacity(k: String) -> int:
 var _cache_rev := -1
 var _cache_storage := BASE_STORAGE
 var _cache_special: Dictionary = {}
+var shelters: Array = []         # anchors of houses and workshops, for a thunderstorm
 var _cache_centre := Vector2i(-1, -1)
 func _refresh_cache() -> void:
 	if _cache_rev == revision: return
@@ -202,9 +206,11 @@ func _refresh_cache() -> void:
 	_cache_storage = BASE_STORAGE
 	_cache_special = {}
 	_cache_centre = Vector2i(-1, -1)
+	shelters = []
 	for c in buildings:
 		var b: Dictionary = buildings[c]
 		var d: Dictionary = DEFS[b.type]
+		if d.size == Vector2i(2, 2) and not b.has("site"): shelters.append(c)
 		if d.has("centre"): _cache_centre = c
 		if d.has("storage"): _cache_storage += int(d.storage) * int(b.tier)
 		if d.has("special"): _cache_special[d.special] = true
@@ -996,6 +1002,7 @@ func _step(delta: float) -> void:
 	for c in buildings:
 		buildings[c].crew = 0
 		buildings[c].friends = 0
+	Weather.step(self, delta)
 	Residents.step(self, delta)
 	if guest == "":
 		Society.step(self, delta)
@@ -1163,7 +1170,7 @@ func serialize() -> Dictionary:
 		if b.has("picked"): row.picked = b.picked
 		if b.has("site"): row.site = b.site.duplicate(true)
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self)}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1181,7 +1188,7 @@ func restore(data: Variant) -> bool:
 		if not _number(data.get(extra,0), 0, 100000000): return false
 	for k in INITIAL:
 		# Goods introduced in later versions start at zero in older saves.
-		var value: Variant = data.resources.get(k, 0) if (version < SCHEMA or k in ["honig","beeren","marmelade","aepfel","kirschen","pflaumen","saft"]) else data.resources.get(k)
+		var value: Variant = data.resources.get(k, 0) if (version < SCHEMA or k in ["honig","beeren","marmelade","aepfel","kirschen","pflaumen","saft","pilze"]) else data.resources.get(k)
 		if not _number(value, 0, 100000000): return false
 		candidate.resources[k] = int(value)
 	var ids := {}
@@ -1304,4 +1311,5 @@ func restore(data: Variant) -> bool:
 	Neighbors.restore(self, data.get("neighbors"))
 	Progress.restore(self, data.get("progress"))
 	Favors.restore(self, data.get("favors"))
+	Weather.restore(self, data.get("weather"))
 	return true

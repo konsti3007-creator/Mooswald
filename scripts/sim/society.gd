@@ -363,16 +363,6 @@ static func _maybe_event(v) -> void:
 	var e: Dictionary = list[(d * 7 + int(v.wishes_done) + v.level()) % list.size()]
 	v.event = {"key": e.key, "until": v.elapsed + DAY}
 	match e.key:
-		"sturm":
-			# The storm fells a few forest trees; the wood is gathered.
-			var felled := 0
-			for c in v.buildings:
-				var b: Dictionary = v.buildings[c]
-				if b.type == "Wildbaum" and int(b.stock) > 0 and felled < 3 and (c.x * 5 + c.y * 3 + d) % 4 == 0:
-					b.stock = 0
-					b.progress = 0.0
-					felled += 1
-			v._add("holz", felled * 6)
 		"sternschnuppen":
 			v.xp += 30 + v.level() * 5
 		"wanderhaendler":

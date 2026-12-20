@@ -62,7 +62,7 @@ func refresh(time: float) -> void:
 	var tool: String = r.task.get("tool", "") if not r.task.is_empty() else ""
 	var winter: bool = world.season_w[3] > 0.5
 	var k := "%s|%d|%.2f|%s|%s|%s|%s|%s" % [info[0], info[1], display_dir, item, tool, b, selected, winter]
-	visible = not r.get("trapped", false)
+	visible = not r.get("trapped", false) and not (r.task.get("type", "") == "shelter" and int(r.task.step) == 1)
 	if k != key:
 		key = k
 		bubble = b
