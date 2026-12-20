@@ -243,6 +243,16 @@ def build(name):
 # findet das Werkzeug selbst: alles unter der Huefte (Anteil der Hoehe), getrennte Stuecke
 # heben sich abwechselnd. Hase und Eichhoernchen: Posen wie oben, gleiche Sitzhoehe.
 HINTEN = {'esel': .72, 'reh': .7, 'schaf': .8, 'ziege': .75, 'huhn': .82, 'ente': .86, 'igel': .84}
+# Watschler: kurze Beine, die am Rumpf kleben. Jeder Fuss ist ein Kasten (links, oben, rechts, unten,
+# Anteile des Bildes); er wird als Ganzes versetzt, dazu wiegt sich der Rumpf.
+FUESSE = {
+    'huhn': [(.12, .885, .48, 1), (.48, .85, .8, 1)],
+    'ente': [(.12, .86, .43, 1), (.5, .895, .75, 1)],
+    'igel': [(0, .6, .18, .72), (.22, .93, .52, 1)],
+}
+# Gemalter Schatten unter dem Igel, den das Freistellen stehen liess (Anteile des Bildes).
+SCHATTEN = {'igel': [[(.09, .705), (.15, .69), (.25, .78), (.235, .85), (.14, .78)],
+                     [(.5, .978), (.67, .968), (.79, .945), (.88, .9), (.925, .852), (1, .85), (1, 1), (.5, 1)]]}
 HUEPFER_HINTEN = {
     # Im Flug zeigt das Bild das Eichhoernchen von der Seite: es bleibt bei den Posen von hinten.
     'eichhoernchen': dict(posen={'s': (1.3, 5.3), 'p': (3.8, 4.9)}, sprung='ssppppppppss'),
@@ -266,16 +276,27 @@ def build_hinten(name):
     W = im.width
     px, pt = round(H * .12), round(H * PAD_TOP)
     cw, ch = W + 2 * px, H + pt
+    for form in SCHATTEN.get(name, []): ImageDraw.Draw(im).polygon([(x * W, y * H) for x, y in form], fill=(0, 0, 0, 0))
     cell = Image.new('RGBA', (cw, ch)); cell.paste(im, (px, pt))
     base = premul(cell)
     yy, xx = np.mgrid[0:ch, 0:cw].astype(np.float32)
     hip_y = pt + hip * H
     unten = (base[..., 3] > .3) & (yy > hip_y)
+    watschelt = name in FUESSE
+    if watschelt:
+        # Fuesse an ihrer kraeftigen Farbe erkennen.
+        rgb = np.asarray(cell).astype(float)[..., :3]
+        bunt = (rgb[..., 0] - rgb[..., 2] > (12 if name == 'igel' else 60)) & (base[..., 3] > .1)
     teile, n = ndimage.label(unten, np.ones((3, 3)))
     gross = ndimage.sum(unten, teile, range(1, n + 1))
     stuecke = sorted([i + 1 for i in range(n) if gross[i] > gross.max() * .15], key=lambda i: ndimage.center_of_mass(unten, teile, i)[1])
     body, legs = base.copy(), []
-    for j, i in enumerate(stuecke):
+    for j, (l, o, r, u) in enumerate(FUESSE.get(name, [])):
+        kasten = (xx >= px + l * W) & (xx < px + r * W) & (yy >= pt + o * H) & (yy < pt + u * H)
+        mask = kasten & (ndimage.binary_dilation(bunt & kasten, iterations=4) | (yy > pt + .94 * H) & (name != 'igel'))
+        legs.append((.5 * j, base * mask[..., None]))
+        body[mask] = 0
+    for j, i in enumerate([] if watschelt else stuecke):
         mask = ndimage.binary_dilation(teile == i, iterations=2) & (yy > hip_y)
         legs.append((.5 * (j % 2), base * mask[..., None]))
         body[mask & (yy > hip_y + .03 * H)] = 0
@@ -287,12 +308,16 @@ def build_hinten(name):
         out = np.zeros_like(base)
         for phase, layer in legs:
             sx, up = foot(u + phase)
+            if watschelt:
+                out = over(out, sample(layer, yy + up * .045 * H - (sx - 1) * .025 * H, xx - sx * .05 * H))
+                continue
             q = np.clip((yy - hip_y) / (ch - hip_y), 0, 1.2)
             # Das Tier laeuft nach links oben: der Fuss schiebt schraeg nach rechts unten und schwingt zurueck.
             weit = (.055 if len(legs) > 2 else .035) * H * q
             out = over(out, sample(layer, np.where(yy > hip_y, yy + up * .12 * H * q - (sx - 1) * .45 * weit, yy), xx - sx * weit))
         bob = .008 * H * np.cos(u * 4 * np.pi)
-        put(over(out, sample(body, yy + bob, xx)), f, 0)
+        wiegen = .035 * np.sin(u * 2 * np.pi) if watschelt else 0  # ueber das stehende Bein
+        put(over(out, sample(body, yy + bob, xx + wiegen * (ch - yy))), f, 0)
     gras = FLUX / f'Hinten_{name}_gras_1.png'
     if gras.exists():
         g = angleichen(pose(f'Hinten_{name}_gras_1', (5, 5.5), 0, 1), Image.open(SRC / f'{name}.png'))

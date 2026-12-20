@@ -88,6 +88,21 @@ func _initialize() -> void:
 		await process_frame
 		game._update_hover()
 		verify((game.hover_cell.x >= 0) == place[1], "Mark follows the mouse, not through panels: %s" % [place])
+	# Two woodlings meeting on the same line step aside, two walking together keep apart.
+	for same in [false, true]:
+		v.residents.clear()
+		for i in range(2):
+			var left: bool = same or i == 0
+			v.residents.append({"id": 900 + i, "x": 14.0 if left else 22.0, "y": 14.0, "facing": 0.0, "anim": "walk", "at": 0.0, "walk": 0.0, "task": {}, "carry": {}, "item": "", "energy": 1.0, "job": -1, "home": -1, "variant": 0, "path": [Vector2(22, 14) if left else Vector2(14, 14)], "trapped": false})
+		var closest := INF
+		for k in range(60):
+			for i in range(2): v.residents[i].x += 0.08 if same or i == 0 else -0.08
+			game.world.update(0.05, 0.05)
+			var views: Array = game.world.resident_nodes.values()
+			if k > 15: closest = minf(closest, views[0].position.distance_to(views[1].position))
+		verify(closest > 19.0, "Woodlings pass each other without overlapping: %.1f" % closest)
+		print("Begegnung, Abstand mindestens %.1f Bildpunkte" % closest)
+	v.residents.clear()
 	# On the raised hills a click still finds the cell that is drawn there.
 	v.expansion = 4
 	game.world.sync()

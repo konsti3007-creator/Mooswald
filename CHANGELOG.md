@@ -9,7 +9,8 @@
 - **Aufträge verschieben**: „Später erledigen“ stellt einen Auftrag zurück, „Andere Lieferung“ tauscht einen Lieferwunsch.
 - **Hügel heben sich**: Das Hügelland ist nicht mehr flach gezeichnet. Wege, Beete und Häuser folgen dem Hang, Waldlinge und Tiere steigen sichtbar bergauf und bergab.
 - **Weniger Gedränge**: Bis zu zwölf Waldlinge stehen an derselben Stelle nebeneinander (vorher fünf).
-- **Schritte von hinten**: Laufen Esel, Rehe, Schafe und Ziegen vom Betrachter weg, setzen sie die Beine jetzt deutlich vor und zurück.
+- **Schritte von hinten**: Laufen Esel, Rehe, Schafe und Ziegen vom Betrachter weg, setzen sie die Beine jetzt deutlich vor und zurück. Hühner, Enten und Igel setzen die Füße abwechselnd und wiegen sich dabei.
+- **Waldlinge weichen sich aus**: Wer sich unterwegs begegnet, geht rechts aneinander vorbei; wer denselben Weg hat, geht nebeneinander.
 
 - **Tiere von hinten**: Laufen Esel, Rehe, Schafe, Ziegen, Hühner, Enten, Igel, Hasen und Eichhörnchen vom Betrachter weg, sieht man jetzt ihren Rücken statt ihres Gesichts, beim Laufen, Grasen und Springen.
 - **Gemalte Traglasten**: Brot, Teig, Honigwaben, Bretter, Marmelade, Honig, Körbe mit und ohne Beeren, Fische, Saatbeutel, Mehlsack, leerer Sack, Münzbeutel, Tuch, Lehm, Erz und das Buch sind gemalt statt gezeichnet, ebenso die Angelrute.

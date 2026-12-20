@@ -30,14 +30,18 @@
 
 ## Bekannte Mängel
 
-1. Beim Kreuzen unterwegs und ab dem 13. Waldling an derselben Stelle überlappen sich Figuren.
+1. Ab dem 13. Waldling an derselben Stelle überlappen sich Figuren, ebenso wenn sich unterwegs viele auf einmal begegnen (zu zweit weichen sie sich aus).
 2. Im späten Spiel sammeln sich Münzen an. Seit Dezember 2026 schlucken Meisterausbauten (Stufe 4 und 5) viel davon; ob das reicht, braucht menschliche Spieltests.
-3. Von hinten gesehen wippen Hühner, Enten und Igel nur; die vierbeinigen Tiere schreiten.
+3. Der Igel zeigt von hinten nur die beiden Pfoten der sichtbaren Seite.
 4. Häuser stehen auf den Hügeln auf der Höhe ihrer Mitte, der Hang darunter wird nicht eingeebnet. Nur das Hügelland hat Höhen. Die Bildrate im Winter und in sehr großen Dörfern ist nicht gemessen.
 5. Die Tagesaufgabe richtet sich nach der Uhr des Rechners; wer sie verstellt, bekommt eine andere Aufgabe.
 6. Die Oberfläche ist von 1024 × 768 bis 1920 × 1200 und bis 150 % Größe automatisch geprüft (`tests/display.gd`), kleinere Bildschirme nicht.
 7. Musik und Klänge sind im Code erzeugt und nur gemessen; Geschmack und Lautstärke hat noch kein Mensch beurteilt.
 8. Nachbardörfer werden bei jedem Besuch neu aufgebaut; ihre Bewohner merken sich nichts. Bauen und Ernten kann man dort nicht. Preise, Mengen und Fristen der großen Bestellungen hat noch kein Mensch gespielt.
+
+## Als Nächstes geplant
+
+Nachbardörfer mit Geschichten, Feste, Familien, Wetter und Fotomodus: [PLAN-LEBENDIGES-DORF.md](PLAN-LEBENDIGES-DORF.md). Noch nicht gebaut.
 
 ## Noch notwendig für eine Veröffentlichung
 

@@ -72,6 +72,7 @@ const CART_WIDTH := 68.0  # its donkey is as tall as those in the paddock
 const CART_BEYOND := 3.0  # cells a cart drives on past the map edge
 # Standing places for woodlings sharing one spot: x along the wall, y away from it.
 const SPREAD := [Vector2(0, 0), Vector2(0.38, 0.38), Vector2(-0.45, 0), Vector2(-0.15, 0.5), Vector2(-0.6, 0.3), Vector2(0.8, 0.1), Vector2(0.8, 0.6), Vector2(-0.95, 0.05), Vector2(-0.6, 0.75), Vector2(0.25, 0.85), Vector2(-1.0, 0.5), Vector2(1.2, 0.35)]
+var walkers: Dictionary = {}  # Vector2i(position / 2) -> residents on their way
 var spread_slots: Dictionary = {}  # Vector3i(spot, place) -> resident id
 var night := 0.0  # 0 by day, 1 at night; buildings fade into their night picture
 var crop_art: Dictionary = {}
@@ -305,6 +306,13 @@ func update(delta: float, game_delta: float) -> void:
 		node.modulate.a = node.fade
 		node.queue_redraw()
 	for node in scenery_nodes: node.queue_redraw()  # forest edge follows the seasons
+	walkers.clear()
+	for view in resident_nodes.values():
+		var r: Dictionary = view.resident
+		if r.anim in ["walk", "carry_walk"] and not r.path.is_empty():
+			var cell := Vector2i((Vector2(r.x, r.y) / 2.0).floor())
+			if not walkers.has(cell): walkers[cell] = []
+			walkers[cell].append(r)
 	for view in resident_nodes.values():
 		view.selected = view.resident.id == selected_resident
 		_spread(view, game_delta)
@@ -1335,7 +1343,32 @@ func _spread(view: Node2D, game_delta: float) -> void:
 		var wall := Vector2(signf(pull.x), 0) if absf(pull.x) > absf(pull.y) else Vector2(0, signf(pull.y) if pull.y != 0.0 else -1.0)
 		var place: Vector2 = SPREAD[view.place.z % SPREAD.size()]
 		goal = Vector2(wall.y, wall.x) * place.x - wall * place.y
-	view.offset = view.offset.move_toward(goal, game_delta * 0.6)
+	else: goal = _give_way(r)
+	view.offset = view.offset.move_toward(goal, game_delta * (0.6 if standing else 1.4))
+
+## Woodlings on their way keep to the right when somebody comes towards them;
+## those going the same way side by side take their own lanes. Display only.
+func _give_way(r: Dictionary) -> Vector2:
+	var at := Vector2(r.x, r.y)
+	var dir: Vector2 = (r.path[0] - at).normalized()
+	if dir == Vector2.ZERO: return dir
+	var meeting := false
+	var lane := 0
+	var home := Vector2i((at / 2.0).floor())
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			for o in walkers.get(home + Vector2i(x, y), []):
+				if o.id == r.id: continue
+				var way := Vector2(o.x, o.y) - at
+				if way.length_squared() > 4.0: continue
+				var same := dir.dot((o.path[0] - Vector2(o.x, o.y)).normalized()) > 0.3
+				if same:
+					if o.id < r.id and way.length_squared() < 0.5: lane += 1
+				elif way.dot(dir) > -0.5: meeting = true
+	if not meeting and lane == 0: return Vector2.ZERO
+	var side := (0.38 + 0.4 * (lane % 2)) if meeting else [0.0, 0.55, -0.55][lane % 3] as float
+	var goal := Vector2(-dir.y, dir.x) * side
+	return goal if village().walkable(Vector2i((at + goal).round())) else goal * 0.4
 
 ## Dresses a building up with small pictures that fit its neighbourhood
 ## (water, forest, road, other houses, rocks). Recomputed when the world changes.
