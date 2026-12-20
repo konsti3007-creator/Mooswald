@@ -6,6 +6,7 @@ const Residents = preload("res://scripts/sim/residents.gd")
 const Nav = preload("res://scripts/sim/navigation.gd")
 const Content = preload("res://scripts/data/content.gd")
 const Society = preload("res://scripts/sim/society.gd")
+const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
@@ -229,6 +230,7 @@ func placement_issue(c: Vector2i, kind: String) -> String:
 	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0: return "Gibt es nur einmal im Dorf."
 	if DEFS[kind].has("gift") and gifts <= 0: return "Ein Geschenk von Waldlingen mit fünf Herzen."
 	if DEFS[kind].has("book") and not Progress.page_done(self, DEFS[kind].book): return "Geschenk des Sammelbuchs: Seite „%s“ vollständig machen." % Content.BOOK_PAGES[DEFS[kind].book].label
+	if DEFS[kind].has("project") and Projects.issue(self, DEFS[kind].project) != "": return Projects.issue(self, DEFS[kind].project)
 	if not can_place(c, kind): return "Kein freier Bauplatz."
 	if DEFS[kind].get("near_water", false) and not near_water(c, DEFS[kind].size): return "Braucht Wasser in der Nähe."
 	if not afford(DEFS[kind].cost): return missing_text(DEFS[kind].cost)
@@ -585,6 +587,9 @@ func place(c: Vector2i, kind: String) -> bool:
 	if DEFS[kind].has("gift") and gifts <= 0:
 		notice = "%s gibt es nicht zu kaufen: Waldlinge mit fünf Herzen verschenken ihn." % DEFS[kind].label
 		return false
+	if DEFS[kind].has("project") and Projects.issue(self, DEFS[kind].project) != "":
+		notice = "%s: %s" % [DEFS[kind].label, Projects.issue(self, DEFS[kind].project)]
+		return false
 	if not can_place(c,kind):
 		notice = "Hier ist kein freier Bauplatz: Ufer, Gebäude und Kartengrenze beachten."
 		return false
@@ -601,6 +606,7 @@ func place(c: Vector2i, kind: String) -> bool:
 	if DEFS[kind].has("special"):
 		var sp: Dictionary = SPECIALISTS[DEFS[kind].special]
 		notice = "%s, %s, zieht nach Mooswinkel! %s" % [sp.name,sp.role,sp.effect]
+	elif DEFS[kind].has("project"): Projects.begin(self, b)
 	elif kind == "Feld": notice = "Kornbeet angelegt. Ein freier Waldling sät es ein."
 	elif kind == "Wildbaum": notice = "Jungbaum gepflanzt. In der Nähe einer Forsthütte wird er später geerntet."
 	elif DEFS[kind].has("book"): notice = "%s aufgestellt. Ein Lohn für ein volles Sammelbuch." % DEFS[kind].label
@@ -616,6 +622,7 @@ func remove(c: Vector2i, refund := true) -> bool:
 	if not buildings.has(a): return false
 	var kind: String = buildings[a].type
 	var id: int = buildings[a].id
+	var gone: Dictionary = buildings[a]
 	for p in footprint(a,kind): occupied.erase(p)
 	buildings.erase(a)
 	id_index.erase(id)
@@ -625,11 +632,16 @@ func remove(c: Vector2i, refund := true) -> bool:
 	if refund:
 		for k in DEFS[kind].cost: resources[k] += int(DEFS[kind].cost[k] / 2)
 		if DEFS[kind].has("gift"): gifts += 1
+		Projects.refund(self, gone)
 	if kind == "Wildbaum" and refund:
 		resources.holz += 2
 		notice = "Baum entfernt: +2 Holz."
 	elif kind == "Felsen":
 		notice = "Findling beiseitegeräumt."
+	elif gone.has("site"):
+		notice = "Baustelle aufgegeben. Münzen und Waren sind zurück."
+	elif DEFS[kind].has("project"):
+		notice = "%s abgebaut. Die Wirkung bleibt, und du kannst ihn kostenlos woanders aufstellen." % DEFS[kind].label
 	elif DEFS[kind].has("gift"):
 		notice = "%s ausgegraben. Du kannst ihn woanders pflanzen." % DEFS[kind].label
 	else:
@@ -1124,6 +1136,7 @@ func serialize() -> Dictionary:
 		if DEFS[b.type].has("harvest"): row.ripe_time = b.get("ripe_time", 0.0)
 		if b.has("stock"): row.stock = b.stock
 		if b.has("picked"): row.picked = b.picked
+		if b.has("site"): row.site = b.site.duplicate(true)
 		rows.append(row)
 	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self)}
 
@@ -1181,6 +1194,7 @@ func restore(data: Variant) -> bool:
 		var b: Dictionary = candidate.buildings[c]
 		b.tier = int(tier)
 		b.paused = row.get("paused",false)
+		if DEFS[b.type].has("project"): Projects.restore_site(b, row.get("site"))
 		if version >= 3:
 			b.supply = int(row.get("supply", 0))
 			if b.has("sown"):
@@ -1260,6 +1274,7 @@ func restore(data: Variant) -> bool:
 	speed = float(data.speed)
 	produced = products.duplicate()
 	Society.restore(self, data.get("society", {}))
+	Projects.repair(self)
 	Progress.restore(self, data.get("progress"))
 	Favors.restore(self, data.get("favors"))
 	return true

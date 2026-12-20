@@ -5,6 +5,7 @@ extends RefCounted
 ## the tables in data/content.gd. Functions are static like residents.gd.
 
 const Content = preload("res://scripts/data/content.gd")
+const Projects = preload("res://scripts/sim/projects.gd")
 const DAY := 240.0
 const CARAVAN_LOAD := 30
 
@@ -17,7 +18,7 @@ static func research_cost(v, key: String) -> int:
 	var d: Dictionary = Content.RESEARCH[key]
 	return int(d.cost) * (int(v.research.get(key, 0)) + 1) if d.get("repeat", false) else int(d.cost)
 
-## Coins for a research or project; repeated ones cost more with every level.
+## Coins for a research; repeated ones cost more with every level.
 static func research_coins(v, key: String) -> int:
 	var d: Dictionary = Content.RESEARCH[key]
 	return int(d.get("coins", 0)) * (int(v.research.get(key, 0)) + 1 if d.get("repeat", false) else 1)
@@ -26,16 +27,17 @@ static func research_coins(v, key: String) -> int:
 static func research_issue(v, key: String) -> String:
 	if not Content.RESEARCH.has(key): return "Unbekannt."
 	var d: Dictionary = Content.RESEARCH[key]
+	if d.has("goods"): return Projects.issue(v, key)
 	if researched(v, key) and not d.get("repeat", false): return "Bereits erforscht."
 	if v.count(d.needs) == 0: return "Braucht: %s." % v.DEFS[d.needs].label
 	if d.get("after", "") != "" and not researched(v, d.after): return "Erst: %s." % Content.RESEARCH[d.after].label
 	var cost := research_cost(v, key)
 	if int(v.resources.wissen) < cost: return "Es fehlen %d Wissen." % (cost - int(v.resources.wissen))
 	if int(v.resources.muenzen) < research_coins(v, key): return "Es fehlen %d Münzen." % (research_coins(v, key) - int(v.resources.muenzen))
-	if d.has("goods") and not v.afford(d.goods): return v.missing_text(d.goods)
 	return ""
 
 static func do_research(v, key: String) -> bool:
+	if Content.RESEARCH.has(key) and Content.RESEARCH[key].has("goods"): return Projects.extend(v, key)
 	var issue := research_issue(v, key)
 	if issue != "":
 		v.notice = "Nicht möglich: %s" % issue
@@ -43,11 +45,10 @@ static func do_research(v, key: String) -> bool:
 	v.resources.wissen -= research_cost(v, key)
 	v.resources.muenzen -= research_coins(v, key)
 	var d: Dictionary = Content.RESEARCH[key]
-	v.exchange(d.get("goods", {}), -1)
 	v.research[key] = int(v.research.get(key, 0)) + 1
-	v.xp += int(d.get("xp", 40))
+	v.xp += 40
 	v.revision += 1
-	v.notice = "%s: %s%s. %s" % ["Fertiggestellt" if d.has("goods") else "Erforscht", d.label, " (Stufe %d)" % v.research[key] if d.get("repeat", false) else "", d.text]
+	v.notice = "Erforscht: %s%s. %s" % [d.label, " (Stufe %d)" % v.research[key] if d.get("repeat", false) else "", d.text]
 	return true
 
 ## Workshop pace from research and the state of the treasury.

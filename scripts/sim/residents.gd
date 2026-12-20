@@ -20,6 +20,7 @@ const Terrain = preload("res://scripts/sim/terrain.gd")
 const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 const Nav = preload("res://scripts/sim/navigation.gd")
 const Society = preload("res://scripts/sim/society.gd")
+const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
@@ -54,6 +55,7 @@ const STEPS := {
 	"sow": ["go_work", "sow"],
 	"tend": ["go_work", "water"],
 	"fetch": ["go_src", "pickup", "go_work", "putdown"],
+	"haul": ["go_src", "pickup", "go_work", "putdown", "build"],
 	"work": ["go_work", "work"],
 	"rest": ["go_home", "rest"],
 	"fish": ["go_work", "cast", "angle", "reel", "go_drop", "putdown"],
@@ -64,9 +66,9 @@ const STEP_ANIM := {
 	"draw": "draw_tool", "stow": "stow_tool", "chop": "chop", "mine": "mine",
 	"plant": "plant", "sow": "sow",
 	"water": "water", "pickup": "pickup", "putdown": "putdown", "rest": "rest",
-	"cast": "cast", "angle": "fish_wait", "reel": "reel",
+	"build": "saw", "cast": "cast", "angle": "fish_wait", "reel": "reel",
 }
-const LOOPS := {"chop": HITS_TREE, "mine": HITS_ROCK, "sow": 3, "water": 2, "plant": 2}
+const LOOPS := {"chop": HITS_TREE, "mine": HITS_ROCK, "sow": 3, "water": 2, "plant": 2, "build": 3}
 const CRAFT := {
 	"saw": "Sägt und hämmert", "pour": "Füllt ab", "knead": "Arbeitet mit den Händen", "bees": "Schaut nach den Bienen",
 	"stir": "Rührt um", "forge": "Schmiedet am Amboss", "teach": "Liest vor und erklärt", "serve": "Bedient Gäste", "sow": "Streut Futter",
@@ -276,6 +278,7 @@ static func choose_task(v, r: Dictionary) -> void:
 	# Sowing goes first: an empty bed calls whoever has just finished a piece
 	# of work, fixed workplace or not.
 	if _job_fields(v, r, true): return
+	if _job_site(v, r): return
 	if r.job >= 0:
 		var a: Vector2i = v.anchor_of(r.job)
 		if a.x >= 0:
@@ -512,6 +515,35 @@ static func _job_workshop(v, r: Dictionary, a: Vector2i, b: Dictionary) -> bool:
 		task.src_x = spot[1].x
 		task.src_y = spot[1].y
 	return _start(v, r, task)
+
+## Carries goods from the store to a landmark under construction.
+static func _job_site(v, r: Dictionary) -> bool:
+	for a in v.buildings:
+		var b: Dictionary = v.buildings[a]
+		if not b.has("site"): continue
+		var under_way := {}
+		var carriers := 0
+		for other in v.residents:
+			if other.task.get("type", "") != "haul" or other.task.target != b.id: continue
+			carriers += 1
+			if int(other.task.step) < 3: under_way[other.task.kind] = int(under_way.get(other.task.kind, 0)) + int(other.task.amount)
+		if carriers >= Projects.CARRIERS: return false
+		var open := Projects.missing(b, under_way)
+		for k in open:
+			var amount: int = mini(mini(Projects.LOAD, int(open[k])), int(v.resources.get(k, 0)) - int(under_way.get(k, 0)))
+			if amount <= 0: continue
+			var spot := work_spot(v, r, a)
+			if spot.is_empty(): return false
+			var task := {"type": "haul", "target": b.id, "kind": k, "amount": amount, "src_x": spot[1].x, "src_y": spot[1].y}
+			var source := _nearest_building(v, r, ["Lager"] if v.count("Lager") > 0 else _producers(v, k), a)
+			var src_spot := work_spot(v, r, source, true) if source.x >= 0 else []
+			if not src_spot.is_empty():
+				task.src_x = src_spot[1].x
+				task.src_y = src_spot[1].y
+				task.src = v.buildings[source].id
+			_reserve_spot(v, r, task, spot)
+			return _start(v, r, task)
+	return false
 
 ## Bed that waits for seed: harvested or withered.
 static func wants_seed(v, b: Dictionary) -> bool:
@@ -803,6 +835,9 @@ static func doing(v, r: Dictionary) -> Array:
 	var step: String = STEPS[t.type][mini(int(t.step), STEPS[t.type].size() - 1)]
 	var there: bool = step != "go_work"
 	var load_kind: String = r.carry.keys()[0] if not r.carry.is_empty() else ""
+	if t.type == "haul":
+		if step == "build": return ["bauen", "Baut an der Baustelle"]
+		return [str(t.kind), ("Holt %s für die Baustelle" if step in ["go_src", "pickup"] else "Bringt %s zur Baustelle") % v.NAMES[t.kind]]
 	if step in ["go_drop", "putdown", "pickup"] and t.type != "fetch":
 		return [load_kind if load_kind != "" else "sammeln", "Trägt %s heim" % v.NAMES.get(load_kind, "Waren")]
 	match t.type:
@@ -901,7 +936,7 @@ static func _focus(v, r: Dictionary) -> Vector2:
 	var name: String = steps[mini(t.step, steps.size() - 1)]
 	if t.has("cell") and not (name == "putdown" and t.has("drop_face")): return Vector2(t.cell[0], t.cell[1])
 	if name in ["putdown"] and t.has("drop_face"): id = t.drop_face[0]
-	if name == "pickup" and t.type == "fetch" and t.has("src"): id = t.src
+	if name == "pickup" and t.type in ["fetch", "haul"] and t.has("src"): id = t.src
 	if name in ["putdown"] and t.type in ["wood", "stone"] and not t.has("drop_face"): return Vector2(r.x, r.y) + Vector2(0.5, 0.5)
 	var a: Vector2i = v.anchor_of(id)
 	if a.x < 0: return Vector2(r.x, r.y) + Vector2(0.5, 0.5)
@@ -1006,6 +1041,10 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 					b.stock = maxi(0, int(b.stock) - 1)
 					r.carry = {"stein": LOAD_STONE + (2 if v.has_special("stein") else 0)}
 				v.reserved.erase("b%d" % t.target)
+		"stroke":
+			if t.type == "haul":
+				var fx := _focus(v, r)
+				_emit(v, "work", r, {"event": "stroke", "btype": "", "bid": t.target, "tx": fx.x, "ty": fx.y})
 		"tool_out", "tool_in":
 			pass
 		"pickup":
@@ -1026,6 +1065,15 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 				v.exchange(need, -1)
 				r.carry = need
 				t.carry_inputs = true
+			elif t.type == "haul":
+				var site: Dictionary = v.building_by_id(t.target)
+				var amount: int = mini(int(t.amount), mini(int(v.resources.get(t.kind, 0)), int(Projects.missing(site).get(t.kind, 0))))
+				if amount <= 0:
+					abort_task(v, r, "Waren fehlen")
+					return
+				v.resources[t.kind] -= amount
+				r.carry = {t.kind: amount}
+				t.carry_inputs = true
 			var kind: String = r.carry.keys()[0] if not r.carry.is_empty() else "holz"
 			r.item = ITEM_FOR.get(kind, "sack")
 			_emit(v, "pickup", r, {"kind": kind})
@@ -1040,6 +1088,12 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 				r.carry = {}
 				t.erase("carry_inputs")
 				v.reserved.erase("f%d" % t.target)
+				_emit(v, "supply", r, {"tx": fx.x, "ty": fx.y, "bid": t.target})
+			elif t.type == "haul":
+				var goods: Dictionary = r.carry
+				r.carry = {}
+				t.erase("carry_inputs")
+				v.receive(Projects.deliver(v, v.building_by_id(t.target), goods), true)
 				_emit(v, "supply", r, {"tx": fx.x, "ty": fx.y, "bid": t.target})
 			else:
 				var goods: Dictionary = r.carry
@@ -1222,7 +1276,7 @@ static func restore(v, rows: Variant) -> void:
 			carry = {}
 			row.item = ""
 		if not task.is_empty(): task.step = int(task.step)
-		for key in ["target", "drop", "src", "hits", "cycles", "passes"]:
+		for key in ["target", "drop", "src", "hits", "cycles", "passes", "amount"]:
 			if task.has(key): task[key] = int(task[key])
 		var r := {
 			"id": int(row.id), "home": int(row.home), "job": int(row.job), "x": x, "y": y,

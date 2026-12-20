@@ -4,6 +4,7 @@ extends SceneTree
 const Model = preload("res://scripts/village.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Content = preload("res://scripts/data/content.gd")
+const Projects = preload("res://scripts/sim/projects.gd")
 var checks := 0
 var failures := 0
 
@@ -64,30 +65,32 @@ func tables() -> void:
 	for key in Content.RESEARCH:
 		for k in Content.RESEARCH[key].get("goods", {}): verify(Model.INITIAL.has(k) and int(Content.RESEARCH[key].goods[k]) <= Model.BASE_STORAGE + 150, "Project %s: %s fits into a village with one barn" % [key, k])
 
+## Places a landmark (or begins its next level) and brings everything there.
+func build(m, kind: String) -> bool:
+	var key: String = Model.DEFS[kind].project
+	if not (m.place(Vector2i(16, 4) + Vector2i(3 * Model.DECORATIONS.find(kind) - 3 * Model.DECORATIONS.find("Dorfbrunnen"), 14), kind) if m.count(kind) == 0 else Society.do_research(m, key)): return false
+	var b: Dictionary = Projects.building(m, key)
+	return Projects.deliver(m, b, Content.RESEARCH[key].goods).is_empty() and not b.has("site")
+
 func projects() -> void:
 	var m = rich()
+	m.expansion = 2
 	m.resources.muenzen = 100000
-	verify(not Society.do_research(m, "grosser_brunnen"), "Projects need the town hall")
+	verify(not build(m, "Dorfbrunnen"), "Projects need the town hall")
 	m.insert(Vector2i(4, 4), "Rathaus")
 	m.insert(Vector2i(8, 4), "Lager")
-	for k in m.resources: if k != "muenzen": m.resources[k] = 250
 	var growth: float = Society.growth(m)
-	var stone: int = m.resources.stein
-	verify(not Society.do_research(m, "markthalle"), "One project after the other")
-	verify(Society.do_research(m, "grosser_brunnen") and m.resources.muenzen == 97500 and m.resources.stein == stone - 100, "A project is paid with coins and goods")
+	verify(not build(m, "Markthalle") and m.resources.muenzen == 100000, "One project after the other")
+	verify(not Society.do_research(m, "grosser_brunnen") and m.resources.muenzen == 100000, "Without a place nothing is paid")
+	verify(build(m, "Dorfbrunnen") and m.resources.muenzen == 97500, "A project is paid with coins and goods")
 	verify(is_equal_approx(Society.growth(m), growth * 1.1), "The fountain helps the beds")
 	var room: int = m.capacity("holz")
-	verify(Society.do_research(m, "markthalle") and m.capacity("holz") == room + 80, "The market hall adds storage")
-	m.resources.ziegel = 10
-	verify(not Society.do_research(m, "handelsstrasse") and m.notice.contains("Ziegel") and m.resources.muenzen == 91500, "Missing goods are named, nothing is paid")
-	for k in m.resources: if k != "muenzen": m.resources[k] = 250
+	verify(build(m, "Markthalle") and m.capacity("holz") == room + 80, "The market hall adds storage")
 	var price: int = Society.quote(m, "hochalm", "mehl", 10)
-	verify(Society.do_research(m, "handelsstrasse") and Society.quote(m, "hochalm", "mehl", 10) > price, "The trade road raises the prices")
-	for k in m.resources: if k != "muenzen": m.resources[k] = 250
-	verify(Society.do_research(m, "uhrturm") and is_equal_approx(Society.pace(m), 1.1), "The clock tower speeds up the workshops")
-	for i in range(2):
-		for k in m.resources: if k != "muenzen": m.resources[k] = 250
-		verify(Society.do_research(m, "denkmal"), "The monument can be extended again and again")
+	verify(build(m, "Handelstor") and Society.quote(m, "hochalm", "mehl", 10) > price, "The trade road raises the prices")
+	verify(build(m, "Uhrturm") and is_equal_approx(Society.pace(m), 1.1), "The clock tower speeds up the workshops")
+	verify(not build(m, "Uhrturm"), "Only the monument grows")
+	for i in range(2): verify(build(m, "Denkmal"), "The monument can be extended again and again")
 	verify(m.resources.muenzen == 66500 - 30000 and int(m.research.denkmal) == 2, "Every level costs more")
 	var copy = Model.new()
 	verify(copy.restore(JSON.parse_string(JSON.stringify(m.serialize()))) and int(copy.research.denkmal) == 2 and copy.capacity("holz") == m.capacity("holz"), "Projects are saved")

@@ -11,6 +11,9 @@ src = sys.argv[1]
 # Every cut-out Hell_<building>_1.png becomes <building>.png; two came from the test round.
 HOUSES = {f[5:-6]: f[:-4] for f in sorted(os.listdir(src)) if f.startswith("Hell_") and "probe" not in f}
 HOUSES.update({"Haus": "Hell_probe_d_1", "Haus_2": "Hell_probe_f_1"})
+# Landmarks of the large projects and their building site (bildplan.tsv, section 27).
+HOUSES.update({"Dorfbrunnen": "Projekt_brunnen_1", "Markthalle": "Projekt_markthalle_1", "Handelstor": "Projekt_torbogen_1",
+               "Uhrturm": "Projekt_uhrturm_1", "Denkmal": "Projekt_denkmal_1", "Baustelle": "Projekt_baustelle_1"})
 # What shines at night, in pixels of the finished picture: centre x, y, half sizes;
 # a fifth number marks fires and open shops, which keep their own colours.
 WINDOWS = {
@@ -68,6 +71,10 @@ WINDOWS = {
     "Steinbruch": [(116, 193, 6, 9)],
     "Toepferei": [(194, 125, 11, 12), (257, 137, 7, 14), (114, 183, 6, 10), (264, 255, 14, 12, 1), (220, 277, 14, 12, 1)],
     "Universitaet": [(118, 120, 7, 17), (266, 123, 6, 16), (112, 197, 8, 21, 1), (224, 210, 12, 21, 1), (266, 193, 8, 20), (169, 195, 6, 9), (246, 193, 6, 9)],
+    "Uhrturm": [(173, 163, 20, 22, 1), (222, 160, 10, 21, 1), (175, 229, 8, 12)],
+    "Markthalle": [(165, 258, 72, 24, 1), (262, 262, 46, 20, 1), (272, 181, 7, 11)],
+    "Handelstor": [(112, 190, 7, 10), (257, 197, 8, 12), (92, 178, 5, 8)],
+    "Denkmal": [(105, 224, 8, 13), (258, 252, 10, 15), (277, 226, 8, 12)],
     "Weberei": [(112, 140, 7, 11), (195, 140, 10, 13), (257, 145, 9, 10), (256, 205, 9, 10), (297, 203, 8, 10), (137, 195, 6, 8)],
 }
 TREES = {"birke": "Baum_birke_1", "tanne": "Baum_tanne_1", "apfel": "Baum_apfel_1", "kirsche": "Baum_kirsche_2", "pflaume": "Baum_pflaume_2"}

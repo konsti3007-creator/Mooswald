@@ -9,6 +9,7 @@ const Icons = preload("res://scripts/ui/icons.gd")
 const Look = preload("res://scripts/ui/look.gd")
 const PeopleList = preload("res://scripts/ui/people_list.gd")
 const Society = preload("res://scripts/sim/society.gd")
+const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 const Content = preload("res://scripts/data/content.gd")
@@ -135,6 +136,7 @@ var nature: Dictionary = {}  # small nature pictures by file name
 var looks: Dictionary = {}  # kind -> picture keys of its versions
 var night_art: Dictionary = {}  # night picture (same shapes, lit windows) for buildings with their own picture
 var own_art: Dictionary = {}  # buildings with their own picture in assets/painted/haus
+var site_art: Texture2D = preload("res://assets/painted/haus/Baustelle.png")
 var book: AcceptDialog
 var advice_label: Label
 var festival_button: Button
@@ -885,7 +887,7 @@ func _catalog() -> void:
 		does.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		does.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		does.add_theme_color_override("font_color", Color("4f6a3a"))
-		var sub := ("Geschenk: Seite „%s“ ist voll" if Progress.page_done(village, d.book) else "Geschenk des Sammelbuchs (Seite „%s“)") % Content.BOOK_PAGES[d.book].label if d.has("book") else ("Geschenk: %d zum Pflanzen" % village.gifts if village.gifts > 0 else "Geschenk von Waldlingen mit fünf Herzen") if d.has("gift") else _cost(d.cost) if unlocked else "Ab Stufe %d" % d.level
+		var sub := ("Geschenk: Seite „%s“ ist voll" if Progress.page_done(village, d.book) else "Geschenk des Sammelbuchs (Seite „%s“)") % Content.BOOK_PAGES[d.book].label if d.has("book") else ("Geschenk: %d zum Pflanzen" % village.gifts if village.gifts > 0 else "Geschenk von Waldlingen mit fünf Herzen") if d.has("gift") else _project_price(d) if d.has("project") and unlocked else _cost(d.cost) if unlocked else "Ab Stufe %d" % d.level
 		if d.has("special") and village.count(kind) > 0: sub = "%s wohnt schon hier." % Model.SPECIALISTS[d.special].name
 		var cost_label := _label(sub,labels,11)
 		cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -916,6 +918,7 @@ func _summary(kind: String) -> String:
 		"Schafweide": return "Schafe: 2 Korn → 3 Wolle"
 		"Ziegenstall": return "Ziegen: 1 Korn → 3 Milch"
 		"Eselstall": return "Lasten bremsen nicht mehr"
+	if d.has("project"): return "Großprojekt: " + Content.RESEARCH[d.project].text
 	if d.has("tree"): return "Alle %d Minuten: %s" % [int(d.duration / 60), _cost(d.harvest)]
 	if d.has("gather"): return "Liefert %s je Arbeitsgang" % Model.NAMES[d.gather]
 	if d.has("output"):
@@ -944,6 +947,9 @@ func _describe(kind: String) -> String:
 		"Wildbaum": text += "\nWächst zu einem Baum heran, den Holzfäller ernten können."
 		"Eselstall": text += "\nGehege 3 × 3 mit Eseln. Solange eine Eselweide steht, gehen Waldlinge mit Last so schnell wie ohne."
 		"Kristalllaterne": text += "\nEine Laterne aus Glas und einem Edelstein. Leuchtet nachts."
+		"Dorfbrunnen", "Markthalle", "Handelstor", "Uhrturm", "Denkmal":
+			var plan: Dictionary = Content.RESEARCH[d.project]
+			text += "\nGroßprojekt des Rathauses: %s\nDu zahlst %d Münzen, dann bringen Waldlinge %s zur Baustelle. Nur einmal baubar." % [plan.text, Projects.coins(village, d.project), _cost(plan.goods)]
 		"Schule", "Bibliothek", "Universitaet", "Akademie": text += "\n%s → %s, %d Sekunden. Wissen bezahlt die Forschung im Dorfbuch (Taste B)." % [_input_text(d, "nichts"), _cost(d.output), int(d.duration)]
 		"Leuchtpilze", "Laternenpilz", "Kristall": text += "\nLeuchtet in der Nacht."
 		"Bergwerk": text += "\nEin Waldling schürft hier Erz: %d je Gang, im Hügelland 2 mehr. Manchmal findet er dabei Gold, seltener einen Edelstein: wertvolle Handelsware, die Kristalllaterne braucht einen Edelstein." % Residents.LOAD_DIG
@@ -959,6 +965,11 @@ func _input_text(d: Dictionary, nothing := "Wiese") -> String:
 	if not d.has("any"): return _cost(d.input)
 	var names: Array = d.any.map(func(k): return Model.NAMES[k])
 	return "%d %s oder %s" % [d.input.values()[0], ", ".join(names.slice(0, -1)), names[-1]]
+
+func _project_price(d: Dictionary) -> String:
+	if Society.researched(village, d.project): return "Schon gebaut" if village.count(Projects.kind_of(d.project)) > 0 else "Schon bezahlt: kostenlos aufstellen"
+	var issue: String = Projects.issue(village, d.project)
+	return issue if issue != "" else "%d Münzen, dazu Waren" % Projects.coins(village, d.project)
 
 func _cost(items: Dictionary) -> String:
 	var parts: Array[String] = []
@@ -1119,7 +1130,7 @@ func _update_ui() -> void:
 
 func _update_catalog_info() -> void:
 	var d: Dictionary = Model.DEFS[selected]
-	var text := _describe(selected) + "\nKosten: " + _cost(d.cost)
+	var text := _describe(selected) + "\nKosten: " + (_project_price(d) if d.has("project") else _cost(d.cost))
 	var gap: String = village.missing_text(d.cost)
 	if village.level() < d.level: text += "\nNoch gesperrt (ab Dorfstufe %d)." % d.level
 	elif gap != "": text += "\n" + gap
@@ -1165,7 +1176,17 @@ func _update_building_panel() -> void:
 	var d: Dictionary = Model.DEFS[b.type]
 	var text := "%s · Ausbau %d/%d\n" % [d.label,b.tier,Model.MAX_TIER]
 	var state := building_state(b)
-	match ("Besonders" if d.has("special") else b.type):
+	match ("Projekt" if d.has("project") else "Besonders" if d.has("special") else b.type):
+		"Projekt":
+			var plan: Dictionary = Content.RESEARCH[d.project]
+			text = "%s%s\n" % [d.label, " · Stufe %d" % village.research.get(d.project, 0) if plan.get("repeat", false) else ""]
+			if b.has("site"):
+				text += "Im Bau: %d %%\n" % int(Projects.progress(b) * 100)
+				for k in plan.goods: text += "\n%s: %d von %d (im Lager: %d)" % [Model.NAMES[k], b.site.got.get(k, 0), plan.goods[k], village.resources.get(k, 0)]
+				text += "\n\nBis zu %d Waldlinge tragen die Waren her. Abreißen gibt alles zurück." % Projects.CARRIERS
+			else:
+				text += plan.text
+				if plan.get("repeat", false): text += "\n\nNächste Stufe: Dorfbuch (B), Reiter Großprojekte."
 		"Feld":
 			var crop: Dictionary = village.crop_of(b)
 			text += "Sorte: %s\n" % crop.label
@@ -1339,7 +1360,7 @@ func _update_people_panel() -> void:
 		following = false
 		var working := 0
 		for res in village.residents:
-			if not res.task.is_empty() and res.task.type in ["wood","stone","fish","sow","tend","fetch","work","plant"]: working += 1
+			if not res.task.is_empty() and res.task.type in ["wood","stone","fish","sow","tend","fetch","haul","work","plant"]: working += 1
 		people_label.text = "%d Waldlinge, %d gerade bei der Arbeit.\n\nKlicke im Info-Modus auf einen Waldling, um zu sehen, was er gerade tut." % [village.residents.size(),working]
 		return
 	follow_button.set_pressed_no_signal(following)
@@ -1471,7 +1492,7 @@ func _setup_book(layer: CanvasLayer) -> void:
 	var projects := _book_page(tabs, "Großprojekte")
 	book_labels.projects = _label("", projects, 14)
 	for key in Content.RESEARCH:
-		var b := _button("", projects if Content.RESEARCH[key].has("goods") else page, func(): Society.do_research(village, key); _update_ui())
+		var b := _button("", projects if Content.RESEARCH[key].has("goods") else page, func(): _choose_project(key) if Content.RESEARCH[key].has("goods") else Society.do_research(village, key); _update_ui())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 13)
 		research_buttons[key] = b
@@ -1533,6 +1554,19 @@ func _setup_book(layer: CanvasLayer) -> void:
 	help.custom_minimum_size.x = 660
 	layer.add_child(book)
 
+## A landmark needs a place first: the book closes and the mouse carries it.
+func _choose_project(key: String) -> void:
+	if not Projects.building(village, key).is_empty():
+		Projects.extend(village, key)
+		return
+	book.hide()
+	selected = Projects.kind_of(key)
+	mode = "Bauen"
+	moving = Vector2i(-1, -1)
+	open_drawer(Model.DEFS[selected].category)
+	_catalog()
+	village.notice = "Wähle einen Bauplatz für: %s." % Model.DEFS[selected].label
+
 func _book_page(tabs: TabContainer, title: String) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = title
@@ -1555,7 +1589,7 @@ func _update_book() -> void:
 	var v = village
 	# Research
 	book_labels.research.text = "Wissen: %d   ·   Schulen, Bibliothek, Universität und Akademie schaffen Wissen.   ·   Münzen: %d" % [v.resources.wissen, v.resources.muenzen]
-	book_labels.projects.text = "Große Vorhaben des Rathauses: kosten viele Münzen und Waren, wirken im ganzen Dorf.   ·   Münzen: %d" % v.resources.muenzen
+	book_labels.projects.text = "Große Vorhaben des Rathauses: Du bezahlst die Münzen und suchst den Bauplatz aus, die Waldlinge tragen die Waren hin.\nDie Wirkung beginnt, wenn das Bauwerk steht.   ·   Münzen: %d" % v.resources.muenzen
 	for key in research_buttons:
 		var d: Dictionary = Content.RESEARCH[key]
 		var issue: String = Society.research_issue(v, key)
@@ -1565,7 +1599,7 @@ func _update_book() -> void:
 		var price := {"wissen": Society.research_cost(v, key), "muenzen": Society.research_coins(v, key)}
 		price.merge(d.get("goods", {}))
 		for k in price.keys(): if int(price[k]) == 0: price.erase(k)
-		research_buttons[key].text = "%s%s\n%s%s" % ["✓ " if done else "", head, d.text, "" if done else "\n%s%s" % [_cost(price), "" if issue == "" else " – " + issue]]
+		research_buttons[key].text = "%s%s\n%s%s" % ["✓ " if done else "", head, d.text, "" if done and issue != "" else "\n%s%s" % [_cost(price), "" if issue == "" else " – " + issue]]
 		research_buttons[key].disabled = issue != ""
 	# Treasury
 	var lines: Array[String] = []

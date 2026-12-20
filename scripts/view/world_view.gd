@@ -14,6 +14,7 @@ const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 const TerrainView = preload("res://scripts/view/terrain_view.gd")
 const AnimalsView = preload("res://scripts/view/animals_view.gd")
 const Content = preload("res://scripts/data/content.gd")
+const Projects = preload("res://scripts/sim/projects.gd")
 const Residents = preload("res://scripts/sim/residents.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Look = preload("res://scripts/ui/look.gd")
@@ -353,6 +354,9 @@ func _consume_events(v) -> void:
 				game.play_sfx("done", at)
 			"find":
 				_burst(at + Vector2(0, -18), 12, [Color("9fe8f0"), Color("ffffff")] if e.gem else [Color("f2c330"), Color("fff1b2")], 55.0, 0.9, 2.0, -10.0)
+				game.play_sfx("done", at)
+			"landmark":
+				for i in range(4): _burst(at + Vector2(randf_range(-50, 50), randf_range(-110, -20)), 10, [Color("ffd35c"), Color("ff8f6a"), Color("8fd0ff"), Color("b6e06a")], 80.0, 1.4, 2.4, 60.0)
 				game.play_sfx("done", at)
 			"fell":
 				shakes[e.bid] = 0.8
@@ -724,6 +728,8 @@ func draw_object(node: ObjectNode) -> void:
 		_field_crop(node, b, p)
 	elif Model.DEFS[kind].has("tree"):
 		_orchard_tree(node, b, kind, shift)
+	elif b.has("site"):
+		_site(node, c, kind, shift, Projects.progress(b))
 	else:
 		_sprite_at(node, c, kind, shift, Color.WHITE if game.own_art.has(kind) else Content.TINTS.get(kind, Color.WHITE))
 	if not game.own_art.has(kind):
@@ -770,6 +776,26 @@ func draw_object(node: ObjectNode) -> void:
 		var a: float = pulses[b.id]
 		node.draw_circle(p + Vector2(0, -40 - (1.0 - a) * 30), 6 + (1.0 - a) * 6, Color(1, 0.92, 0.55, a * 0.6))
 	if game.show_status: _status_icon(node, b, p + Vector2(0, 42 if big else 6), big)
+
+## Landmark under construction: the building rises behind the scaffold, a bar
+## shows how much of the goods has arrived.
+func _site(node: ObjectNode, c: Vector2i, kind: String, shift: Vector2, done: float) -> void:
+	var tex: Texture2D = game.art[kind]
+	var full := sprite_rect(kind)
+	full.position += cell_pos(c) + shift
+	var plot := sprite_rect("Rathaus")  # the plot itself has the normal size
+	plot.position += cell_pos(c) + shift
+	node.draw_texture_rect(game.site_art, plot, false)
+	# Only what stands on the mound grows; its top edge follows the goods.
+	if done > 0.0:
+		var high := 0.22 + 0.78 * done
+		var size := tex.get_size()
+		node.draw_texture_rect_region(tex, Rect2(full.position + Vector2(0, full.size.y * (1.0 - high)), Vector2(full.size.x, full.size.y * high)), Rect2(0, size.y * (1.0 - high), size.x, size.y * high))
+	node.rect = Rect2(plot.position + node.position, plot.size)
+	node.pick_tex = game.site_art
+	var at := cell_pos(c) + shift + Vector2(-30, 50)
+	node.draw_line(at, at + Vector2(60, 0), Color("506749"), 6)
+	if done > 0.0: node.draw_line(at, at + Vector2(60 * done, 0), Color("e9d58a"), 4)
 
 ## In-world state markers: waiting for goods, no worker, paused, working.
 func _status_icon(node: ObjectNode, b: Dictionary, p: Vector2, big: bool) -> void:
@@ -1388,6 +1414,7 @@ func sprite_rect(kind: String, tree_scale := 1.0) -> Rect2:
 		var cells: int = Model.DEFS[kind].size.x
 		var base: float = BASE_WIDTH[cells]
 		var part := Vector2(0.794, 0.9) if tex.get_width() > 300 else Vector2(0.91, 0.93)
+		base *= float(Model.DEFS[kind].get("scale", 1.0))
 		var side := base / part.x
 		return Rect2(-side / 2, (cells - 1) * TILE.y / 2 + base * 0.235 - side * part.y, side, side)
 	return Rect2(Vector2(-size.x / 2, 20.0 - size.y), size)

@@ -9,7 +9,7 @@ const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, 
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
-const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum"]
+const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal"]
 
 const DEFS := {
 	# Enchanted decorations with their own pictures ("file" in assets/painted/natur); "glow" lights up at night.
@@ -23,6 +23,12 @@ const DEFS := {
 	"Bibliothek":{"label":"Bibliothek", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{"bretter":30,"ziegel":20,"glas":6,"muenzen":300}, "level":12, "duration":24.0, "input":{"flachs":2,"beeren":2}, "output":{"wissen":5}, "sign":"book", "art":"Gasthaus", "unique":true},
 	"Universitaet":{"label":"Universität", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{"ziegel":40,"glas":16,"werkzeug":6,"muenzen":600}, "level":15, "duration":30.0, "input":{"stoff":1,"glas":1}, "output":{"wissen":10}, "sign":"book", "art":"Gasthaus", "unique":true},
 	"Akademie":{"label":"Akademie der Meister", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{"ziegel":80,"glas":30,"schmuck":4,"muenzen":1500}, "level":22, "duration":30.0, "input":{}, "output":{"wissen":6}, "sign":"book", "art":"Gasthaus", "unique":true},
+	# Landmarks: large projects of the town hall ("project" in RESEARCH), see sim/projects.gd.
+	"Dorfbrunnen":{"label":"Großer Dorfbrunnen", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":8, "unique":true, "project":"grosser_brunnen"},
+	"Markthalle":{"label":"Markthalle", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":8, "unique":true, "project":"markthalle"},
+	"Handelstor":{"label":"Tor der Handelsstraße", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":8, "unique":true, "project":"handelsstrasse"},
+	"Uhrturm":{"label":"Uhrturm", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":8, "unique":true, "project":"uhrturm", "scale":1.35},
+	"Denkmal":{"label":"Denkmal der Waldlinge", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":8, "unique":true, "project":"denkmal"},
 	"HausAngler":{"label":"Pfahlhaus der Anglerin", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":16,"stein":10,"muenzen":90}, "level":4, "special":"angel"},
 	"HausHirte":{"label":"Hirtenkate", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":18,"stein":10,"muenzen":110}, "level":6, "special":"hirte"},
 	"HausGelehrt":{"label":"Studierstube des Gelehrten", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":20,"ziegel":12,"muenzen":180}, "level":9, "special":"wissen"},
