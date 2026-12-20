@@ -465,7 +465,10 @@ func _setup_ui() -> void:
 			advice_label.add_theme_color_override("font_color", Color("8a5a2a"))
 			happiness_label = _label("",content,14)
 			happiness_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			wish_button = _button("Anderer Dorfwunsch",content,func(): village.skip_wish(); _update_ui())
+			wish_button = _button("",content,func():
+				if village.quest < Model.QUESTS.size(): village.postpone_quest()
+				else: village.skip_wish()
+				_update_ui())
 			wish_button.add_theme_font_size_override("font_size",12)
 			_button("Neues Land erschließen",content,func(): village.expand(); _update_ui())
 		elif page == "Gebäude":
@@ -546,6 +549,7 @@ func _setup_ui() -> void:
 			trade_label.custom_minimum_size = Vector2(209,120)
 			trade_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_button("Auftrag liefern",content,func(): village.deliver(); _update_ui())
+			_button("Andere Lieferung",content,func(): village.skip_contract(); _update_ui()).tooltip_text = "Tauscht den Auftrag gegen den nächsten. Danach dauert es 30 Sekunden."
 			_button("Erzeugnisse verkaufen",content,func(): village.sell(); _update_ui())
 	# --- short-lived message at the bottom instead of a permanent bar
 	var bottom := _panel(Vector2(400,744),Vector2(560,40),layer,"bottom")
@@ -1077,7 +1081,13 @@ func _update_ui() -> void:
 		var p: Array = village.wish_progress()
 		quest_label.text = "Dorfwunsch Nr. %d\n%s\n\nFortschritt: %d / %d\nBelohnung: %d Münzen · %d Erfahrung" % [village.wishes_done+1,village.wish.title,maxi(0,p[0]),p[1],village.wish.coins,village.wish.xp]
 	else: quest_label.text = "Ein Dorf voller Leben"
-	wish_button.visible = village.quest >= Model.QUESTS.size()
+	wish_button.text = "Später erledigen" if village.quest < Model.QUESTS.size() else "Anderer Dorfwunsch"
+	wish_button.tooltip_text = "Der nächste Auftrag kommt sofort. Dieser bleibt offen und zahlt, sobald er geschafft ist." if village.quest < Model.QUESTS.size() else ""
+	if not village.late.is_empty():
+		quest_label.text += "\n\nZurückgestellt:"
+		for i in village.late:
+			var q: Dictionary = Model.QUESTS[i]
+			quest_label.text += "\n· %s (%d/%d)" % [q.title, mini(village.quest_progress(q), q.goal), q.goal]
 	var tip := advice()
 	advice_label.text = "Tipp: " + tip if tip != "" else ""
 	advice_label.visible = tip != ""

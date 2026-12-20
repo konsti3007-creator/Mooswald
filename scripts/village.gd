@@ -64,6 +64,7 @@ var workers: Dictionary = {}
 var meals := 0
 var xp := 0
 var quest := 0
+var late: Array = []  # quests put off; they still pay as soon as they are fulfilled
 var wish: Dictionary = {}
 var wishes_done := 0
 var wish_skip_time := 0.0
@@ -442,11 +443,25 @@ func deliver() -> bool:
 	var coins: int = int(q.coins * (1.2 if has_special("handel") else 1.0))
 	resources.muenzen += coins
 	xp += q.xp
-	contract_index += 1
-	if CONTRACTS[contract_index % CONTRACTS.size()].level > level(): contract_index = 0
+	_next_contract()
 	# Later contracts take longer to come back: no endless coin tap in a big village.
 	contract_time = 30.0 + 6.0 * maxi(0, level() - 8)
 	notice = "Lieferung abgeschlossen: +%d Münzen, +%d Erfahrung." % [coins,q.xp]
+	return true
+
+func _next_contract() -> void:
+	contract_index += 1
+	if CONTRACTS[contract_index % CONTRACTS.size()].level > level(): contract_index = 0
+
+## Another delivery instead of this one. The wait is the same as after a
+## delivery in a small village, so nobody leafs through to the best one.
+func skip_contract() -> bool:
+	if contract_time > 0.001: notice = "Nächster Handelsauftrag in %d Sekunden." % ceili(contract_time); return false
+	var before := contract()
+	_next_contract()
+	if contract() == before: notice = "Weitere Lieferungen kommen mit einer höheren Dorfstufe."; return false
+	contract_time = 30.0
+	notice = "Andere Lieferung: %d %s." % [contract().amount, NAMES[contract().kind]]
 	return true
 
 func entrances(c: Vector2i) -> Array[Vector2i]:
@@ -662,14 +677,25 @@ func population() -> int:
 
 func check_quests() -> void:
 	_check_wish()
-	while quest < QUESTS.size():
-		var q: Dictionary = QUESTS[quest]
-		var n: int = quest_progress(q)
-		if n < q.goal or (q.has("extra") and count(q.extra) == 0): break
-		resources.muenzen += q.coins
-		xp += q.xp
-		notice = "Auftrag erfüllt: %s! +%d Münzen, +%d XP" % [q.title,q.coins,q.xp]
-		quest += 1
+	for i in late.duplicate():
+		if _pay_quest(QUESTS[i]): late.erase(i)
+	while quest < QUESTS.size() and _pay_quest(QUESTS[quest]): quest += 1
+
+func _pay_quest(q: Dictionary) -> bool:
+	if quest_progress(q) < q.goal or (q.has("extra") and count(q.extra) == 0): return false
+	resources.muenzen += q.coins
+	xp += q.xp
+	notice = "Auftrag erfüllt: %s! +%d Münzen, +%d XP" % [q.title,q.coins,q.xp]
+	return true
+
+## Puts the current quest off: the next one starts, this one stays open.
+func postpone_quest() -> bool:
+	if quest >= QUESTS.size(): return false
+	late.append(quest)
+	quest += 1
+	notice = "„%s“ ist zurückgestellt. Der Lohn kommt trotzdem, sobald es geschafft ist." % QUESTS[late[-1]].title
+	check_quests()
+	return true
 
 ## After the introduction there is always one village wish. It is made
 ## from goods the village has already produced and buildings it can build,
@@ -1099,7 +1125,7 @@ func serialize() -> Dictionary:
 		if b.has("stock"): row.stock = b.stock
 		if b.has("picked"): row.picked = b.picked
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self)}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1216,6 +1242,10 @@ func restore(data: Variant) -> bool:
 		var frac := float(xp % 100) / 100.0
 		xp = xp_for_level(old_level) + int(frac * (xp_for_level(old_level + 1) - xp_for_level(old_level)))
 	quest = int(data.quest)
+	late = []
+	if data.get("late") is Array:
+		for i in data.late:
+			if _number(i, 0, quest - 1) and not late.has(int(i)): late.append(int(i))
 	wish = {}
 	var saved_wish: Variant = data.get("wish", {})
 	if saved_wish is Dictionary and saved_wish.get("type", "") in ["build", "product", "deliver"] and _number(saved_wish.get("goal"), 0, 1000000000) and _number(saved_wish.get("coins"), 0, 1000000) and _number(saved_wish.get("xp"), 0, 1000000) and _number(saved_wish.get("start", 0), 0, 1000000000):
