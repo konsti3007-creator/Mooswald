@@ -57,6 +57,7 @@ func refresh(time: float) -> void:
 	if not world.game.show_doing and not b in ["schlaf", "frage"]: b = ""
 	var f: Dictionary = Favors.of(world.village(), r.id)
 	if not f.is_empty(): b = "anliegen_an" if f.taken else "anliegen"
+	if world.game.photo != null: b = ""
 	var item: String = r.get("item", "")
 	var tool: String = r.task.get("tool", "") if not r.task.is_empty() else ""
 	var winter: bool = world.season_w[3] > 0.5

@@ -63,6 +63,7 @@ func town():
 	v.xp = Model.xp_for_level(20)
 	v.quest = Model.QUESTS.size()
 	for a in Content.ACHIEVEMENTS: v.achievements[a.key] = 0
+	v.remove(v.centre(), false)
 	v.insert(Vector2i(5, 13), "Lager")
 	v.insert(Vector2i(8, 13), "Rathaus")
 	v.insert(Vector2i(12, 14), "Haus")

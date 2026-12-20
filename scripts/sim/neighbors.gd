@@ -40,8 +40,13 @@ static func build(m, key: String, home) -> void:
 	m.elapsed = home.elapsed
 	m.last_day = int(home.elapsed / 240.0)
 	var mid: Vector2i = plan.at
-	# A crossroads, longer with every level of friendship.
-	var reach := 6 + friends
+	# A round way leads about the middle of the village; from there a crossroads,
+	# longer with every level of friendship.
+	m.insert(mid, plan.centre)
+	for y in range(-1, 3):
+		for x in range(-1, 3):
+			if m.can_place(mid + Vector2i(x, y), "Weg"): m.insert(mid + Vector2i(x, y), "Weg")
+	var reach := 7 + friends
 	for i in range(-reach, reach + 1):
 		for c in [mid + Vector2i(i, 0), mid + Vector2i(0, i)]:
 			if m.can_place(c, "Weg"): m.insert(c, "Weg")

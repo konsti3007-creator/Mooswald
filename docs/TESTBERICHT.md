@@ -172,3 +172,7 @@ Tiere von hinten, gemalte Traglasten, eigene Bewegungen, Tümpel und Hänge, Sam
 Alle 21 Tests ohne Fehler, neu dabei `projekte_test` (135 Prüfungen: Aufträge verschieben, Bauplätze, große Bestellungen, Einkauf, Rang, alle sechs Gastdörfer bei wenig und viel Freundschaft). `auswahl_test` (3035) prüft, dass ein Klick auf den Hügeln das gezeichnete Feld trifft und kein Hang sich überdeckt; `runtime` prüft Gespräch, Speichern und Heimkehr beim Besuch. `display.gd` ohne Fehler; es erwartete bisher noch den alten Vollbildmodus. Leistung: 30,34 ms je Spielsekunde bei 729 Gebäuden und 169 Waldlingen (Budget 82,5 ms). Die Kopie des Spielstands des Besitzers (Stufe 31) lädt.
 
 Bildprüfung: `tests/qa_nachbarn.gd`, `qa_huegel.gd`, `qa_projekte.gd`, `qa_besitzer.gd`. Nicht geprüft: Bildrate, Spielspaß und Balance durch Menschen.
+
+## Dorfmitte und Fotomodus (20. Dezember 2026)
+
+Neu `mitte_test` (53 Prüfungen: Linde, Ausruhen, Treffpunkt, Wahrzeichen und Weg in allen sechs Nachbardörfern, Fotomodus mit Rückkehr und freien Dateinamen). Bildprüfung `tests/qa_mitte.gd`: alle Jahreszeiten, Nacht, sechs Nachbardörfer bei Tag und Nacht, gespeichertes Foto ohne Leiste und Symbole.

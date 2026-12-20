@@ -14,6 +14,13 @@ HOUSES.update({"Haus": "Hell_probe_d_1", "Haus_2": "Hell_probe_f_1"})
 # Landmarks of the large projects and their building site (bildplan.tsv, section 27).
 HOUSES.update({"Dorfbrunnen": "Projekt_brunnen_1", "Markthalle": "Projekt_markthalle_1", "Handelstor": "Projekt_torbogen_1",
                "Uhrturm": "Projekt_uhrturm_1", "Denkmal": "Projekt_denkmal_1", "Baustelle": "Projekt_baustelle_3"})
+# Village centres (section 28). The linden changes its leaves with the seasons.
+HOUSES.update({"Dorflinde": "Mitte_linde_2", "Dorflinde_fruehling": "Mitte_linde_2", "Dorflinde_herbst": "Mitte_linde_2",
+               "MitteHafen": "Mitte_hafen_1", "MitteBerg": "Mitte_berg_1", "MitteObst": "Mitte_obst_1",
+               "MitteMarkt": "Mitte_markt_1", "MitteMoor": "Mitte_moor_1", "MitteAlm": "Mitte_alm_1"})
+LEAVES = {"Dorflinde_fruehling": [.95, 1.3, .55], "Dorflinde_herbst": [1.6, .95, .22]}
+LANTERNS = [(90, 187, 8, 10, 1), (98, 163, 8, 9, 1), (116, 175, 10, 12, 1), (139, 183, 7, 9, 1), (136, 201, 5, 7, 1), (156, 146, 9, 11, 1), (215, 139, 5, 6, 1), (237, 183, 9, 10, 1),
+            (261, 186, 8, 10, 1), (270, 170, 8, 9, 1), (283, 148, 7, 8, 1), (175, 220, 7, 12, 1), (209, 226, 8, 12, 1)]
 # What shines at night, in pixels of the finished picture: centre x, y, half sizes;
 # a fifth number marks fires and open shops, which keep their own colours.
 WINDOWS = {
@@ -74,6 +81,12 @@ WINDOWS = {
     "Uhrturm": [(173, 163, 20, 22, 1), (222, 160, 10, 21, 1), (175, 229, 8, 12)],
     "Markthalle": [(165, 258, 72, 24, 1), (262, 262, 46, 20, 1), (272, 181, 7, 11)],
     "Handelstor": [(112, 190, 7, 10), (257, 197, 8, 12), (92, 178, 5, 8)],
+    "MitteHafen": [(190, 68, 34, 20, 1)],
+    "MitteBerg": [(100, 240, 9, 12, 1), (186, 254, 9, 12, 1), (168, 85, 10, 13, 1), (200, 104, 8, 13, 1), (221, 108, 12, 24, 1), (238, 124, 14, 24, 1),
+                  (154, 132, 12, 20, 1), (232, 190, 8, 11, 1), (266, 220, 14, 28, 1), (184, 277, 7, 11, 1)],
+    "MitteMarkt": [(191, 205, 46, 34, 1), (110, 200, 20, 26, 1), (270, 200, 24, 28, 1)],
+    "MitteMoor": [(190, 157, 8, 13), (131, 187, 6, 10), (130, 232, 7, 11, 1), (261, 156, 9, 12, 1), (190, 60, 130, 62, 1), (190, 116, 115, 16, 1), (265, 225, 26, 24, 1)],
+    "MitteAlm": [(178, 165, 30, 30, 1)],
     "Denkmal": [(105, 224, 8, 13), (258, 252, 10, 15), (277, 226, 8, 12)],
     "Weberei": [(112, 140, 7, 11), (195, 140, 10, 13), (257, 145, 9, 10), (256, 205, 9, 10), (297, 203, 8, 10), (137, 195, 6, 8)],
 }
@@ -102,12 +115,19 @@ def save(rgb, alpha, path):
 for target, name in HOUSES.items():
     if not os.path.exists(os.path.join(src, name + ".png")): continue
     out, pic = place(name, (384, 384), 305, 340, 346)
-    out.save("assets/painted/haus/%s.png" % target)
     data = np.array(out).astype(float); rgb = data[..., :3] / 255
+    if target in LEAVES:
+        hue, sat, _ = hsv(rgb)
+        leaf = N.gaussian_filter((((hue > 60) & (hue < 160) & (sat > .3)) * 1.0), .8) * np.clip((.62 - np.arange(384) / 384) * 14, 0, 1)[:, None]
+        rgb = rgb * (1 - leaf[..., None]) + np.clip(rgb.mean(2, keepdims=True) * 1.5 * np.array(LEAVES[target]), 0, 1) * leaf[..., None]
+    # Houses are drawn darker in the game, trees are not.
+    if target.startswith("Dorflinde") or target == "MitteObst": rgb = np.clip(rgb * 1.28, 0, 1)
+    save(rgb, data[..., 3], "assets/painted/haus/%s.png" % target)
     val = rgb.max(2)
     night = rgb * np.array([.72, .78, .95])
     yy, xx = np.mgrid[0:384, 0:384]
     glow = np.zeros_like(val)
+    if target.startswith("Dorflinde"): WINDOWS[target] = LANTERNS
     for x, y, rx, ry, *fire in WINDOWS.get(target, []):
         spot = np.clip((1.12 - np.hypot((xx - x) / rx, (yy - y) / ry)) * 5, 0, 1)
         if fire:

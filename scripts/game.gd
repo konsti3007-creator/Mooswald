@@ -10,6 +10,7 @@ const Look = preload("res://scripts/ui/look.gd")
 const ForestMap = preload("res://scripts/ui/forest_map.gd")
 const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const PeopleList = preload("res://scripts/ui/people_list.gd")
+const PhotoMode = preload("res://scripts/ui/photo_mode.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
@@ -137,6 +138,7 @@ var last_notice := ""
 var ui_layer: CanvasLayer
 var mini_button: Button
 var minigame: Control
+var photo: CanvasLayer       # open while the player takes pictures
 var trees: Array = []  # tree picture per season (spring, summer, autumn, winter)
 var tree_unripe: Array = []  # per sort: small green fruit, or null
 var tree_fruits: Array = []  # per sort: the ripe fruit to draw over any season, or null
@@ -215,6 +217,11 @@ func _ready() -> void:
 				art[key] = load("res://assets/painted/haus/%s.png" % key)
 				if ResourceLoader.exists("res://assets/painted/haus/nacht/%s.png" % key): night_art[key] = load("res://assets/painted/haus/nacht/%s.png" % key)
 				looks[kind].append(key)
+	for season in Content.TREE_SEASONS:
+		var leaves := "res://assets/painted/haus/Dorflinde_%s.png" % season
+		if not ResourceLoader.exists(leaves): continue
+		art["Dorflinde_" + season] = load(leaves)
+		night_art["Dorflinde_" + season] = load("res://assets/painted/haus/nacht/Dorflinde_%s.png" % season)
 	for kind in Model.SPECIAL_HOUSES:
 		if not art.has(kind): art[kind] = art.Haus
 	# Placeholder pictures until own paintings exist (marked by their sign).
@@ -607,7 +614,7 @@ func _setup_ui() -> void:
 	var menu_box := VBoxContainer.new()
 	menu_box.add_theme_constant_override("separation", 8)
 	quit_dialog.add_child(menu_box)
-	for entry in [["Jetzt speichern (F5)", _save], ["Optionen", func(): _popup(options, Vector2i(540,560))], ["Hilfe", func(): _popup(tips, Vector2i(720,620))]]:
+	for entry in [["Jetzt speichern (F5)", _save], ["Foto machen (F12)", _open_photo], ["Optionen", func(): _popup(options, Vector2i(540,560))], ["Hilfe", func(): _popup(tips, Vector2i(720,620))]]:
 		var entry_button := _button(entry[0], menu_box, func(): quit_dialog.hide(); entry[1].call(); _update_ui())
 		entry_button.custom_minimum_size = Vector2(360, 44)
 	_label("Beim Beenden wird dein Dorf automatisch gespeichert.", menu_box, 13)
@@ -619,7 +626,7 @@ func _setup_ui() -> void:
 	Look.dress(tips, ui_theme)
 	tips.title = "Willkommen in Mooswinkel"
 	tips.ok_button_text = "Los geht's"
-	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Leere Beete ruft der nächste\nfreie Waldling zum Säen, gegossen wird auch. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. \nERNTEN ist deine Aufgabe: Reifes anklicken oder mit gedrückter Maus darüberziehen.\nAlles wächst weiter, auch wenn das Spiel geschlossen ist. Reifes bleibt so lange frisch,\nwie es zum Wachsen brauchte (mindestens 10 Minuten), danach gibt es halben Ertrag,\nund am Ende verwelkt das Beet oder das Obst fällt ab.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Ab Dorfstufe 14 und 20 gibt es Meisterausbauten\n(Stufe 4 und 5) mit Ziegeln, Glas und Werkzeug. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDie WALDKARTE (K) zeigt die Nachbarn: besuchen, einkaufen und Großbestellungen abgeben.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11"
+	var tips_text := "Baue dein eigenes kleines Walddorf – ganz ohne Echtgeld.\n\nDEINE WALDLINGE arbeiten selbst: Holzfäller gehen von der Forsthütte zu den Bäumen,\nfällen sie Schlag für Schlag und tragen das Holz zurück. Kieselsammler holen Stein\nvon Findlingen. Leere Beete ruft der nächste\nfreie Waldling zum Säen, gegossen wird auch. Werkstätten brauchen einen Waldling, der Rohstoffe holt\nund dort arbeitet. Gefällte Bäume wachsen nach; Förster pflanzen neue.\n\nBAUEN: Kategorie und Motiv links wählen, dann in die Welt klicken.\nGrüne Vorschau: frei und bezahlbar. Waldwege zieht man mit gedrückter Maustaste.\nINFO: Gebäude oder Waldlinge anklicken. \nERNTEN ist deine Aufgabe: Reifes anklicken oder mit gedrückter Maus darüberziehen.\nAlles wächst weiter, auch wenn das Spiel geschlossen ist. Reifes bleibt so lange frisch,\nwie es zum Wachsen brauchte (mindestens 10 Minuten), danach gibt es halben Ertrag,\nund am Ende verwelkt das Beet oder das Obst fällt ab.\nSymbole über Gebäuden: ? kein Arbeiter · … wartet auf Waren · II pausiert · ! kein Weg.\n\nMehr Häuser = mehr Waldlinge. Jede Ausbaustufe einer Werkstatt schafft einen\nweiteren Arbeitsplatz. Ab Dorfstufe 14 und 20 gibt es Meisterausbauten\n(Stufe 4 und 5) mit Ziegeln, Glas und Werkzeug. Waldlinge brauchen Nahrung, sonst werden sie langsamer.\nDer Waldspaziergang hilft jederzeit aus einer Flaute.\n\nSPÄTER kommen Bergbau, Forschung, Rathaus und Handel mit Nachbardörfern dazu.\nDie WALDKARTE (K) zeigt die Nachbarn: besuchen, einkaufen und Großbestellungen abgeben.\nDas DORFBUCH (Knopf oben oder Taste B) erklärt jedes System; „Zeig mir, wie“ im\nReiter Aufträge hilft beim nächsten Schritt.\n\nPause: Leertaste · Zoom: Mausrad · Kamera: WASD · Speichern: F5 · Vollbild: F11 · Foto: F12"
 	var tips_scroll := ScrollContainer.new()
 	tips_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tips.add_child(tips_scroll)
@@ -966,6 +973,7 @@ func _describe(kind: String) -> String:
 		"Forsthaus": text += "\nHolzfäller fällen Bäume im Umkreis von 8 Feldern und pflanzen nach. 8 Holz pro Gang."
 		"Steinbruch": text += "\nSammelt Stein an Findlingen in der Nähe, sonst am eigenen Fels."
 		"Wildbaum": text += "\nWächst zu einem Baum heran, den Holzfäller ernten können."
+		"Dorflinde": text += "\nDie Mitte deines Dorfes. Waldlinge treffen sich hier, und wer höchstens %d Felder entfernt wohnt, ist ein Viertel schneller ausgeruht. Die Linde wächst mit dem Dorfrang und lässt sich jederzeit versetzen." % int(Model.CENTRE_RADIUS)
 		"Eselstall": text += "\nGehege 3 × 3 mit Eseln. Solange eine Eselweide steht, gehen Waldlinge mit Last so schnell wie ohne."
 		"Kristalllaterne": text += "\nEine Laterne aus Glas und einem Edelstein. Leuchtet nachts."
 		"Dorfbrunnen", "Markthalle", "Handelstor", "Uhrturm", "Denkmal":
@@ -1728,7 +1736,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"):
 			minigame.close()
 		return
-	if home != null and _visit_input(event): return
+	if photo != null:
+		if photo.handle(event): return
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F12:
+		_open_photo()
+		return
+	elif home != null and _visit_input(event): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and not drawer_open and moving.x < 0 and mode == "Info": _open_menu()
 		elif event.keycode == KEY_ESCAPE:
@@ -1863,7 +1876,7 @@ func sign_text(c: Vector2i, named: bool) -> String:
 func _update_hover() -> void:
 	hover_cell = Vector2i(-1, -1)
 	hover_resident = -1
-	if minigame != null or get_viewport().gui_get_hovered_control() != null: return
+	if minigame != null or photo != null or get_viewport().gui_get_hovered_control() != null: return
 	var at := get_global_mouse_position()
 	if mode == "Info":
 		hover_resident = world.resident_at(at)
@@ -1907,6 +1920,9 @@ func _sweep(to: Vector2) -> void:
 ## Picture of one building: its id picks the version, so it stays the same
 ## after moving, saving and loading.
 func look(kind: String, id: int) -> String:
+	if kind == "Dorflinde":
+		var leaves: String = "Dorflinde_" + Content.TREE_SEASONS[village.season()]
+		return leaves if art.has(leaves) else kind
 	var keys: Array = looks.get(kind, [kind])
 	return keys[posmod(id, keys.size())]
 
@@ -1919,7 +1935,7 @@ func _inspect(c: Vector2i) -> void:
 func _process(delta: float) -> void:
 	hover = world_cell(get_global_mouse_position())
 	_update_hover()
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): dragging = false
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and (photo == null or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)): dragging = false
 	var direction := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	if direction != Vector2.ZERO: following = false
 	if following and world.resident_nodes.has(inspected_resident): camera.position = camera.position.lerp(world.resident_nodes[inspected_resident].position, 1.0 - exp(-delta * 6.0))
@@ -2009,6 +2025,7 @@ func _load(manual: bool) -> bool:
 			village.notice = "Gespeichertes Dorf geladen." if path == SAVE else "Sicherung geladen: Der Hauptspielstand war beschädigt."
 			if old_version < Model.SCHEMA:
 				village.notice = "Dorf aus einer früheren Fassung übernommen. Neu: Waldlinge fällen Bäume, sammeln Stein und arbeiten in den Werkstätten."
+			if village.centre().x < 0: village.notice = "Neu: Die Dorflinde wird die Mitte deines Dorfes. Sie kostet nichts und steht im Baumenü unter Gemeinde."
 			_welcome_back(data.get("saved_at"))
 			inspected = Vector2i(-1,-1)
 			inspected_resident = -1
@@ -2138,6 +2155,12 @@ func _popup(dialog: Window, wanted: Vector2i) -> void:
 func _open_menu() -> void:
 	_popup(quit_dialog, Vector2i(400, 0))
 
+func _open_photo() -> void:
+	if minigame != null or photo != null: return
+	photo = PhotoMode.new()
+	add_child(photo)
+	photo.setup(self)
+
 func _is_fullscreen() -> bool:
 	return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
 
@@ -2241,6 +2264,7 @@ func _show_village(own: bool) -> void:
 	drawer.visible = false
 	world.selected_resident = -1
 	for panel in main_panels: panel.visible = own and panels_visible
+	drawer.visible = own and panels_visible and drawer_open
 	layout_panels.visit.visible = not own
 	world.rebuild()
 

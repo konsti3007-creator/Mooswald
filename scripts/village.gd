@@ -15,6 +15,7 @@ const NAMES := Content.NAMES
 const SIZE := Vector2i(52, 40)
 ## Land areas bought one after another: first clearing, east, south, hills, moor.
 const AREAS := Content.AREAS
+const CENTRE_RADIUS := 7.0
 const DIRS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const INITIAL := Content.INITIAL
 const SCHEMA := 11
@@ -194,15 +195,27 @@ func capacity(k: String) -> int:
 var _cache_rev := -1
 var _cache_storage := BASE_STORAGE
 var _cache_special: Dictionary = {}
+var _cache_centre := Vector2i(-1, -1)
 func _refresh_cache() -> void:
 	if _cache_rev == revision: return
 	_cache_rev = revision
 	_cache_storage = BASE_STORAGE
 	_cache_special = {}
-	for b in buildings.values():
+	_cache_centre = Vector2i(-1, -1)
+	for c in buildings:
+		var b: Dictionary = buildings[c]
 		var d: Dictionary = DEFS[b.type]
+		if d.has("centre"): _cache_centre = c
 		if d.has("storage"): _cache_storage += int(d.storage) * int(b.tier)
 		if d.has("special"): _cache_special[d.special] = true
+
+## Where the village meets (the linden, or the landmark of a neighbour); (-1,-1) without one.
+func centre() -> Vector2i:
+	_refresh_cache()
+	return _cache_centre
+
+func near_centre(c: Vector2i) -> bool:
+	return centre().x >= 0 and Vector2(c).distance_to(Vector2(centre())) <= CENTRE_RADIUS
 
 func has_space(k: String, amount := 1) -> bool:
 	return int(resources.get(k, 0)) + amount <= capacity(k) or k in UNCAPPED
@@ -234,6 +247,7 @@ func placement_issue(c: Vector2i, kind: String) -> String:
 	if not DEFS.has(kind): return "Unbekannt."
 	if level() < DEFS[kind].level: return "Ab Dorfstufe %d." % DEFS[kind].level
 	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0: return "Gibt es nur einmal im Dorf."
+	if DEFS[kind].category == "Nachbarn": return "Steht nur bei den Nachbarn."
 	if DEFS[kind].has("gift") and gifts <= 0: return "Ein Geschenk von Waldlingen mit fünf Herzen."
 	if DEFS[kind].has("book") and not Progress.page_done(self, DEFS[kind].book): return "Geschenk des Sammelbuchs: Seite „%s“ vollständig machen." % Content.BOOK_PAGES[DEFS[kind].book].label
 	if DEFS[kind].has("project") and Projects.issue(self, DEFS[kind].project) != "": return Projects.issue(self, DEFS[kind].project)
@@ -1093,6 +1107,7 @@ func seed() -> void:
 	insert(Vector2i(14,11),"Feld", 0.0)
 	buildings[Vector2i(14,11)].sown = false
 	insert(Vector2i(9,10),"Blumenbeet")
+	insert(Vector2i(12,13),"Dorflinde")
 	add_wilderness(true)
 
 ## Natural trees and boulders. `everywhere` places all fixed positions (new

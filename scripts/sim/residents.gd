@@ -589,7 +589,8 @@ static func _job_idle(v, r: Dictionary) -> void:
 			break
 	if crowded: roll = 0.0
 	if roll < 0.35 and home.x >= 0:
-		# Short stroll to a free spot near home.
+		# Short stroll to a free spot near home, often to the middle of the village.
+		if v.centre().x >= 0 and _rand(r, v, 6.3) < 0.5: home = v.centre()
 		for attempt in range(6):
 			var c := home + Vector2i(int(_rand(r, v, attempt * 1.7) * 7.0) - 3, int(_rand(r, v, attempt * 2.9 + 1.0) * 7.0) - 2)
 			var key := "c%d,%d" % [c.x, c.y]
@@ -781,7 +782,7 @@ static func _free_in(v, r: Dictionary) -> float:
 			time += _path_time(v, r, r.path) if now and not r.path.is_empty() else at.distance_to(goal) / 0.65
 			at = goal
 		elif name == "idle": time += maxf(0.0, t.get("time", 3.0) - (r.at if now else 0.0))
-		elif name == "rest": time += maxf(0.0, REST_TIME - (r.at if now else 0.0))
+		elif name == "rest": time += maxf(0.0, _rest_time(v, r) - (r.at if now else 0.0))
 		elif name == "work":
 			var b: Dictionary = v.building_by_id(t.target)
 			if b.is_empty() or v.input_of(b.type).is_empty(): return INF
@@ -943,6 +944,9 @@ static func _focus(v, r: Dictionary) -> Vector2:
 	var size: Vector2i = v.DEFS[v.buildings[a].type].size
 	return Vector2(a) + Vector2(size - Vector2i.ONE) * 0.5
 
+static func _rest_time(v, r: Dictionary) -> float:
+	return REST_TIME * (0.5 if v.has_special("kraeuter") else 1.0) * (0.75 if v.near_centre(v.anchor_of(r.home)) else 1.0)
+
 static func _action(v, r: Dictionary, name: String, dt: float) -> void:
 	var t: Dictionary = r.task
 	# Stand still and turn to face the work before the action starts.
@@ -962,7 +966,7 @@ static func _action(v, r: Dictionary, name: String, dt: float) -> void:
 		return
 	if name == "rest":
 		r.at += dt
-		var rest_time := REST_TIME * (0.5 if v.has_special("kraeuter") else 1.0)
+		var rest_time := _rest_time(v, r)
 		r.energy = minf(1.0, r.energy + dt / rest_time)
 		if r.at >= rest_time: t.step += 1; _begin_step(v, r)
 		return

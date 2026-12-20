@@ -2,6 +2,10 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Dorflinde als Dorfmitte**: Neue Dörfer beginnen rund um eine uralte Linde mit Laternen, Bänken und runder Steinplatte. In bestehenden Dörfern steht sie kostenlos im Baumenü unter Gemeinde und lässt sich versetzen. Waldlinge treffen sich dort in freien Minuten, und wer höchstens sieben Felder entfernt wohnt, ist ein Viertel schneller ausgeruht. Sie grünt, wird golden, trägt Schnee, leuchtet nachts und wächst mit dem Dorfrang.
+- **Jedes Nachbardorf hat eine eigene Mitte** mit Rundweg: Leuchtturm in Schilfhafen, Singender Fels in Steinklamm, alter Apfelbaum in Rebenau, Marktpavillon in Eichenfurt, großer Leuchtpilz im Nebelmoor, Almglocke auf der Hochalm.
+- **Fotomodus** (F12 oder im Menü): Oberfläche, Schilder, Symbole und Umrisse verschwinden, Karte schieben und zoomen geht weiter. „Bild speichern“ legt ein Bild in den Ordner Bilder/Mooswinkel, ohne je eines zu überschreiben. Geht auch beim Besuch.
+- **Behoben**: Nach der Heimkehr aus einem Nachbardorf ging das Baumenü von selbst auf.
 - **Nachbardörfer zum Besuchen**: Die Waldkarte (Knopf oben oder Taste K) zeigt alle sechs Nachbardörfer. Ein Klick bringt dich hin: Jedes Dorf hat eigene Häuser, eigene Landschaft, ein Dorfoberhaupt und Waldlinge, die arbeiten und auf Anklicken etwas erzählen. Je besser die Freundschaft, desto größer das Dorf. Beim Besuch lassen sich Waren der Nachbarn kaufen. Zu Hause geht die Arbeit solange weiter.
 - **Große Bestellungen** (ab Stufe 8): Nachbardörfer bitten um große Mengen, zum Beispiel 125 Brot für ein Fest, und geben acht Dorftage Zeit. Geliefert wird in Teilen, jede Lieferung wird sofort bezahlt; ist alles da, gibt es Münzen und Freundschaft dazu.
 - **Dorfrang**: Weiler, Dorf, Marktflecken, Waldstadt. Der Rang hängt an Einwohnern, Forschung, Wahrzeichen und Freundschaften; jeder Rang vergrößert das Lager. Stand und nächste Bedingungen stehen in der Chronik.

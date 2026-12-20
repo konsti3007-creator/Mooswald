@@ -1,6 +1,6 @@
 # Plan: Lebendiges Dorf
 
-Stand: 20. Dezember 2026. Geplant, noch nicht gebaut. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
+Stand: 20. Dezember 2026. Gebaut: L0 Dorfmitte, L1 Fotomodus. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
 
 **Zeitmaß:** Ein Dorftag dauert bei einfachem Tempo 4 Minuten, eine Jahreszeit 3 Dorftage (12 Minuten), ein Dorfjahr 12 Dorftage (48 Minuten). Alle Fristen unten rechnen damit.
 
@@ -8,6 +8,7 @@ Stand: 20. Dezember 2026. Geplant, noch nicht gebaut. Auftrag des Besitzers: leb
 
 | Stufe | Inhalt | Warum an dieser Stelle | Neue Bilder |
 | --- | --- | --- | --- |
+| L0 | Dorfmitte: Linde im eigenen Dorf, ein Wahrzeichen in jedem Nachbardorf | Nachträglicher Wunsch des Besitzers; wird Festplatz für L3 | 7 |
 | L1 | Fotomodus | Klein, unabhängig, sofort nützlich (auch für Prüfbilder) | 0 |
 | L2 | Wetter mit Wirkung | Liefert „alle gehen nach Hause“, das die Familien später brauchen | 2 |
 | L3 | Feste je Jahreszeit | Braucht das Wetter (kein Gewitter am Festtag); liefert „alle kommen zum Platz“ | 8 |
@@ -75,7 +76,7 @@ Jede Stufe wird einzeln gebaut, getestet, gesichert und hochgeladen. Nach L3 ist
 | Erntedank | 3 verschiedene Feldsorten, je 15 | Kürbisse, Garben, Erntekrone | lange Tafel am Platz | 25 % mehr Ertrag von Hand | Erntewagen |
 | Lichterfest | 10 Holzkohle und 10 Honig (Kerzen) | Kerzen in allen Fenstern, Lichterbaum | Lichterzug durchs Dorf bei Nacht | halber Nahrungsbedarf | Schneelaterne |
 
-- **Festplatz:** Das Spiel nimmt den schönsten vorhandenen Ort in dieser Reihenfolge: Dorfbrunnen, Rathaus, Brunnen, Dorfmitte. Das Festsymbol steht auf einem freien Feld daneben und verschwindet nach dem Fest. Der Spieler muss nichts bauen.
+- **Festplatz:** Das Spiel nimmt den schönsten vorhandenen Ort in dieser Reihenfolge: Dorflinde, Dorfbrunnen, Rathaus, Brunnen, sonst das älteste Haus. Das Festsymbol steht auf einem freien Feld daneben und verschwindet nach dem Fest. Der Spieler muss nichts bauen.
 - **Am Abend** (18 bis 22 Uhr) kommen alle Waldlinge, die einen Weg haben, zum Platz, stehen im Kreis, tanzen oder setzen sich. Nachts gehen sie heim.
 - Die Deko gibt es je Fest einmal als Geschenk, danach im Baumenü. Im Sammelbuch kommt die Seite „Festjahr“ dazu.
 - Die Zufallsereignisse „Frühlingsfest“ und „Erntefest“ entfallen, weil es sie jetzt richtig gibt. Das bezahlte Dorffest und das Minispiel „Dorffest planen“ bleiben. Wer dort am Festtag drei Sterne holt, macht das Fest ebenfalls groß.

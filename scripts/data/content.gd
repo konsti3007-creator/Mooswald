@@ -9,7 +9,7 @@ const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, 
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
-const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal"]
+const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal","Dorflinde","MitteHafen","MitteBerg","MitteObst","MitteMarkt","MitteMoor","MitteAlm"]
 
 const DEFS := {
 	# Enchanted decorations with their own pictures ("file" in assets/painted/natur); "glow" lights up at night.
@@ -29,6 +29,15 @@ const DEFS := {
 	"Handelstor":{"label":"Tor der Handelsstraße", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":8, "unique":true, "project":"handelsstrasse"},
 	"Uhrturm":{"label":"Uhrturm", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":8, "unique":true, "project":"uhrturm", "scale":1.35},
 	"Denkmal":{"label":"Denkmal der Waldlinge", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":8, "unique":true, "project":"denkmal"},
+	# The middle of a village ("centre"). Woodlings meet there and rest better near it;
+	# the other six belong to the neighbours and cannot be built.
+	"Dorflinde":{"label":"Dorflinde", "category":"Gemeinde", "size":Vector2i(2,2), "cost":{}, "level":1, "unique":true, "centre":true, "scale":1.4},
+	"MitteHafen":{"label":"Leuchtturm von Schilfhafen", "category":"Nachbarn", "size":Vector2i(2,2), "cost":{}, "level":1, "unique":true, "centre":true, "scale":1.25},
+	"MitteBerg":{"light":Color(0.55, 0.6, 1.0), "label":"Singender Fels", "category":"Nachbarn", "size":Vector2i(2,2), "cost":{}, "level":1, "unique":true, "centre":true, "scale":1.25},
+	"MitteObst":{"label":"Alter Apfelbaum", "category":"Nachbarn", "size":Vector2i(2,2), "cost":{}, "level":1, "unique":true, "centre":true, "scale":1.5},
+	"MitteMarkt":{"label":"Marktpavillon", "category":"Nachbarn", "size":Vector2i(2,2), "cost":{}, "level":1, "unique":true, "centre":true, "scale":1.25},
+	"MitteMoor":{"light":Color(0.35, 0.7, 1.0), "label":"Großer Leuchtpilz", "category":"Nachbarn", "size":Vector2i(2,2), "cost":{}, "level":1, "unique":true, "centre":true, "scale":1.25},
+	"MitteAlm":{"label":"Almglocke", "category":"Nachbarn", "size":Vector2i(2,2), "cost":{}, "level":1, "unique":true, "centre":true, "scale":1.25},
 	"HausAngler":{"label":"Pfahlhaus der Anglerin", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":16,"stein":10,"muenzen":90}, "level":4, "special":"angel"},
 	"HausHirte":{"label":"Hirtenkate", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":18,"stein":10,"muenzen":110}, "level":6, "special":"hirte"},
 	"HausGelehrt":{"label":"Studierstube des Gelehrten", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":20,"ziegel":12,"muenzen":180}, "level":9, "special":"wissen"},
@@ -398,22 +407,22 @@ const NEIGHBORS := [
 ## there. The first BASE entries always stand, two more come with every level
 ## of friendship.
 const NEIGHBOR_VILLAGES := {
-	"schilfhafen": {"at": Vector2i(20, 13), "land": 2, "water": 0, "map": Vector2(0.24, 0.28), "elder": "HausAngler", "elder_name": "Wellmut", "crop": "kohl",
+	"schilfhafen": {"centre": "MitteHafen", "at": Vector2i(20, 13), "land": 2, "water": 0, "map": Vector2(0.24, 0.28), "elder": "HausAngler", "elder_name": "Wellmut", "crop": "kohl",
 		"houses": ["HausAngler", "Angler", "Haus", "Raeucherei", "Haus", "Angler", "Haus", "Lager", "Gasthaus", "Haus", "Weberei", "Angler", "Haus", "Huehnerhof", "Brunnen", "Haus", "Handelstor", "Haus"],
 		"talk": ["Heute beißen sie gut, hörst du das Plätschern?", "Bei uns riecht es immer ein bisschen nach Rauch und Schilf.", "Brot aus Mooswinkel! Das gibt es hier nur an Festtagen.", "Wer am Wasser wohnt, braucht keine Uhr. Der Nebel sagt, wie spät es ist."]},
-	"steinklamm": {"at": Vector2i(45, 19), "land": 3, "water": -1, "map": Vector2(0.64, 0.25), "elder": "HausBerg", "elder_name": "Grantel", "crop": "kartoffeln",
+	"steinklamm": {"centre": "MitteBerg", "at": Vector2i(45, 19), "land": 3, "water": -1, "map": Vector2(0.64, 0.25), "elder": "HausBerg", "elder_name": "Grantel", "crop": "kartoffeln",
 		"houses": ["HausBerg", "Bergwerk", "Haus", "Schmelze", "Haus", "Steinbruch", "Haus", "Schmiede", "Lager", "Haus", "Bergwerk", "Gasthaus", "Haus", "Koehlerei", "Kristall", "Haus", "Uhrturm", "Haus"],
 		"talk": ["Horch! Der Berg singt, wenn man still ist.", "Ein Stück Käse im Stollen ist mehr wert als Gold.", "Pass auf deine Füße auf, hier ist alles Stein.", "Mein Großvater hat den ersten Stollen gegraben. Mit einem Löffel, sagt er."]},
-	"rebenau": {"at": Vector2i(15, 17), "land": 2, "water": -1, "map": Vector2(0.36, 0.76), "elder": "HausGarten", "elder_name": "Mirabella", "crop": "sonnenblumen",
+	"rebenau": {"centre": "MitteObst", "at": Vector2i(15, 17), "land": 2, "water": -1, "map": Vector2(0.36, 0.76), "elder": "HausGarten", "elder_name": "Mirabella", "crop": "sonnenblumen",
 		"houses": ["HausGarten", "Kirschbaum", "Haus", "Mosterei", "Apfelbaum", "Haus", "Pflaumenbaum", "Kochhaus", "Haus", "Imkerei", "Kirschbaum", "Haus", "Apfelbaum", "Gasthaus", "Haus", "Pflaumenbaum", "Dorfbrunnen", "Haus"],
 		"talk": ["Nimm dir ruhig eine Kirsche, wir zählen nicht nach.", "Unter dem Apfelbaum schläft es sich am besten.", "Die Bienen kennen hier jeden beim Namen.", "Glas aus Mooswinkel ist so klar wie unser Saft."]},
-	"eichenfurt": {"at": Vector2i(17, 15), "land": 2, "water": 0, "map": Vector2(0.80, 0.80), "elder": "HausHandel", "elder_name": "Talerine", "crop": "korn",
+	"eichenfurt": {"centre": "MitteMarkt", "at": Vector2i(17, 15), "land": 2, "water": 0, "map": Vector2(0.80, 0.80), "elder": "HausHandel", "elder_name": "Talerine", "crop": "korn",
 		"houses": ["HausHandel", "Kontor", "Haus", "Markthalle", "Haus", "Rathaus", "Haus", "Goldschmiede", "Haus", "Gasthaus", "Haus", "Schule", "Haus", "Brunnen", "Uhrturm", "Haus", "Bibliothek", "Haus"],
 		"talk": ["Alles hat seinen Preis, nur ein Lächeln nicht.", "Am Markttag hörst du dein eigenes Wort nicht.", "Schmuck aus Mooswinkel? Davon träumt die halbe Stadt.", "Ich wollte nur kurz einkaufen. Das war vorgestern."]},
-	"nebelmoor": {"at": Vector2i(15, 34), "land": 4, "water": -1, "map": Vector2(0.15, 0.60), "elder": "HausKraeuter", "elder_name": "Nebula", "crop": "kraeuter",
+	"nebelmoor": {"centre": "MitteMoor", "at": Vector2i(15, 34), "land": 4, "water": -1, "map": Vector2(0.15, 0.60), "elder": "HausKraeuter", "elder_name": "Nebula", "crop": "kraeuter",
 		"houses": ["HausKraeuter", "Koehlerei", "Haus", "Forsthaus", "Haus", "Lehmgrube", "Leuchtpilze", "Toepferei", "Haus", "Laternenpilz", "Haus", "Muehle", "Leuchtpilze", "Haus", "Gasthaus", "Laternenpilz", "Denkmal", "Haus"],
 		"talk": ["Bleib auf dem Weg, dann bleiben die Schuhe trocken.", "Nachts leuchten die Pilze. Wir brauchen kaum Laternen.", "Das Moor vergisst nichts. Meinen Hut hat es auch noch.", "Holz ist bei uns immer nass. Gut, dass es euch gibt."]},
-	"hochalm": {"at": Vector2i(45, 20), "land": 3, "water": -1, "map": Vector2(0.82, 0.43), "elder": "HausHirte", "elder_name": "Almfried", "crop": "flachs",
+	"hochalm": {"centre": "MitteAlm", "at": Vector2i(45, 20), "land": 3, "water": -1, "map": Vector2(0.82, 0.43), "elder": "HausHirte", "elder_name": "Almfried", "crop": "flachs",
 		"houses": ["HausHirte", "Ziegenstall", "Haus", "Schafweide", "Haus", "Kaeserei", "Haus", "Weberei", "Haus", "Eselstall", "Lager", "Haus", "Huehnerhof", "Haus", "Gasthaus", "Brunnen", "Haus", "Dorfbrunnen"],
 		"talk": ["Hier oben ist der Himmel näher.", "Die Ziege dort? Die hat gestern meinen Hut gefressen.", "Im Winter reden wir mehr mit den Schafen als miteinander.", "Ein Laib Käse braucht Geduld. Ich auch."]},
 }

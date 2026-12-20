@@ -314,7 +314,7 @@ func update(delta: float, game_delta: float) -> void:
 			if not walkers.has(cell): walkers[cell] = []
 			walkers[cell].append(r)
 	for view in resident_nodes.values():
-		view.selected = view.resident.id == selected_resident
+		view.selected = view.resident.id == selected_resident and game.photo == null
 		_spread(view, game_delta)
 		view.refresh(visual_time)
 	land.update(delta, season_w, visual_time)
@@ -326,6 +326,7 @@ func update(delta: float, game_delta: float) -> void:
 ## objects in front of it become transparent.
 func _update_focus(v) -> void:
 	focus_rect = Rect2()
+	if game.photo != null: return
 	if selected_resident >= 0:
 		for r in v.residents:
 			if r.id == selected_resident:
@@ -460,13 +461,13 @@ func _leaf(at: Vector2) -> void:
 func _paint_ground(ci: CanvasItem) -> void:
 	var v = village()
 	if v.expansion >= 3: _paint_hills(ci, v)
-	if game.grid:
+	if game.grid and game.photo == null:
 		for y in range(Model.SIZE.y):
 			for x in range(Model.SIZE.x):
 				var d := diamond(Vector2i(x, y))
 				ci.draw_polyline(d + PackedVector2Array([d[0]]), Color("375f3833"), 1, true)
 	# Unlocked border: a soft line so the player sees the buildable land.
-	for y in range(Model.SIZE.y):
+	for y in range(Model.SIZE.y if game.photo == null else 0):
 		for x in range(Model.SIZE.x):
 			var c := Vector2i(x, y)
 			if v.unlocked(c):
@@ -769,12 +770,12 @@ func draw_object(node: ObjectNode) -> void:
 		if Model.DEFS[kind].has("special"): _emblem(node, p, Model.SPECIALISTS[Model.DEFS[kind].special].sign)
 		elif Model.DEFS[kind].has("sign"): _emblem(node, p, Model.DEFS[kind].sign)
 		_prop(node, kind, p)
-	if big and not Model.DEFS[kind].get("pen", false): _surround(node, b, p)
+	if big and not Model.DEFS[kind].get("pen", false) and not Model.DEFS[kind].has("centre"): _surround(node, b, p)
 	if b.tier > 1:
 		for i in range(b.tier):
 			node.draw_circle(p + Vector2(i * 7 - 4, -74 if big else -54), 2.3, Color("ffe49b"))
 	var d: Dictionary = Model.DEFS[kind]
-	if d.has("duration") and not d.has("harvest"):
+	if d.has("duration") and not d.has("harvest") and game.photo == null:
 		var at := p + Vector2(-18, 49 if big else 16)
 		node.draw_line(at, at + Vector2(36, 0), Color("506749"), 4)
 		node.draw_line(at, at + Vector2(36 * b.progress, 0), Color("e9d58a"), 3)
@@ -807,7 +808,7 @@ func draw_object(node: ObjectNode) -> void:
 	if pulses.has(b.id):
 		var a: float = pulses[b.id]
 		node.draw_circle(p + Vector2(0, -40 - (1.0 - a) * 30), 6 + (1.0 - a) * 6, Color(1, 0.92, 0.55, a * 0.6))
-	if game.show_status: _status_icon(node, b, p + Vector2(0, 42 if big else 6), big)
+	if game.show_status and game.photo == null: _status_icon(node, b, p + Vector2(0, 42 if big else 6), big)
 
 ## Landmark under construction: the building rises behind the scaffold, a bar
 ## shows how much of the goods has arrived.
@@ -1026,7 +1027,7 @@ func _pen_back(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 		if pulses.has(b.id):
 			var glow: float = pulses[b.id]
 			node.draw_circle(center + shift + Vector2(0, -30 - (1.0 - glow) * 30), 6 + (1.0 - glow) * 6, Color(1, 0.92, 0.55, glow * 0.6))
-		if game.show_status: _status_icon(node, b, d[0] + shift + Vector2(0, 90), true)
+		if game.show_status and game.photo == null: _status_icon(node, b, d[0] + shift + Vector2(0, 90), true)
 		if b.tier > 1:
 			for i in range(b.tier): node.draw_circle(d[0] + shift + Vector2(i * 7 - 4, -6), 2.3, Color("ffe49b"))
 		return
@@ -1057,7 +1058,7 @@ func _pen_back(node: ObjectNode, b: Dictionary, shift: Vector2) -> void:
 	if pulses.has(b.id):
 		var a: float = pulses[b.id]
 		node.draw_circle(center + shift + Vector2(0, -30 - (1.0 - a) * 30), 6 + (1.0 - a) * 6, Color(1, 0.92, 0.55, a * 0.6))
-	if game.show_status: _status_icon(node, b, d[0] + shift + Vector2(0, 90), true)
+	if game.show_status and game.photo == null: _status_icon(node, b, d[0] + shift + Vector2(0, 90), true)
 	if b.tier > 1:
 		for i in range(b.tier): node.draw_circle(d[0] + shift + Vector2(i * 7 - 4, -6), 2.3, Color("ffe49b"))
 
@@ -1108,6 +1109,7 @@ func _paint_lights(ci: CanvasItem) -> void:
 	for node in building_nodes.values():
 		if node.rect.size.x <= 0 or node.modulate.a < 0.5: continue
 		var type: String = node.data.type
+		if Model.DEFS.has(type) and Model.DEFS[type].has("centre"): _glow(ci, node.rect.get_center(), 120.0, Model.DEFS[type].get("light", warm), night * 0.6 * flicker)
 		var key := type if Model.WINDOW_LIGHTS.has(type) else art_key(type)
 		var lantern := key in ["Laterne", "Kristalllaterne"]
 		# Own pictures have a night picture with lit windows; lanterns still cast light around.
@@ -1472,6 +1474,7 @@ func sprite_rect(kind: String, tree_scale := 1.0) -> Rect2:
 		var base: float = BASE_WIDTH[cells]
 		var part := Vector2(0.794, 0.9) if tex.get_width() > 300 else Vector2(0.91, 0.93)
 		base *= float(Model.DEFS[kind].get("scale", 1.0))
+		if kind == "Dorflinde": base *= 1.0 + 0.07 * village().rank  # grows with the village
 		var side := base / part.x
 		return Rect2(-side / 2, (cells - 1) * TILE.y / 2 + base * 0.235 - side * part.y, side, side)
 	return Rect2(Vector2(-size.x / 2, 20.0 - size.y), size)
@@ -1602,6 +1605,7 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 ## Round board over everything ripe: the picture of the crop, the rim shows
 ## how long it stays fresh (green), then overripe (orange).
 func _ripe_mark(node: CanvasItem, at: Vector2, b: Dictionary) -> void:
+	if game.photo != null: return
 	var v = village()
 	var old: bool = v.overripe(b)
 	at.y += sin(visual_time * 3) * 2
@@ -1614,6 +1618,11 @@ func _ripe_mark(node: CanvasItem, at: Vector2, b: Dictionary) -> void:
 # ------------------------------------------------------------- overlay
 
 func _paint_overlay(ci: CanvasItem) -> void:
+	if game.photo == null: _paint_marks(ci)
+	_paint_air(ci)
+
+## Cursor, signs, outlines and ways: everything a photograph leaves out.
+func _paint_marks(ci: CanvasItem) -> void:
 	var v = village()
 	var hover: Vector2i = game.hover
 	if v.inside(hover) and game.mode in ["Bauen", "Bewegen"]:
@@ -1664,9 +1673,14 @@ func _paint_overlay(ci: CanvasItem) -> void:
 			ci.draw_set_transform(center, 0, Vector2(1, 0.5))
 			ci.draw_arc(Vector2.ZERO, 8.0 * 50.9, 0, TAU, 64, Color(1, 0.95, 0.7, 0.45), 2.0, true)
 			ci.draw_set_transform(Vector2.ZERO)
+
+## Particles, weather, light of the day.
+func _paint_air(ci: CanvasItem) -> void:
+	var v = village()
 	for p in particles:
 		var a: float = 1.0 - p.t / p.life
 		if p.has("text"):
+			if game.photo != null: continue
 			ci.draw_string(ThemeDB.fallback_font, p.pos + Vector2(-40, 0), p.text, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, Color(1, 0.97, 0.82, a))
 			continue
 		var col: Color = p.col
@@ -1779,6 +1793,7 @@ func _sign(ci: CanvasItem, at: Vector2, text: String, color := Look.INK) -> void
 ## Outline along the painted picture of the selected object (0) and of the
 ## one a click would hit (1). Drawn on top, so hidden parts show as well.
 func _paint_outline(ci: CanvasItem, which: int) -> void:
+	if game.photo != null: return
 	var c: Vector2i = game.inspected if which == 0 else game.hover_cell
 	if which == 1 and c == game.inspected and game.mode == "Info": return
 	var b: Dictionary = village().buildings.get(c, {})
