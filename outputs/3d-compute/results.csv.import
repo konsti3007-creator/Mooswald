@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c5p5k71yu5isy"
+
+[deps]
+
+files=["res://outputs/3d-compute/results.scenario.translation", "res://outputs/3d-compute/results.capacity.translation", "res://outputs/3d-compute/results.throughput.translation", "res://outputs/3d-compute/results.budget.translation", "res://outputs/3d-compute/results.power.translation", "res://outputs/3d-compute/results.feasible.translation"]
+
+source_file="res://outputs/3d-compute/results.csv"
+dest_files=["res://outputs/3d-compute/results.scenario.translation", "res://outputs/3d-compute/results.capacity.translation", "res://outputs/3d-compute/results.throughput.translation", "res://outputs/3d-compute/results.budget.translation", "res://outputs/3d-compute/results.power.translation", "res://outputs/3d-compute/results.feasible.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
