@@ -62,6 +62,7 @@ var met: Dictionary = {}          # what the neighbours remember
 var walkers: Array = []           # visitors and children, sim/walkers.gd
 var visit_day := 0
 var family: Dictionary = Families.fresh()  # sim/families.gd
+var games: Array = []             # children playing tag or ball, not saved
 var passed: Array = []            # who is remembered in the grove
 var bought: Dictionary = {}      # neighbour -> [day, pieces bought there]
 var rank := 0                    # Content.RANKS

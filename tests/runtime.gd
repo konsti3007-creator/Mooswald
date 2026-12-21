@@ -373,6 +373,15 @@ func run() -> void:
 	game._unhandled_input(esc)
 	check(game.village == own and game.home == null and not game.layout_panels.visit.visible, "Esc leads home")
 	await check_family(game)
+	game._update_ui()
+	game.groups.auftrag[0].pressed.emit()
+	check(not game.groups.auftrag[1].visible and game.groups.auftrag[0].visible, "A group closes")
+	game.folded = {}
+	game._load_settings()
+	game._update_ui()
+	check(game.folded.has("auftrag"), "Closed groups are remembered")
+	game.groups.auftrag[0].pressed.emit()
+	check(game.groups.auftrag[1].visible, "A group opens")
 	# Real files: save, load, backup recovery.
 	game.dark = true
 	game._save()

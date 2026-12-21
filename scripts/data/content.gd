@@ -186,7 +186,7 @@ const TINTS := {
 const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "neighbour": ["blumenkuebel"], "rock": ["steine_klein"]}
 const FIRST_NAMES := ["Moosbart","Eichela","Farnwin","Lindel","Kieselin","Birkla","Tannjo","Holunda","Wurzelin","Fili","Haselmut","Ilmi","Bucheck","Mirabel","Schlehwin","Ahornia","Rindel","Distelin","Weidrun","Erlo","Brombel","Quendel","Mispel","Ulmo"]
 const CHILD_NAMES := ["Pippa","Knirps","Tautropf","Klee","Maja","Nuri","Flitz","Butterblum","Zapfi","Lenni","Wichtelin","Moosi","Krümel","Sanni","Toni","Fienchen","Purzel","Hummel","Lotta","Jori","Mika","Blatti","Nele","Spatz"]
-const NATURE_FILES := ["pilze", "fest_maibaum", "fest_feuer", "fest_erntekrone", "fest_lichterbaum", "deko_bluetenbogen", "deko_lampionbaum", "deko_erntewagen", "deko_schneelaterne", "hain", "herzbaum", "gabe_fisch", "gabe_kristall", "gabe_backhaus", "gabe_sterne", "leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
+const NATURE_FILES := ["pilze", "fest_maibaum", "fest_feuer", "fest_erntekrone", "fest_lichterbaum", "deko_bluetenbogen", "deko_lampionbaum", "deko_erntewagen", "deko_schneelaterne", "hain", "fest_tafel", "herzbaum", "gabe_fisch", "gabe_kristall", "gabe_backhaus", "gabe_sterne", "leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
 	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
 const TREE_SORTS := ["baum", "birke", "tanne", "apfel"]  # grow wild
 const ORCHARD_SORTS := ["kirsche", "pflaume"]  # only planted

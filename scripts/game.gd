@@ -68,6 +68,9 @@ var inspected_resident := -1
 var stats: Label
 var status: Label
 var quest_label: Label
+var late_label: Label           # postponed quests
+var groups := {}                # tab of the quests: key -> [heading, box]
+var folded := {}                # keys of the groups the player has closed
 var detail: Label
 var people_label: Label
 var people_tools: Control      # follow and workplace, for the selected woodling
@@ -503,29 +506,35 @@ func _setup_ui() -> void:
 		content.minimum_size_changed.connect(func(): _layout_ui.call_deferred())
 		page_scroll.add_child(content)
 		if page == "Aufträge":
+			var page_content := content
+			content = _group("auftrag", page_content)
 			quest_label = _label("",content)
 			quest_label.custom_minimum_size.x = 209
 			quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			feast_button = _button("", content, func(): Feasts.give(village); _update_ui())
+			_button("Zeig mir, wie",content,func(): _guide(); _update_ui()).tooltip_text = "Wählt das passende Gebäude aus und erklärt den nächsten Schritt."
+			wish_button = _button("",content,func():
+				if village.quest < Model.QUESTS.size(): village.postpone_quest()
+				else: village.skip_wish()
+				_update_ui())
+			wish_button.add_theme_font_size_override("font_size",12)
+			late_label = _label("", _group("spaeter", page_content), 13)
+			late_label.custom_minimum_size.x = 209
+			late_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			feast_button = _button("", _group("fest", page_content), func(): Feasts.give(village); _update_ui())
 			feast_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			feast_button.custom_minimum_size.x = 250
 			feast_button.add_theme_font_size_override("font_size", 12)
 			favor_box = VBoxContainer.new()
-			content.add_child(favor_box)
+			_group("anliegen", page_content).add_child(favor_box)
 			story_box = VBoxContainer.new()
-			content.add_child(story_box)
-			_button("Zeig mir, wie",content,func(): _guide(); _update_ui()).tooltip_text = "Wählt das passende Gebäude aus und erklärt den nächsten Schritt."
+			_group("geschichten", page_content).add_child(story_box)
+			content = _group("dorf", page_content)
 			advice_label = _label("",content,13)
 			advice_label.custom_minimum_size.x = 209
 			advice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			advice_label.add_theme_color_override("font_color", Color("8a5a2a"))
 			happiness_label = _label("",content,14)
 			happiness_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			wish_button = _button("",content,func():
-				if village.quest < Model.QUESTS.size(): village.postpone_quest()
-				else: village.skip_wish()
-				_update_ui())
-			wish_button.add_theme_font_size_override("font_size",12)
 			_button("Neues Land erschließen",content,func(): village.expand(); _update_ui())
 		elif page == "Gebäude":
 			detail = _label("",content,14)
@@ -788,6 +797,41 @@ func _update_favor() -> void:
 	favor_parts.yes.disabled = f.taken and f.kind == "bringen" and p[0] < p[1]
 	favor_parts.yes.tooltip_text = "Im Lager fehlen noch %d %s." % [p[1] - p[0], Model.NAMES[f.key]] if favor_parts.yes.disabled else ""
 	favor_parts.no.text = "Doch nicht" if f.taken else "Ein andermal"
+
+## A part of the tab of the quests that opens and closes with its heading.
+func _group(key: String, parent: Node) -> VBoxContainer:
+	var head := _button("", parent, func():
+		if folded.has(key): folded.erase(key)
+		else: folded[key] = true
+		_save_settings()
+		_update_ui())
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.flat = true  # a heading, not one more plank
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: head.add_theme_color_override(state, Color("7a3f14") if state != "font_hover_color" else Color("b0601f"))
+	head.add_theme_font_size_override("font_size", 16)
+	head.tooltip_text = "Auf- und zuklappen"
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 9)
+	parent.add_child(box)
+	groups[key] = [head, box]
+	return box
+
+## Headings say how much waits inside; empty groups disappear.
+func _update_groups(quest: String) -> void:
+	var fresh_favors: int = village.favors.filter(func(f): return not f.taken).size()
+	var stories: int = story_box.get_children().filter(func(b): return b.visible).size()
+	var titles := {
+		"auftrag": quest,
+		"spaeter": "Zurückgestellt (%d)" % village.late.size() if not village.late.is_empty() else "",
+		"fest": "Fest" if feast_button.visible else "",
+		"anliegen": "Anliegen (%d%s)" % [village.favors.size(), ", %d neu" % fresh_favors if fresh_favors > 0 else ""] if not village.favors.is_empty() else "",
+		"geschichten": "Geschichten (%d)" % stories if stories > 0 else "",
+		"dorf": "Dorf und Tipps",
+	}
+	for key in groups:
+		groups[key][0].visible = titles[key] != ""
+		groups[key][0].text = ("+  " if folded.has(key) else "–  ") + titles[key]
+		groups[key][1].visible = titles[key] != "" and not folded.has(key)
 
 ## Short lines in the tab of the quests.
 func _update_favor_box() -> void:
@@ -1156,12 +1200,15 @@ func _update_ui() -> void:
 	for value in speed_buttons:
 		speed_buttons[value].modulate = Color(0.75,0.95,0.7) if float(value) == village.speed else Color.WHITE
 	status.text = village.notice
+	var heading := "Auftrag"
 	if village.quest < Model.QUESTS.size():
 		var q: Dictionary = Model.QUESTS[village.quest]
+		heading = "Auftrag (%d/%d)" % [mini(village.quest_progress(q), q.goal), q.goal]
 		var n: int = village.quest_progress(q)
 		quest_label.text = "%d / %d · %s\n%s\n\nFortschritt: %d / %d\nBelohnung: %d Münzen · %d Erfahrung" % [village.quest+1,Model.QUESTS.size(),q.title,q.hint,mini(n,q.goal),q.goal,q.coins,q.xp]
 	elif not village.wish.is_empty():
 		var p: Array = village.wish_progress()
+		heading = "Dorfwunsch (%d/%d)" % [maxi(0, p[0]), p[1]]
 		quest_label.text = "Dorfwunsch Nr. %d\n%s\n\nFortschritt: %d / %d\nBelohnung: %d Münzen · %d Erfahrung" % [village.wishes_done+1,village.wish.title,maxi(0,p[0]),p[1],village.wish.coins,village.wish.xp]
 	else: quest_label.text = "Ein Dorf voller Leben"
 	feast_button.visible = home == null and not village.feast.is_empty()
@@ -1172,11 +1219,7 @@ func _update_ui() -> void:
 		feast_button.tooltip_text = "%s Ein erfüllter Festwunsch macht das Fest groß und schenkt dir: %s." % [Feasts.info(village).effect, Model.DEFS[Feasts.info(village).gift].label]
 	wish_button.text = "Später erledigen" if village.quest < Model.QUESTS.size() else "Anderer Dorfwunsch"
 	wish_button.tooltip_text = "Der nächste Auftrag kommt sofort. Dieser bleibt offen und zahlt, sobald er geschafft ist." if village.quest < Model.QUESTS.size() else ""
-	if not village.late.is_empty():
-		quest_label.text += "\n\nZurückgestellt:"
-		for i in village.late:
-			var q: Dictionary = Model.QUESTS[i]
-			quest_label.text += "\n· %s (%d/%d)" % [q.title, mini(village.quest_progress(q), q.goal), q.goal]
+	late_label.text = "\n".join(village.late.map(func(i): return "· %s (%d/%d)" % [Model.QUESTS[i].title, mini(village.quest_progress(Model.QUESTS[i]), Model.QUESTS[i].goal), Model.QUESTS[i].goal]))
 	var tip := advice()
 	advice_label.text = "Tipp: " + tip if tip != "" else ""
 	advice_label.visible = tip != ""
@@ -1198,6 +1241,7 @@ func _update_ui() -> void:
 	_update_people_panel()
 	_update_favor_box()
 	_update_story_box()
+	_update_groups(heading)
 	if favor_window.visible: _update_favor()
 	if map_window.visible: forest_map.update()
 	if home != null: visit_bar.update()
@@ -1465,6 +1509,9 @@ func _fill_family(r: Dictionary) -> void:
 	var kin: Array = []
 	var mate: Dictionary = Families.person(village, int(r.get("mate", -1)))
 	if not mate.is_empty(): kin.append(["Paar mit", mate])
+	for role in [["pupil", "Lehrling:"], ["learns", "Lernt bei"]]:
+		var other: Dictionary = Families.person(village, int(r.get(role[0], -1)))
+		if not other.is_empty(): kin.append([role[1], other])
 	for p in r.get("parents", []):
 		var parent: Dictionary = Families.person(village, p)
 		if not parent.is_empty(): kin.append(["Kind von", parent])
@@ -1490,7 +1537,7 @@ func _show_person(id: int) -> void:
 func _open_child(w: Dictionary) -> void:
 	var years: float = Families.age(village, w)
 	var lines: Array = StoryData.KIDS[0 if years < Families.SMALL else 1 if years < Families.CHILDHOOD else 2]
-	var words: String = lines[randi() % lines.size()]
+	var words: String = "Pst! Gerade wird es spannend!" if w.status == "Hört eine Geschichte" else lines[randi() % lines.size()]
 	talk_window.talk(func() -> Dictionary:
 		if not village.walkers.any(func(o): return o.id == w.id): return {}
 		var parents: Array = w.parents.map(func(p): return Families.person(village, p)).filter(func(p): return not p.is_empty()).map(func(p): return resident_name(p))
@@ -2187,6 +2234,7 @@ func _save_settings() -> void:
 	cfg.set_value("display","flashes",flashes)
 	cfg.set_value("display","nightlight",dark)
 	cfg.set_value("display","scale",ui_scale)
+	cfg.set_value("display","folded",folded.keys())
 	cfg.save(SETTINGS)
 
 func _load_settings() -> void:
@@ -2201,6 +2249,9 @@ func _load_settings() -> void:
 	show_doing = cfg.get_value("display","doing",true) == true
 	dark = cfg.get_value("display","nightlight",false) == true
 	ui_scale = clampf(float(cfg.get_value("display","scale",1.0)),0.8,1.5)
+	folded = {}
+	var closed: Variant = cfg.get_value("display","folded",[])
+	if closed is Array: for key in closed: folded[str(key)] = true
 	_apply_scale()
 	_apply_audio()
 

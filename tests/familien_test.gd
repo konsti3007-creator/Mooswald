@@ -75,7 +75,7 @@ func family(v) -> Dictionary:
 func _initialize() -> void:
 	# Parts can be named on the command line, so that they can run side by side.
 	var parts := OS.get_cmdline_user_args()
-	for part in ["couples", "childhood", "beds_first", "demolition", "saves", "years"]:
+	for part in ["couples", "childhood", "beds_first", "demolition", "saves", "games", "years"]:
 		if parts.is_empty() or part in parts[0].split(","): call(part)
 	print("MOOSWINKEL FAMILIEN: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -205,6 +205,36 @@ func saves() -> void:
 			var c = Model.new()
 			verify(c.restore(broken) and wrong(c) == "", "Broken woodling, %s = %s: %s" % [field, value, wrong(c)])
 			c.tick(1.0)
+
+## Children play tag and ball and listen to the old.
+func games() -> void:
+	var v = town()
+	v.elapsed = DAY * 2.0 + 10.0
+	v.family.day = 2
+	for r in v.residents: r.since = v.elapsed
+	for i in range(4): family(v).born = v.elapsed - DAY * 6.0
+	var elder: Dictionary = v.residents[-1]
+	elder.since = v.elapsed - (elder.life - 6.0) * DAY
+	var seen := {}
+	var catchers := {}
+	var bad := ""
+	for i in range(1280):
+		v.tick(0.1)
+		for g in v.games:
+			seen[g.kind] = true
+			if g.kind == "fangen": catchers[g.it.id] = true
+			if not Families.ball(v, g).is_empty(): seen.flies = true
+			for w in g.kids: if not v.walkable(Walkers.cell(w)): bad = "child in a wall"
+		if elder.task.get("type", "") == "tell" and v.walkers.any(func(w): return w.pose == "sit" and w.goal.is_empty() and w.status == "Hört eine Geschichte"): seen.story = true
+		if i == 600:
+			var copy = again(v)
+			for k in range(300): copy.tick(0.1)
+			verify(wrong(copy) == "", "Loads in the middle of a game: " + wrong(copy))
+	for k in ["ball", "flies", "fangen", "story"]: verify(seen.has(k), "Seen: %s (%s)" % [k, seen.keys()])
+	verify(catchers.size() >= 2, "Catching takes turns")
+	verify(bad == "" and wrong(v) == "", bad + wrong(v))
+	for i in range(300): v.tick(0.1)
+	verify(v.games.is_empty() and not v.walkers.any(func(w): return w.has("play")), "Night ends the games")
 
 ## Five village years, every step simulated.
 func years() -> void:

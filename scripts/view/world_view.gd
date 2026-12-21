@@ -53,6 +53,8 @@ var visual_time := 0.0
 var particles: Array = []
 var mushroom_nodes: Array = []
 var feast_node: ObjectNode
+var table_node: ObjectNode     # long table of the harvest feast
+var ball_nodes: Array = []
 var spark_time := 0.0
 var flash := 0.0              # lightning, 0..1
 var shakes: Dictionary = {}  # building id -> remaining shake time
@@ -249,6 +251,7 @@ func sync() -> void:
 	_sync_scenery()
 	_sync_caravans(v)
 	_sync_mushrooms(v)
+	_sync_balls(v)
 	_sync_feast(v)
 	var season_now: int = v.season_weights().find(v.season_weights().max())
 	if ground_revision != v.revision or road_season != season_now:
@@ -266,7 +269,14 @@ func _sync_feast(v) -> void:
 		feast_node.world = self
 		feast_node.data = {"type": "Fest", "id": -3}
 		objects.add_child(feast_node)
+		table_node = ObjectNode.new()
+		table_node.world = self
+		table_node.data = {"type": "Tafel", "id": -4}
+		objects.add_child(table_node)
 	var cells: Array = Feasts.cells(v) if Feasts.feast_day(v) else []
+	var table: Array = Feasts.table(v) if not cells.is_empty() else []
+	table_node.visible = not table.is_empty()
+	if table_node.visible: table_node.position = grid_to_screen(table[0])
 	feast_node.visible = not cells.is_empty()
 	if not feast_node.visible: return
 	if feast_node.cell != cells[0] or feast_node.data.get("season", -1) != v.season():
@@ -291,6 +301,24 @@ func _garland(node: ObjectNode, p: Vector2) -> void:
 		var col: Color = f.colors[(i / 2 + int(node.data.id)) % f.colors.size()]
 		node.draw_circle(at + Vector2(0, 2), 3.2, col.darkened(0.25))
 		node.draw_circle(at + Vector2(0, 1.6), 2.5, col)
+
+## One ball for each pair of children that has begun to throw.
+func _sync_balls(v) -> void:
+	var flying: Array = v.games.filter(func(g): return not Families.ball(v, g).is_empty())
+	while ball_nodes.size() < flying.size():
+		var node := ObjectNode.new()
+		node.world = self
+		node.data = {"type": "Ball", "id": -5}
+		objects.add_child(node)
+		ball_nodes.append(node)
+	for i in range(ball_nodes.size()):
+		ball_nodes[i].visible = i < flying.size()
+		if i >= flying.size(): continue
+		var b := Families.ball(v, flying[i])
+		ball_nodes[i].data.high = 26.0 + sin(b[2] * PI) * 26.0
+		ball_nodes[i].data.turn = v.elapsed * 6.0
+		ball_nodes[i].position = grid_to_screen(b[0].lerp(b[1], 0.12 + 0.76 * b[2]))
+		ball_nodes[i].queue_redraw()
 
 func _sync_mushrooms(v) -> void:
 	if mushroom_nodes.map(func(n): return n.data.spot) == v.mushrooms: return
@@ -807,6 +835,21 @@ func draw_object(node: ObjectNode) -> void:
 		var broad: float = f.tall * pic.get_width() / pic.get_height()
 		node.draw_texture_rect(pic, Rect2(-broad / 2, 14.0 - f.tall, broad, f.tall), false)
 		return
+	if kind == "Tafel":
+		var laid: Texture2D = game.nature.fest_tafel
+		var size := Vector2(134.0, 134.0 * laid.get_height() / laid.get_width())
+		node.draw_texture_rect(laid, Rect2(Vector2(0, -14) - size / 2, size), false)
+		return
+	if kind == "Ball":
+		var up := Vector2(0, -float(node.data.high))
+		node.draw_circle(Vector2.ZERO, 4.0, Color(0, 0, 0, 0.16))
+		node.draw_circle(up, 6.2, Color("6b2a1c"))
+		node.draw_circle(up, 5.3, Color("d9573a"))
+		for k in range(3):
+			var a: float = float(node.data.turn) + k * TAU / 3.0
+			node.draw_arc(up + Vector2.from_angle(a) * 2.6, 2.4, a - 1.2, a + 1.2, 6, Color("f6d98a"), 1.4, true)
+		node.draw_circle(up + Vector2(-1.8, -2.0), 1.3, Color(1, 1, 1, 0.55))
+		return
 	if kind == "Caravan":
 		_caravan(node)
 		return
@@ -1217,8 +1260,10 @@ func _paint_lights(ci: CanvasItem) -> void:
 		for node in building_nodes.values():
 			if Feasts.big(v) and node.rect.size.x > 0 and Model.DEFS.has(node.data.type) and Model.DEFS[node.data.type].size == Vector2i(2, 2) and game.own_art.has(node.data.type): _glow(ci, node.position + Vector2(0, 8), 46.0, warm, night * 0.5)
 	for view in resident_nodes.values():
-		if view.visible and (view.resident.anim in ["walk", "carry_walk"] or view.resident.task.get("type", "") == "feast"):
+		if view.visible and view.resident.get("item", "") != "lantern" and (view.resident.anim in ["walk", "carry_walk"] or view.resident.task.get("type", "") == "feast"):
 			_glow(ci, view.position + Vector2(8, -30), 22.0, warm, night * (0.2 if view.resident.task.get("type", "") == "feast" else 0.55))
+	for view in resident_nodes.values():
+		if view.visible and view.resident.get("item", "") == "lantern": _glow(ci, view.position + Vector2(0, -30), 34.0, Color(1.0, 0.6, 0.2), night * 0.32 * flicker)
 	for i in range(fireflies.size()):
 		var base: Vector2 = fireflies[i]
 		var p := base + Vector2(sin(visual_time * 0.33 + i) * 30, cos(visual_time * 0.47 + i * 1.3) * 16)

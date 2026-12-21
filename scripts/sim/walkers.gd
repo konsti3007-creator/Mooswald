@@ -4,7 +4,8 @@ extends RefCounted
 ## same way finding, but have no job, no bed and no task. v.walkers holds one
 ## row each: the fields of a resident plus "walker" (kind), "goal" ([] or
 ## [x, y]), "wait" (seconds to stay), "pose" (animation while staying) and
-## "fails" (goals in a row without a way). Whoever owns the figure gives it the
+## "fails" (goals in a row without a way); "hurry" (times faster) and "watch" ([x, y] to
+## look at) are optional. Whoever owns the figure gives it the
 ## next goal when `idle` is true.
 
 const Residents = preload("res://scripts/sim/residents.gd")
@@ -55,7 +56,7 @@ static func step(v, dt: float, pace := 1.2) -> void:
 					w.y = float(free.y)
 		if not w.goal.is_empty():
 			var fails: int = w.blocked
-			if Residents._move(v, w, Vector2(w.goal[0], w.goal[1]), dt * pace):
+			if Residents._move(v, w, Vector2(w.goal[0], w.goal[1]), dt * pace * w.get("hurry", 1.0)):
 				w.goal = []
 				w.task = {}
 				w.fails = 0
@@ -69,6 +70,7 @@ static func step(v, dt: float, pace := 1.2) -> void:
 			continue
 		w.wait -= dt
 		w.at += dt
+		if w.has("watch"): Residents._turn_towards(w, Residents.face_angle(Vector2(w.x, w.y), Vector2(w.watch[0], w.watch[1])), dt)
 		Residents._set_anim(w, w.pose)
 
 ## Free cell near `mid` that can be reached from `from`; from itself if none.
@@ -81,7 +83,7 @@ static func near(v, from: Vector2i, mid: Vector2i, radius: int, salt: int) -> Ve
 static func serialize(v) -> Array:
 	return v.walkers.map(func(w):
 		var out: Dictionary = w.duplicate(true)
-		for k in ["path", "rev", "task", "carry"]: out.erase(k)
+		for k in ["path", "rev", "task", "carry", "item", "play", "hurry", "watch", "marched", "stop", "tired"]: out.erase(k)
 		return out)
 
 ## Rows with a broken place are dropped; the owner checks its own fields.
@@ -98,7 +100,7 @@ static func restore(v, rows: Variant) -> void:
 		if not ok or used.has(int(row.id)) or not v.inside(Vector2i(roundi(row.x), roundi(row.y))): continue
 		used[int(row.id)] = true
 		var w := add(v, str(row.walker), Vector2i.ZERO, clampi(int(row.variant), 0, 4))
-		for k in row: if not w.has(k): w[k] = row[k]
+		for k in row: if not w.has(k) and not k in ["play", "hurry", "watch", "marched", "stop", "tired"]: w[k] = row[k]
 		w.merge({"id": int(row.id), "x": float(row.x), "y": float(row.y), "facing": float(row.facing), "wait": clampf(float(row.wait), 0.0, 60.0)}, true)
 		if row.get("home") is int or row.get("home") is float: w.home = int(row.home)
 		if AnimDefs.ANIMS.has(str(row.get("pose", ""))): w.pose = str(row.pose)

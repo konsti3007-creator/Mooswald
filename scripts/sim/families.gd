@@ -9,6 +9,9 @@ extends RefCounted
 ## farewell. Nobody dies of anything but age, and never on a feast day.
 ## Residents.sync_population asks `heir` first when a bed is free and calls
 ## `tidy` when somebody has moved out.
+## A special woodling takes an apprentice in the last year (pupil / learns), who
+## inherits house, costume and effect. The old tell stories to the children in
+## the afternoon. Tag and ball are played in v.games.
 ## State: v.family = {day, births, generations}, v.passed = [{name, text, day}]
 
 const Content = preload("res://scripts/data/content.gd")
@@ -56,12 +59,13 @@ static func grown(v, w: Dictionary) -> bool:
 
 # ------------------------------------------------------------- the day
 
-static func step(v, _dt: float) -> void:
+static func step(v, dt: float) -> void:
 	var day := int(v.elapsed / DAY)
 	if int(v.family.day) < 0: v.family.day = day  # first look at this village
 	while int(v.family.day) < day:
 		v.family.day = int(v.family.day) + 1
 		_farewells(v, int(v.family.day))
+		_apprentice(v)
 		_couple(v, int(v.family.day))
 		_birth(v, int(v.family.day))
 		for w in children(v):
@@ -69,9 +73,10 @@ static func step(v, _dt: float) -> void:
 				w.told = true
 				v.notice = "%s ist jetzt groß! %s" % [w.call, "Sobald ein Bett frei ist, wird mitgearbeitet." if v.elapsed > 0 else ""]
 	for w in children(v): _guide(v, w)
+	_play(v, dt)
 
 static func _single(v, r: Dictionary) -> bool:
-	return not r.has("special") and int(r.get("mate", -1)) < 0 and not r.trapped and not Residents.old(v, r)
+	return not r.has("special") and not r.has("learns") and int(r.get("mate", -1)) < 0 and not r.trapped and not Residents.old(v, r)
 
 static func related(a: Dictionary, b: Dictionary) -> bool:
 	var pa: Array = a.get("parents", [])
@@ -177,6 +182,9 @@ static func tidy(v) -> void:
 	for r in v.residents: known[r.id] = r
 	for r in v.residents:
 		if int(r.get("mate", -1)) >= 0 and not known.has(int(r.mate)): r.mate = -1
+		if r.has("pupil") and (not r.has("special") or not known.has(int(r.pupil)) or int(known[int(r.pupil)].get("learns", -1)) != r.id): r.erase("pupil")
+	for r in v.residents:
+		if r.has("learns") and (r.has("special") or not known.has(int(r.learns)) or int(known[int(r.learns)].get("pupil", -1)) != r.id): r.erase("learns")
 	for w in children(v):
 		var left: Array = w.parents.filter(func(p): return known.has(p))
 		if not v.anchor_of(w.home).x >= 0:
@@ -227,6 +235,12 @@ static func farewell(v, r: Dictionary) -> void:
 	v.hearts.erase(r.id)
 	var f := Favors.of(v, r.id)
 	if not f.is_empty(): v.favors.erase(f)
+	var pupil := person(v, int(r.get("pupil", -1)))
+	if not pupil.is_empty():
+		Residents.abort_task(v, pupil, "")
+		pupil.call = name_of(v, pupil)
+		pupil.merge({"home": r.home, "special": r.special, "variant": v.SPECIALISTS[r.special].palette, "pin": -1}, true)
+		pupil.erase("learns")
 	var next := heir(v, r.home, r.id)
 	if not next.is_empty():
 		v.residents.append(next)
@@ -234,14 +248,15 @@ static func farewell(v, r: Dictionary) -> void:
 			v.hearts[next.id] = maxi(2, mini(hearts, 2))
 			if int(r.get("pin", -1)) >= 0: next.pin = r.pin
 	Residents.sync_population(v)
-	if r.has("special"):
+	if not pupil.is_empty(): next = pupil
+	elif r.has("special"):
 		for o in v.residents:
 			if o.home == r.home:
 				var names: Array = Content.CHILD_NAMES
 				o.call = names[absi(hash([o.id, 5])) % names.size()]
 				o.since = v.elapsed
 				next = o
-	v.notice = "%s ist heute Nacht friedlich eingeschlafen. %s.%s" % [who, words, " %s führt die Arbeit weiter." % next.call if not next.is_empty() else ""]
+	v.notice = "%s ist heute Nacht friedlich eingeschlafen. %s.%s" % [who, words, " %s führt die Arbeit weiter." % name_of(v, next) if not next.is_empty() else ""]
 	_gather(v, r, kin)
 
 ## Family and housemates come together for a moment.
@@ -254,7 +269,188 @@ static func _gather(v, r: Dictionary, kin: Array) -> void:
 		Residents.abort_task(v, o, "")
 		Residents._start(v, o, {"type": "stroll", "time": 14.0, "spot_x": float(c.x), "spot_y": float(c.y)})
 
+# ------------------------------------------------------------- teaching
+
+## The youngest single without children learns from a special woodling who has
+## become old, one new apprentice a day.
+static func _apprentice(v) -> void:
+	for r in v.residents:
+		if not r.has("special") or r.has("pupil") or not Residents.old(v, r): continue
+		var best := {}
+		for o in v.residents:
+			if _single(v, o) and kids_of(v, o.id).is_empty() and (best.is_empty() or o.since > best.since): best = o
+		if best.is_empty(): return
+		r.pupil = best.id
+		best.learns = r.id
+		v.notice = "%s geht ab heute bei %s in die Lehre und übernimmt später das Haus." % [name_of(v, best), name_of(v, r)]
+		return
+
+## One lesson every morning beside the master.
+static func lesson(v, r: Dictionary) -> bool:
+	var today := int(v.elapsed / DAY)
+	if not r.has("learns") or r.get("lesson", -1) == today or fmod(v.elapsed, DAY) > 60.0: return false
+	var master := person(v, int(r.learns))
+	if master.is_empty() or master.trapped: return false
+	r.lesson = today
+	var here := Residents._cell(r)
+	var c := Walkers.near(v, here, Residents._cell(master), 1, int(r.id) + today)
+	if c == here and Vector2(here).distance_to(Vector2(master.x, master.y)) > 2.0: return false
+	return Residents._start(v, r, {"type": "learn", "time": 16.0, "spot_x": float(c.x), "spot_y": float(c.y)})
+
+const STORY := 32.0
+
+static func _teller(v) -> Dictionary:
+	for r in v.residents: if r.task.get("type", "") == "tell": return r
+	return {}
+
+## One story each afternoon from every old woodling, one at a time.
+static func tell(v, r: Dictionary) -> bool:
+	var today := int(v.elapsed / DAY)
+	if fmod(v.elapsed, DAY) > NIGHT[0] - 45.0 or r.get("told", -1) == today or not _teller(v).is_empty(): return false
+	if not children(v).any(func(w): return not w.hidden and Walkers.cell(w).distance_squared_to(Residents._cell(r)) < 400): return false
+	r.told = today
+	var mid: Array = Feasts.cells(v)
+	var here := Residents._cell(r)
+	var c := Walkers.near(v, here, mid[0] + Vector2i(2, 2) if not mid.is_empty() else here, 2, int(v.elapsed))  # in front, where trees hide nobody
+	return Residents._start(v, r, {"type": "tell", "time": STORY, "spot_x": float(c.x), "spot_y": float(c.y)})
+
+## Children sit down in front of somebody who tells a story.
+static func _listen(v, w: Dictionary) -> bool:
+	var r := _teller(v)
+	if r.is_empty() or int(r.task.step) != 1 or float(r.at) > 18.0: return false
+	var at := Vector2(r.x, r.y)
+	if at.distance_to(Vector2(w.x, w.y)) > 14.0: return false
+	var taken: Array = children(v).filter(func(o): return o.id != w.id and o.status == "Hört eine Geschichte" and not Walkers.idle(o)).map(func(o): return Vector2(o.goal[0], o.goal[1]) if not o.goal.is_empty() else Vector2(o.x, o.y))
+	for off in [Vector2(0.95, 0.25), Vector2(0.25, 0.95), Vector2(1.0, 1.0), Vector2(1.35, -0.4), Vector2(-0.4, 1.35)]:
+		var p: Vector2 = at + off
+		var c := Vector2i(roundi(p.x), roundi(p.y))
+		if taken.any(func(o): return o.distance_to(p) < 0.4) or not v.walkable(c) or not Nav.reachable(v, Walkers.cell(w), c): continue
+		w.status = "Hört eine Geschichte"
+		w.watch = [at.x, at.y]
+		# About 1.3 seconds for a cell of the way.
+		Walkers.send(w, p, maxf(4.0, STORY - float(r.at) - at.distance_to(Vector2(w.x, w.y)) * 1.3), "sit")
+		return true
+	return false
+
+# ------------------------------------------------------------- playing
+
+static func _plays(v, w: Dictionary) -> bool:
+	return not w.has("play") and not w.hidden and v.elapsed >= float(w.get("tired", 0.0)) and w.status == "Spielt im Dorf" and age(v, w) >= SMALL and not grown(v, w)
+
+## Two throw a ball, up to four play tag.
+static func _start_game(v, w: Dictionary, mid: Vector2i, salt: int) -> bool:
+	var others: Array = children(v).filter(func(o): return o.id != w.id and _plays(v, o) and Vector2(o.x, o.y).distance_to(Vector2(w.x, w.y)) < 9.0)
+	if others.is_empty() or v.elapsed < float(w.get("tired", 0.0)) or not _teller(v).is_empty() or absi(salt) % 4 == 0: return false
+	var g := {"kind": "ball" if absi(salt) % 4 == 1 else "fangen", "kids": [w], "until": v.elapsed + 24.0, "since": -1.0, "it": w, "next": 0.0}
+	if g.kind == "ball":
+		var here := Walkers.cell(w)
+		var a := Walkers.near(v, here, mid, 4, salt)
+		for d in [Vector2i(2, -2), Vector2i(2, 0), Vector2i(0, 2)]:
+			if not v.walkable(a + d) or not Residents._segment_free(v, Vector2(a), Vector2(a + d)): continue
+			g.kids.append(others[0])
+			Walkers.send(w, Vector2(a), 30.0)
+			Walkers.send(others[0], Vector2(a + d), 30.0)
+			w.watch = [a.x + d.x, a.y + d.y]
+			others[0].watch = [a.x, a.y]
+			break
+		if g.kids.size() < 2: return false
+	else: g.kids.append_array(others.slice(0, 3))
+	for o in g.kids:
+		o.play = true
+		o.status = "Spielt Ball" if g.kind == "ball" else "Spielt Fangen"
+	v.games.append(g)
+	return true
+
+static func _end_game(v, g: Dictionary) -> void:
+	v.games.erase(g)
+	for o in g.kids:
+		for k in ["play", "hurry", "watch"]: o.erase(k)
+		o.wait = 0.0
+		o.goal = []
+		o.path = []
+		o.tired = v.elapsed + 14.0
+
+static func _play(v, _dt: float) -> void:
+	var t: float = fmod(v.elapsed, DAY)
+	var teller := _teller(v)
+	for g in v.games.duplicate():
+		if not teller.is_empty() and int(teller.task.step) == 1 or v.elapsed >= g.until or t >= NIGHT[0] or Weather.storm(v) or Feasts.gathering(v) or not g.kids.all(func(o): return person(v, o.id).has("walker")):
+			_end_game(v, g)
+		elif g.kind == "ball": _ball(v, g)
+		else: _tag(v, g)
+
+const THROW := 1.5  # seconds from hand to hand
+
+## Where the ball is: [from, to, 0..1], [] before the first throw.
+static func ball(v, g: Dictionary) -> Array:
+	if g.kind != "ball" or g.since < 0.0: return []
+	var n: float = (v.elapsed - float(g.since)) / THROW
+	var a: Dictionary = g.kids[int(n) % 2]
+	var b: Dictionary = g.kids[1 - int(n) % 2]
+	return [Vector2(a.x, a.y), Vector2(b.x, b.y), clampf(fmod(n, 1.0) / 0.75, 0.0, 1.0)]
+
+static func _ball(v, g: Dictionary) -> void:
+	if g.since < 0.0:
+		if g.kids.any(func(o): return o.fails > 0): g.until = v.elapsed
+		elif g.kids.all(func(o): return o.goal.is_empty()):
+			g.since = v.elapsed
+			g.until = v.elapsed + THROW * 12.0
+		return
+	var n: float = (v.elapsed - float(g.since)) / THROW
+	g.kids[int(n) % 2].pose = "clap" if fmod(n, 1.0) < 0.2 else "idle"
+	g.kids[1 - int(n) % 2].pose = "clap" if fmod(n, 1.0) > 0.6 else "idle"
+
+static func _tag(v, g: Dictionary) -> void:
+	var it: Dictionary = g.it
+	var at := Vector2(it.x, it.y)
+	var prey := {}
+	for o in g.kids:
+		if o.id == it.id: continue
+		if prey.is_empty() or Vector2(o.x, o.y).distance_to(at) < Vector2(prey.x, prey.y).distance_to(at): prey = o
+		if not Walkers.idle(o): continue
+		o.hurry = 1.45
+		var here := Walkers.cell(o)
+		var best := here
+		for i in range(4):
+			var c := Walkers.near(v, here, here, 3, hash([o.id, i, int(v.elapsed * 10.0)]))
+			if Vector2(c).distance_to(at) > Vector2(best).distance_to(at): best = c
+		# Whoever runs too far from the place turns back.
+		var mid: Array = Feasts.cells(v)
+		if not mid.is_empty() and Vector2(best).distance_to(Vector2(mid[0])) > 9.0: best = Walkers.near(v, here, mid[0], 3, int(v.elapsed))
+		Walkers.send(o, Vector2(best), 0.4, "clap")
+	if v.elapsed < g.next: return
+	if Vector2(prey.x, prey.y).distance_to(at) < 0.6:
+		g.it = prey
+		g.next = v.elapsed + 1.4
+		Walkers.send(prey, Vector2(prey.x, prey.y), 1.4, "look")
+		it.goal = []
+		it.wait = 0.0
+		return
+	g.next = v.elapsed + 0.6
+	it.hurry = 1.7
+	Walkers.send(it, Vector2(Walkers.cell(prey)), 0.3, "look")
+
 # ------------------------------------------------------------- children
+
+## The children go first in the procession of lights.
+static func _marches(v, w: Dictionary) -> bool:
+	var today := int(v.elapsed / DAY)
+	if w.item != "lantern":
+		if w.get("marched", -1) == today or not Feasts.marches(v, children(v).find(w)): return false
+		w.marched = today
+		w.stop = -1
+		w.item = "lantern"
+		w.goal = []
+		w.wait = 0.0
+		w.status = "Zieht mit der Laterne"
+	if not Walkers.idle(w): return true
+	w.stop += 1
+	var route := Feasts.route(v)
+	if w.stop >= route.size() or not Nav.reachable(v, Walkers.cell(w), route[w.stop]):
+		w.item = ""
+		return false
+	Walkers.send(w, Vector2(route[w.stop]), 0.0)
+	return true
 
 static func _guide(v, w: Dictionary) -> void:
 	var t: float = fmod(v.elapsed, DAY)
@@ -263,11 +459,13 @@ static func _guide(v, w: Dictionary) -> void:
 	var doors: Array = v.entrances(home) if home.x >= 0 else []
 	if Feasts.gathering(v):
 		w.hidden = false
+		if _marches(v, w): return
 		var spot := Feasts.spot(v, v.residents.size() + 2 + children(v).find(w))
 		if w.status != "Feiert mit" and not spot.is_empty() and Nav.reachable(v, here, spot[0]):
 			w.status = "Feiert mit"
 			Walkers.send(w, spot[1], 60.0, "dance" if int(w.id) % 2 == 0 else "clap")
 		return
+	if w.item != "": w.item = ""
 	if t >= NIGHT[0] and t < NIGHT[1] or Weather.storm(v):
 		if w.hidden or doors.is_empty(): return
 		if here in doors and w.goal.is_empty(): w.hidden = true
@@ -281,7 +479,9 @@ static func _guide(v, w: Dictionary) -> void:
 		w.goal = []
 		w.wait = 0.0
 		w.status = "Wacht auf"
-	if not Walkers.idle(w): return
+	if w.has("play") or not Walkers.idle(w): return
+	w.erase("watch")
+	if _listen(v, w): return
 	var salt := hash([w.id, int(v.elapsed)])
 	var years := age(v, w)
 	if years >= SMALL and years < CHILDHOOD and t < SCHOOL_ENDS - 15.0:
@@ -304,6 +504,7 @@ static func _guide(v, w: Dictionary) -> void:
 	elif years < CHILDHOOD:
 		w.status = "Spielt im Dorf"
 		if not Feasts.cells(v).is_empty(): mid = Feasts.cells(v)[0]
+		if _start_game(v, w, mid, salt): return
 	else: w.status = "Hilft zu Hause und wartet auf ein eigenes Bett"
 	if mid.x < 0: mid = here
 	var pose: String = ["idle", "look", "clap", "look"][absi(salt) % 4] if years < SMALL else ["dance", "clap", "look", "dance", "idle"][absi(salt) % 5]

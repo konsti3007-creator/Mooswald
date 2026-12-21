@@ -44,6 +44,7 @@ func _initialize() -> void:
 	calendar()
 	wishes()
 	evening()
+	table_and_lights()
 	effects()
 	gifts()
 	saves()
@@ -128,7 +129,7 @@ func evening() -> void:
 		jump(v, 4, 100.0)
 		verify(at_feast(v) == 0, "Nobody is there in the afternoon")
 		run_for(v, 40.0)
-		var there: int = v.residents.filter(func(r): return r.task.get("type", "") == "feast" and r.anim in ["dance", "clap", "rest"]).size()
+		var there: int = v.residents.filter(func(r): return r.task.get("type", "") == "feast" and r.anim in ["dance", "clap", "rest", "sit"]).size()
 		verify(at_feast(v) >= v.residents.size() * 0.8, "%s: most come (%d of %d)" % [centre, at_feast(v), v.residents.size()])
 		verify(there >= v.residents.size() * 0.6, "%s: they dance (%d of %d)" % [centre, there, v.residents.size()])
 		var copy = Model.new()
@@ -147,6 +148,36 @@ func evening() -> void:
 	empty.buildings.clear()
 	empty.revision += 1
 	verify(Feasts.cells(empty).is_empty() and Feasts.spot(empty, 3).is_empty(), "No building, no place")
+
+## Autumn: they sit at the long table. Winter: they walk through the village.
+func table_and_lights() -> void:
+	var v = town()
+	jump(v, 7, 100.0)
+	verify(Feasts.table(v).size() == 1, "The table finds a place")
+	run_for(v, 40.0)
+	var seated: Array = v.residents.filter(func(r): return int(r.task.get("seat", 0)) != 0 and r.anim == "sit")
+	verify(seated.size() >= mini(10, v.residents.size()) * 0.7, "They sit at the table: %d" % seated.size())
+	for a in seated: for b in seated: verify(a.id == b.id or Vector2(a.x, a.y).distance_to(Vector2(b.x, b.y)) > 0.4, "Everybody has a seat")
+	jump(v, 4)
+	verify(Feasts.table(v).is_empty(), "No table in summer")
+	jump(v, 10, 100.0)
+	var route := Feasts.route(v)
+	verify(route.size() >= 3 and route.all(func(c): return v.walkable(c)), "The procession has a way: %s" % [route])
+	var most := 0
+	var saved := false
+	for i in range(49):
+		run_for(v, 1.0)
+		var on_way: int = v.residents.filter(func(r): return r.item == "lantern" and r.task.get("type", "") == "parade").size()
+		most = maxi(most, on_way)
+		if on_way >= 3 and not saved:
+			saved = true
+			var copy = Model.new()
+			verify(copy.restore(JSON.parse_string(JSON.stringify(v.serialize()))), "Loads in the middle of the procession")
+			run_for(copy, 40.0)
+			verify(copy.residents.all(func(r): return r.item != "lantern"), "It ends after loading, too")
+	verify(most >= v.residents.size() * 0.6, "Most walk with a lantern: %d" % most)
+	run_for(v, 25.0)
+	verify(v.residents.all(func(r): return r.item != "lantern" and r.task.get("type", "") != "parade"), "The lanterns are put away")
 
 func effects() -> void:
 	var v = town()

@@ -55,7 +55,7 @@ func refresh(time: float) -> void:
 	display_dir = _quantise(r.facing)
 	var info := frame_info()
 	# What it is doing; too small to see from far away.
-	var b: String = Residents.doing(world.village(), r)[0] if world.game.camera.zoom.x >= 0.8 and r.task.get("type", "") != "feast" else ""
+	var b: String = Residents.doing(world.village(), r)[0] if world.game.camera.zoom.x >= 0.8 and not r.task.get("type", "") in ["feast", "parade"] else ""
 	if not world.game.show_doing and not b in ["schlaf", "frage"]: b = ""
 	var f: Dictionary = Favors.of(world.village(), r.id)
 	if not f.is_empty(): b = "anliegen_an" if f.taken else "anliegen"
@@ -94,6 +94,7 @@ func _draw() -> void:
 	var pose := Rig.pose(anim, info[1], extra)
 	if anim in ["saw", "knead", "stir", "pour", "bees", "serve"]: pose.prop = anim
 	if world.season_w[3] > 0.5: pose.scarf = true
+	if item == "lantern": Rig.lantern(pose)
 	if old: Rig.age(pose, anim)
 	if size < 1.0: pose.kid = true
 	if selected:

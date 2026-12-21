@@ -17,7 +17,7 @@ func verify(ok: bool, text: String) -> void:
 
 func _initialize() -> void:
 	var parts := OS.get_cmdline_user_args()
-	for part in ["ageing", "rules", "any_time", "heirs", "special", "twenty_years"]:
+	for part in ["ageing", "rules", "any_time", "heirs", "special", "apprentice", "twenty_years"]:
 		if parts.is_empty() or part in parts[0].split(","): call(part)
 	print("MOOSWINKEL ALTER: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -140,6 +140,41 @@ func special() -> void:
 		verify(next.size() == 1 and v.has_special(key) and next[0].id != r.id, kind + ": somebody follows at once")
 		verify(next[0].call != "" and Families.name_of(v, next[0]) != was, kind + ": with a name of their own")
 		verify(Help.wrong(v) == "", Help.wrong(v))
+
+func apprentice() -> void:
+	var v = Help.town()
+	var kind: String = Model.DEFS.keys().filter(func(k): return Model.DEFS[k].has("special"))[0]
+	Help.build(v, kind)
+	for r in v.residents: r.since = v.elapsed
+	var master: Dictionary = v.residents.filter(func(r): return r.has("special"))[0]
+	Families._apprentice(v)
+	verify(not master.has("pupil"), "Not while the master is young")
+	master.since = v.elapsed - (master.life - 11.0) * DAY
+	v.elapsed = DAY * 2.0 - 0.5
+	v.family.day = 1
+	for i in range(20): v.tick(0.1)
+	var pupil := Families.person(v, int(master.get("pupil", -1)))
+	verify(not pupil.is_empty() and pupil.learns == master.id, "In the last year somebody learns")
+	var learned := false
+	for i in range(550):
+		v.tick(0.1)
+		learned = learned or pupil.task.get("type", "") == "learn" and int(pupil.task.step) == 1
+	verify(learned, "A lesson in the morning")
+	var copy = Model.new()
+	verify(copy.restore(JSON.parse_string(JSON.stringify(v.serialize()))) and int(Families.person(copy, master.id).get("pupil", -1)) == pupil.id, "The apprentice is saved")
+	var called := Families.name_of(v, pupil)
+	var home: int = master.home
+	Families.farewell(v, master)
+	verify(pupil.home == home and pupil.special == master.special and Families.name_of(v, pupil) == called and not pupil.has("learns"), "The apprentice takes over with the own name")
+	verify(pupil.variant == Model.SPECIALISTS[pupil.special].palette and v.has_special(pupil.special), "Costume and effect go on")
+	verify(Help.wrong(v) == "", Help.wrong(v))
+	# An apprentice who moves away is replaced.
+	var second: Dictionary = Families.person(copy, int(Families.person(copy, master.id).pupil))
+	copy.remove(copy.anchor_of(second.home))
+	copy.tick(0.2)
+	verify(not Families.person(copy, master.id).has("pupil"), "Nobody learns from far away")
+	Families._apprentice(copy)
+	verify(Families.person(copy, master.id).has("pupil") and Help.wrong(copy) == "", "Somebody else takes the place")
 
 ## Twenty years: ten seconds of every village day are simulated, the rest is skipped.
 func twenty_years() -> void:

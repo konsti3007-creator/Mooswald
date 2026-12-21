@@ -67,7 +67,7 @@ Jede Stufe wird einzeln gebaut, getestet, gesichert und hochgeladen. Nach L3 ist
 
 ## L3 Feste je Jahreszeit
 
-**Gebaut am 21. Dezember 2026.** Abweichungen: Feste ab Dorfstufe 3; jedes große Fest schenkt eine Deko, zu kaufen gibt es sie nicht; keine Lampions über Wegen, keine Tafel und kein Lichterzug; keine Gruppen zum Zuklappen im Reiter „Aufträge“, der Festwunsch ist dort ein einzelner Knopf.
+**Gebaut am 21. Dezember 2026.** Abweichungen: Feste ab Dorfstufe 3; jedes große Fest schenkt eine Deko, zu kaufen gibt es sie nicht; keine Lampions über Wegen. Tafel, Lichterzug (höchstens 40 Teilnehmer) und klappbare Gruppen im Reiter „Aufträge“ kamen am selben Tag nach.
 
 **So spielt es sich:** Am zweiten Tag jeder Jahreszeit ist Fest. Einen Tag vorher kündigt es sich an, und es erscheint ein Festwunsch. Wird er erfüllt, wird das Fest groß, sonst klein; gefeiert wird immer.
 
@@ -134,7 +134,7 @@ Jedes der sechs Dörfer bekommt eine kleine Geschichte in fünf Kapiteln, eines 
 
 ## L5 Familien
 
-**Gebaut am 21. Dezember 2026.** Abweichungen: Paare finden sich nach Nähe der Häuser, nicht nach gemeinsamen Wegen; die Familie steht im Fenster des Waldlings, nicht in der Liste „Wer macht was“; zum Großwerden gibt es eine Meldung statt eines eigenen Festes, umbenennen kann man Kinder jederzeit, bis sie einziehen; statt Fangen und Ball tanzen, klatschen und schauen sie.
+**Gebaut am 21. Dezember 2026.** Abweichungen: Paare finden sich nach Nähe der Häuser, nicht nach gemeinsamen Wegen; die Familie steht im Fenster des Waldlings, nicht in der Liste „Wer macht was“; zum Großwerden gibt es eine Meldung statt eines eigenen Festes, umbenennen kann man Kinder jederzeit, bis sie einziehen.
 
 **So spielt es sich:**
 1. **Zusammenfinden:** Zwei Waldlinge, die oft in derselben Gegend unterwegs sind, werden ein Paar. Das Spiel sagt es an, über beiden schwebt kurz ein Herz, und wenn es geht, ziehen sie in dasselbe Haus. Jede Zusammenstellung ist möglich. Besondere Bewohner mit eigenem Haus bleiben für sich.
@@ -161,7 +161,7 @@ Jedes der sechs Dörfer bekommt eine kleine Geschichte in fünf Kapiteln, eines 
 
 ## L6 Alter und Abschied
 
-**Gebaut am 21. Dezember 2026.** Abweichungen: Besondere Bewohner lernen vorher niemanden an, ihr Nachfolger zieht am selben Morgen ein; alte Waldlinge gehen nachmittags spazieren und erzählen Kindern keine Geschichten; ohne Hain sieht man nur die Meldung, die Namen bleiben aber gespeichert und erscheinen, sobald er steht.
+**Gebaut am 21. Dezember 2026.** Abweichungen: Findet sich kein Lehrling (alle vergeben oder zu alt), zieht für einen besonderen Bewohner jemand Neues ein; ohne Hain sieht man nur die Meldung, die Namen bleiben aber gespeichert und erscheinen, sobald er steht.
 
 **Wunsch des Besitzers (20. Dezember 2026):** Dorfbewohner sollen auch sterben.
 

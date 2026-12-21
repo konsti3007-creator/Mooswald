@@ -199,3 +199,5 @@ Der Testlauf startet die Tests jetzt nebeneinander (rund 40 Sekunden statt über
 - Kopie des Besitzer-Spielstands über zwanzig Dorfjahre im Zeitraffer: immer 36 Waldlinge, erster Abschied nach 16 Dorftagen, danach 3 bis 9 je Jahr.
 
 Nicht geprüft: ob Tempo und Stimmung der Abschiede gefallen, und ob die Nahrung über Jahre ohne Zutun reicht (der Test ernährt das Dorf wie ein Spieler, der erntet).
+
+Nachtrag: `familien_test` (Abschnitt `games`) prüft Fangen, Ball, Geschichte und Laden mitten im Spiel; `alter_test` (`apprentice`) Lehre, Übernahme und Ersatz; `feste_test` Sitzplätze an der Tafel und den Lichterzug samt Laden unterwegs; `runtime` das Zuklappen der Gruppen. Bildprüfung mit `qa_lebendig`.

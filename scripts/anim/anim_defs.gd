@@ -25,6 +25,7 @@ const ANIMS := {
 	"dance": {"durations": [0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16], "loop": true},
 	"clap": {"durations": [0.18, 0.10, 0.18, 0.10, 0.18, 0.10, 0.18, 0.22], "loop": true},
 	"rest": {"durations": [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6], "loop": true},
+	"sit": {"durations": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.12, 0.5], "loop": true},
 	"walk": {"frames": 8, "cycle": 18.0, "loop": true},
 	"carry_walk": {"frames": 8, "cycle": 15.0, "loop": true},
 	"carry_idle": {"durations": [0.4, 0.4, 0.4, 0.4], "loop": true},

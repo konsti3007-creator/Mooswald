@@ -52,6 +52,7 @@ const BODY_HEIGHT := 14.6  # rig units from the hem to the collar
 enum {FOREARM_PART = 5, SLEEVE_PART, LEG_PART}
 static var sheets := {}
 static var grey_heads := {}
+static var lantern_art: Texture2D
 
 # Per-draw state.
 var sheet: Texture2D
@@ -107,6 +108,11 @@ static func pose(anim: String, k: int, extra := {}) -> Dictionary:
 			p.mouth = 1
 		"rest":
 			_sit(p, k)
+		"sit":  # awake: at the table, listening
+			_sit(p, k)
+			p.blink = k == 6
+			p.hp = 0.0
+			p.hy = [0.0, 0.2, 0.35, 0.2, 0.0, -0.2, -0.3, -0.15][k]
 		"carry_idle":
 			_carry_arms(p, sin(float(k) / 4.0 * TAU) * 0.2)
 		"draw_tool", "stow_tool":
@@ -172,6 +178,12 @@ static func age(p: Dictionary, anim: String) -> void:
 	p.back_tool = ""
 	p.tool = "cane"
 	p.hr = Vector3(8.2, 3.6 + float(p.hr.y) * 0.3, 3.4)
+
+## A paper lantern on a stick, held up in front.
+static func lantern(p: Dictionary) -> void:
+	p.back_tool = ""
+	p.tool = "lantern"
+	p.hr = Vector3(8.6, 5.6, 9.4)
 
 ## Hopping from one foot to the other, the arms swing up in turn.
 static func _dance(p: Dictionary, k: int) -> void:
@@ -807,6 +819,15 @@ func _tool(hand: Vector3) -> void:
 		for pen in [[OUTLINE, 1.9], [Color("9a6a3a"), 1.2]]:
 			ci.draw_line(foot, top, pen[0], pen[1] * s, true)
 			ci.draw_arc(top + Vector2(-1.3, 0) * s, 1.3 * s, -PI, 0.0, 8, pen[0], pen[1] * s, true)
+		return
+	if tool == "lantern":  # hangs from the end of a short stick
+		if lantern_art == null: lantern_art = load("res://assets/painted/teile/handlaterne.png")
+		var tip := P(hand + TD(Vector3(2.4, 2.8, 0.0))) + Vector2(0, -4.8) * s
+		ci.draw_line(P(hand), tip, OUTLINE, 1.5 * s, true)
+		ci.draw_line(P(hand), tip, Color("9a6a3a"), 0.9 * s, true)
+		var tall := 11.5 * s
+		var wide := tall * lantern_art.get_width() / lantern_art.get_height()
+		ci.draw_texture_rect(lantern_art, Rect2(tip + Vector2(-wide / 2, -0.6 * s), Vector2(wide, tall)), false)
 		return
 	var d := TD(pd.td).normalized()
 	var length: float = TOOL_LEN.get(tool, 8.0)
