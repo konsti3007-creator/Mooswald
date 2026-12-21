@@ -113,6 +113,7 @@ func childhood() -> void:
 		for i in range(240):
 			v.tick(1.0)
 			seen[w.status] = true
+			if w.status == "Lernt in der Waldschule" and Walkers.idle(w) == false and w.goal.is_empty(): seen["sits"] = w.anim == "sit" and w.has("watch")
 		verify(wrong(v) == "", "Day %d of childhood: %s" % [d, wrong(v)])
 		var copy = again(v)
 		var twin := Families.person(copy, w.id)
@@ -120,6 +121,7 @@ func childhood() -> void:
 		verify(is_equal_approx(copy.residents[0].since, v.residents[0].since) and copy.residents[0].life == v.residents[0].life, "Ages are saved")
 	for s in ["Bleibt bei den Eltern", "Spielt im Dorf", "Schläft"]: verify(seen.has(s), "A child does: %s (%s)" % [s, seen.keys()])
 	verify(seen.has("Lernt in der Waldschule") and w.lessons >= Families.LESSONS, "It goes to school: %d" % w.lessons)
+	verify(seen.get("sits", false), "At school it sits and looks at the school")
 	v.tick(1.0)
 	verify(Families.grown(v, w) and w.told, "It has grown up")
 	verify(Families.person(v, w.id).has("walker"), "Without a bed it waits at home")

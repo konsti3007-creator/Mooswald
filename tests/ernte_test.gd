@@ -220,7 +220,7 @@ func orchard() -> void:
 
 ## After a harvest by hand a woodling comes and picks; the goods are counted once.
 func pickers() -> void:
-	for kind in ["Apfelbaum", "Beeren", "Wildbaum"]:
+	for kind in ["Apfelbaum", "Beeren", "Wildbaum", "Feld", "Feld2"]:
 		var v = village()
 		v.resources.holz = 100
 		var at := Vector2i(8, 6)
@@ -231,9 +231,10 @@ func pickers() -> void:
 				for x in range(3, 12):
 					if Model.Content.TREE_SORTS[Model.tree_sort(Vector2i(x, y))] == "apfel" and not v.occupied.has(Vector2i(x, y)): at = Vector2i(x, y)
 			v.insert(at, kind)
-		else: verify(v.place(at, kind), kind + " stands")
+		else: verify(v.place(at, kind.left(4) if kind.begins_with("Feld") else kind), kind + " stands")
 		for i in range(30): v.tick(0.1)
 		var b: Dictionary = v.buildings[at]
+		if b.type == "Feld": b.merge({"sown": true, "crop": "korn" if kind == "Feld" else "karotten"}, true)
 		b.progress = 1.0
 		var goods: Dictionary = v.resources.duplicate()
 		verify(v.harvest(at), kind + " is harvested")
@@ -248,13 +249,19 @@ func pickers() -> void:
 			v.tick(0.1)
 			var left := Residents.picking(v, b)
 			if left >= 0.0 and (seen.is_empty() or seen[-1] != left): seen.append(left)
-			if r.task.get("type", "") == "gather": passes = int(r.task.get("passes", 0))
+			if r.task.get("type", "") == "gather":
+				passes = int(r.task.get("passes", 0))
+				if b.type == "Feld": verify(not b.sown and r.anim in ["walk", "reap" if kind == "Feld" else "dig"], "Nobody sows while the bed is cut: " + r.anim)
 			if r.task.get("type", "") != "gather": break
 		verify(seen.size() > 5 and seen[0] == 1.0 and seen.max() == 1.0 and seen[-1] < 0.2, kind + ": the fruit goes into the basket: %s" % [seen.slice(-3)])
 		verify(passes >= Residents.PICKS - 1 and r.anim != "pluck" and Residents.picking(v, b) < 0.0, kind + ": picked and done (%d)" % passes)
+		if b.type == "Feld":
+			for i in range(300): v.tick(0.1)
+			verify(b.sown, "Afterwards the bed is sown again")
 		var food_gone: int = after.nahrung - v.resources.nahrung
-		for k in after: if k != "nahrung" and k != "werkzeug": verify(v.resources[k] == after[k], "%s: %s counted once" % [kind, k])
+		for k in after: if k != "nahrung" and k != "werkzeug" and (k != "muenzen" or b.type != "Feld"): verify(v.resources[k] == after[k], "%s: %s counted once" % [kind, k])
 		verify(after.nahrung > goods.nahrung or kind == "Beeren", kind + " brought food")
+		if b.type == "Feld": continue
 		verify(food_gone >= 0, "Food is only eaten")
 	# Nobody free: the harvest stays as it was.
 	var w = village()

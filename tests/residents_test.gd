@@ -24,6 +24,7 @@ func _initialize() -> void:
 	specialists()
 	migration()
 	trades()
+	nights()
 	print("MOOSWINKEL RESIDENTS: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -32,13 +33,36 @@ func trades() -> void:
 	const AnimDefs = preload("res://scripts/anim/anim_defs.gd")
 	const Rig = preload("res://scripts/anim/woodling_rig.gd")
 	verify(AnimDefs.WORK_ANIM.Schmiede == "forge" and AnimDefs.WORK_ANIM.Schule == "teach", "Smiths forge, teachers teach")
+	for type in AnimDefs.WORK_ANIM: verify(AnimDefs.ANIMS.has(AnimDefs.WORK_ANIM[type]) and Residents.CRAFT.has(AnimDefs.WORK_ANIM[type]), type + " has its own movement and words for it")
+	verify(not "knead" in [AnimDefs.WORK_ANIM.Schafweide, AnimDefs.WORK_ANIM.Weberei, AnimDefs.WORK_ANIM.Toepferei] and AnimDefs.WORK_ANIM.Koehlerei != "stir", "Herders, weavers, potters and burners no longer borrow the baker's and the cook's hands")
 	for anim in AnimDefs.ANIMS:
 		for k in range(AnimDefs.frame_count(anim)):
 			var p: Dictionary = Rig.pose(anim, k)
-			if p.tool != "" and p.tool != "picker": verify(Rig.TOOL_ART.has(p.tool), "%s uses a painted tool" % anim)
+			if p.tool != "": verify(Rig.TOOL_ART.has(p.tool) or p.tool in Rig.DRAWN, "%s uses a painted tool" % anim)
 			if p.item != "": verify(Rig.ITEMS.has(p.item) and ResourceLoader.exists("res://assets/painted/teile/%s.png" % Rig.ITEMS[p.item][0]), "%s carries a painted thing" % anim)
 	for item in Rig.ITEMS: verify(ResourceLoader.exists("res://assets/painted/teile/%s.png" % Rig.ITEMS[item][0]), "Picture of %s" % item)
 	verify(Residents._step_anim({"good": "erz", "tool": "pick"}, "mine") == "hew" and Residents._step_anim({"good": "lehm", "tool": "shovel"}, "mine") == "dig" and Residents._step_anim({}, "mine") == "mine", "Miners hew, clay is dug, stone is broken")
+
+## At night whoever has nothing to do sleeps at home; work still gets done.
+func nights() -> void:
+	var v = Model.new()
+	v.insert(Vector2i(4, 4), "Haus")
+	Residents.sync_population(v)
+	for i in range(200): v.tick(0.1)
+	verify(not v.residents.any(func(r): return r.task.get("sleep", false)), "By day nobody goes to bed")
+	v.elapsed = Residents.DAY + 150.0
+	for i in range(300): v.tick(0.1)
+	verify(v.residents.all(func(r): return r.task.get("sleep", false) and Residents.doing(v, r)[1] in ["Schläft zu Hause", "Geht schlafen"]), "At night the idle sleep: %s" % [v.residents.map(func(r): return Residents.doing(v, r)[1])])
+	verify(v.place(Vector2i(8, 8), "Feld"), "A bed is laid out at night")
+	v.buildings[Vector2i(8, 8)].sown = false
+	var sown := false
+	for i in range(400):
+		v.tick(0.1)
+		if v.buildings[Vector2i(8, 8)].sown: sown = true
+	verify(sown, "A sleeper gets up to sow it")
+	v.elapsed = Residents.DAY * 2.0 + 10.0
+	for i in range(200): v.tick(0.1)
+	verify(not v.residents.any(func(r): return r.task.get("sleep", false)), "In the morning everybody is up")
 
 ## Small village: one house, one lodge, one tree.
 func forest_village():

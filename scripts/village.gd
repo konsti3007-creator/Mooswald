@@ -949,7 +949,7 @@ func harvest(c: Vector2i) -> bool:
 	events.append({"type": "harvested", "bid": b.id, "goods": yield_items, "x": float(a.x), "y": float(a.y)})
 	if events.size() > Residents.MAX_EVENTS: events.pop_front()
 	if b.type == "Feld": Favors.note(self, "ernten", b.crop)
-	else: Residents.send_picker(self, b)
+	Residents.send_picker(self, b)
 	if not lost.is_empty(): notice += " Lager voll: %s gingen verloren. Baue eine Vorratsscheune oder verkaufe Waren." % ", ".join(lost)
 	check_quests()
 	return true

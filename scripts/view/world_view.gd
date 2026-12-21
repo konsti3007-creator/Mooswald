@@ -499,9 +499,16 @@ func _consume_events(v) -> void:
 					"bubble": _burst(at + Vector2(0, -8), 2, [Color("e05a6a"), Color("f2a3ab")], 12.0, 0.6, 2.0, -20.0)
 					"bees":
 						for i in range(3): particles.append({"pos": at + Vector2(randf_range(-10, 10), -20), "vel": Vector2(randf_range(-20, 20), randf_range(-20, -5)), "t": 0.0, "life": 1.4, "col": Color("e8b830"), "size": 1.4, "grav": 0.0, "bee": true})
-					"wipe": pass
-				if e.event in ["stroke", "press", "stir", "bubble"] and randf() < 0.5: game.play_sfx("work_" + str(e.event), at)
+					"snip": _burst(at + Vector2(0, -6), 3, [Color(1, 1, 0.97, 0.9)], 16.0, 0.8, 2.0, 30.0)
+					"squirt": _burst(at + Vector2(0, -3), 2, [Color(1, 1, 1, 0.9)], 10.0, 0.4, 1.2)
+					"squeeze": _burst(at + Vector2(0, -4), 3, [Color("d9a441"), Color("e8c66a")], 14.0, 0.6, 1.6)
+					"embers": _burst(at + Vector2(0, -8), 4, [Color("ffb040"), Color("ff7a30")], 50.0, 0.5, 1.2, 40.0)
+					"smoke": _burst(at + Vector2(0, -18), 3, [Color(0.7, 0.7, 0.7, 0.6)], 10.0, 1.4, 3.0, -25.0)
+				var sound: String = WORK_SOUND.get(e.event, "")
+				if sound != "" and randf() < 0.5: game.play_sfx("work_" + sound, at)
 	v.events.clear()
+
+const WORK_SOUND := {"stroke": "stroke", "press": "press", "stir": "stir", "bubble": "bubble", "snip": "press", "squirt": "bubble", "shuttle": "stroke", "shape": "stir", "squeeze": "press", "embers": "stroke"}
 
 ## Goods with their amount, rising from a place.
 func _gain(at: Vector2, goods: Dictionary) -> void:
@@ -1716,7 +1723,9 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	var v = village()
 	node.rect = Rect2(p - Vector2(36, 34) + node.position, Vector2(72, 44))
 	node.pick_tex = null
-	if not b.get("sown", true):
+	# Harvested by the player: the plants stand until a woodling has cut them.
+	var left: float = Residents.picking(v, b) if b.type == "Feld" and not b.get("sown", true) else -1.0
+	if not b.get("sown", true) and left <= 0.0:
 		for i in range(5):
 			node.draw_circle(p + Vector2(-14 + i * 7, -2 + (i % 2) * 3), 1.2, Color("a98256"))
 		return
@@ -1724,9 +1733,9 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	var crop: String = b.get("crop", "korn")
 	# Berry bushes keep their size; their berries are green until they are ripe.
 	if bush: crop = "beeren" if b.progress >= 1.0 or Residents.picking(v, b) > 0.35 else "beeren_unreif"
-	var stage := mini(3, int(b.progress * 4))
-	var gone: bool = v.withered(b)
-	var old: bool = v.overripe(b) or gone
+	var stage := mini(3, int(b.progress * 4)) if left < 0.0 else 3
+	var gone: bool = v.withered(b) and left < 0.0
+	var old: bool = (v.overripe(b) or gone) and left < 0.0
 	var sway := sin(visual_time * 1.6 + node.cell.x) * 0.03
 	if shakes.has(b.id): sway += sin(visual_time * 45.0) * 0.06
 	# Four painted plants, back to front; young ones small and green, overripe ones wilted.
@@ -1737,7 +1746,8 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	if gone: tint = Color(0.5, 0.4, 0.3)
 	var h := 34.0 * grow
 	var dims := Vector2(h * tex.get_width() / tex.get_height(), h)
-	for spot in [Vector2(0, -13), Vector2(-15, -5), Vector2(15, -5), Vector2(0, 3)]:
+	var spots := [Vector2(0, -13), Vector2(-15, -5), Vector2(15, -5), Vector2(0, 3)]
+	for spot in spots if left < 0.0 else spots.slice(0, ceili(left * 4.0)):
 		# Overripe plants hang, withered ones lie on the ground.
 		var lean := (1.25 if gone else 0.35) * (1.0 if int(spot.x + spot.y) % 2 else -1.0) if old and not bush else 0.0
 		node.draw_set_transform(p + spot, lean + sway * (1.0 + spot.x * 0.02), Vector2.ONE)

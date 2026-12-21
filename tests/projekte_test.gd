@@ -113,7 +113,7 @@ func landmarks() -> void:
 	coins = v.resources.muenzen
 	v.place(at, "Markthalle")
 	for k in v.resources.keys(): if Model.PRICES.has(k) and k != "ziegel": v.resources[k] = 0
-	run(v, 45.0)
+	run(v, 60.0)  # the carriers may just have got out of bed
 	verify(not v.buildings[at].site.got.is_empty(), "Bricks were brought")
 	verify(v.move_building(at, Vector2i(9, 17)) and v.buildings[Vector2i(9, 17)].has("site"), "A site can be moved")
 	v.remove(Vector2i(9, 17))

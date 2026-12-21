@@ -149,6 +149,20 @@ static func pose(anim: String, k: int, extra := {}) -> Dictionary:
 			_pour(p, k)
 		"knead":
 			_knead(p, k)
+		"shear":
+			_shear(p, k)
+		"milk":
+			_milk(p, k)
+		"weave":
+			_weave(p, k)
+		"throw":
+			_throw(p, k)
+		"press":
+			_press(p, k)
+		"stoke":
+			_dig(p, k)
+		"hang":
+			_hang(p, k)
 		"stir":
 			_stir(p, k)
 		"bees":
@@ -542,6 +556,77 @@ static func _knead(p: Dictionary, k: int) -> void:
 	p.ia = Vector3(0, 7.4, 1.6)
 	p.hp = 0.25
 
+## Bent over the sheep: the left hand holds the fleece, the shears snip along.
+static func _shear(p: Dictionary, k: int) -> void:
+	var along := float(k) / 8.0
+	p.tool = "shears"
+	p.fill = [1.0, 0.6, 0.0, 0.5, 1.0, 0.6, 0.0, 0.5][k]
+	p.hr = Vector3(4.0 - along * 5.0, 7.4, 3.2)
+	p.td = Vector3(-0.8, 0.5, -0.2).normalized()
+	p.hl = Vector3(-3.2, 7.6, 3.4)
+	p.lean = 0.30
+	p.bz = -0.8
+	p.hp = 0.3
+
+## Crouching at the pail, the hands pull in turn.
+static func _milk(p: Dictionary, k: int) -> void:
+	var pull := 0.5 + 0.5 * sin(float(k) / 8.0 * TAU * 2.0)
+	p.tool = "pail"
+	p.hl = Vector3(-1.5, 7.0, 4.4 - pull * 1.6)
+	p.hr = Vector3(1.5, 7.0, 2.8 + pull * 1.6)
+	p.td = Vector3(0, 1, 0)
+	p.lean = 0.26
+	p.bz = -2.6
+	p.hp = 0.3
+
+## At the loom: the shuttle flies from hand to hand through the threads.
+static func _weave(p: Dictionary, k: int) -> void:
+	var a := float(k) / 8.0 * TAU
+	p.tool = "loom"
+	p.td = Vector3(0, 1, 0)
+	p.hl = Vector3(-3.4 + cos(a) * 1.6, 7.0, 5.4 + absf(sin(a)) * 0.8)
+	p.hr = Vector3(3.4 + cos(a) * 1.6, 7.0, 5.4 + absf(sin(a)) * 0.8)
+	p.fill = 0.5 + 0.5 * cos(a)
+	p.twist = cos(a) * 0.08
+	p.lean = 0.10
+	p.hp = 0.2
+
+## At the wheel: both hands draw the clay upwards.
+static func _throw(p: Dictionary, k: int) -> void:
+	var up := 0.5 - 0.5 * cos(float(k) / 8.0 * TAU)
+	p.tool = "wheel"
+	p.td = Vector3(0, 1, 0)
+	p.fill = float(k) / 8.0
+	p.hl = Vector3(-2.2 + up * 0.5, 7.4, 3.6 + up * 1.8)
+	p.hr = Vector3(2.2 - up * 0.5, 7.4, 3.6 + up * 1.8)
+	p.item = "clay"
+	p.ia = Vector3(0, 7.4, 4.2)
+	p.lean = 0.24
+	p.bz = -0.6
+	p.hp = 0.3
+
+## Fruit press: the whole weight goes onto the lever.
+static func _press(p: Dictionary, k: int) -> void:
+	var down: float = [0.0, 0.15, 0.45, 0.8, 1.0, 0.9, 0.5, 0.15][k]
+	p.tool = "lever"
+	p.td = Vector3(0, 1, 0)
+	p.hl = Vector3(-1.3, 5.6, 9.0 - down * 5.0)
+	p.hr = Vector3(1.3, 5.6, 9.0 - down * 5.0)
+	p.lean = 0.04 + down * 0.26
+	p.bz = -down * 1.6
+	p.hp = 0.1 + down * 0.2
+
+## Smokehouse: fish go up onto the rod, the empty hands come down again.
+static func _hang(p: Dictionary, k: int) -> void:
+	var lift: float = [0.0, 0.3, 0.65, 0.95, 1.0, 0.7, 0.35, 0.1][k]
+	p.hl = Vector3(-2.0, 6.0, 4.0 + lift * 7.0)
+	p.hr = Vector3(2.0, 6.0, 4.0 + lift * 7.0)
+	if k < 5:
+		p.item = "fish"
+		p.ia = Vector3(0, 6.4, 4.6 + lift * 7.0)
+	p.lean = 0.12 - lift * 0.2
+	p.hp = 0.1 - lift * 0.4
+
 static func _stir(p: Dictionary, k: int) -> void:
 	var a := float(k) / 8.0 * TAU
 	p.tool = "ladle"
@@ -829,8 +914,71 @@ func _arm(elbow: Vector3, hand: Vector3, side: int) -> void:
 	_bone(FOREARM_PART, elbow - dir * 0.8, hand + dir * 1.2, 6.6, 0.0)
 	if mine and not behind: _tool(hand)
 
+## Tools and workplaces drawn here instead of painted.
+const DRAWN := ["cane", "picker", "lantern", "shears", "pail", "loom", "wheel", "lever"]
+const WOOD := Color("9a6a3a")
+
+func _stick(a: Vector3, b: Vector3, col: Color, width: float) -> void:
+	ci.draw_line(P(a), P(b), OUTLINE, (width + 0.7) * s, true)
+	ci.draw_line(P(a), P(b), col, width * s, true)
+
+## Tub seen from the side, standing on the ground at `at`.
+func _tub(at: Vector3, wide: float, high: float, inside: Color) -> void:
+	var c := P(at)
+	var shape := PackedVector2Array([c + Vector2(-wide * 0.8, 0) * s, c + Vector2(wide * 0.8, 0) * s, c + Vector2(wide, -high) * s, c + Vector2(-wide, -high) * s])
+	_poly(shape, Color("b5824a"))
+	ci.draw_polyline(PackedVector2Array([shape[3], shape[0], shape[1], shape[2]]), OUTLINE, 0.6 * s, true)
+	ci.draw_line(shape[3], shape[2], inside, 1.2 * s, true)
+
 func _tool(hand: Vector3) -> void:
 	var tool: String = pd.tool
+	if tool == "shears":
+		var a := P(hand)
+		var b := P(hand + TD(pd.td).normalized() * 5.0)
+		var open := (b - a).orthogonal().normalized() * float(pd.fill) * 1.5 * s
+		for tip in [b + open, b - open]:
+			ci.draw_line(a, tip, OUTLINE, 1.5 * s, true)
+			ci.draw_line(a, tip, Color("c9d0d6"), 0.9 * s, true)
+		return
+	if tool == "pail":
+		_tub(Vector3(0, 7.0, 0), 2.2, 3.2, Color("f6f3ea"))
+		return
+	if tool == "loom":  # low beam in front, high beam behind, the threads slant between them
+		var low := Vector3(0, 8.6, 4.6)
+		var high := Vector3(0, 12.5, 10.5)
+		var side := Vector3(5.0, 0, 0)
+		for x in [-5.0, 5.0]:
+			_stick(Vector3(x, high.y, 0), Vector3(x, high.y, high.z), WOOD, 1.2)
+			_stick(Vector3(x, low.y, 0), Vector3(x, low.y, low.z), WOOD, 1.2)
+		var half := low.lerp(high, 0.4)
+		_poly(PackedVector2Array([P(low - side), P(low + side), P(half + side), P(half - side)]), Color("c8794a"))
+		for i in range(6):
+			var x := -4.5 + i * 1.8
+			ci.draw_line(P(half + Vector3(x, 0, 0)), P(high + Vector3(x, 0, 0)), Color(0.96, 0.93, 0.85, 0.9), 0.4 * s, true)
+		_stick(low - side, low + side, WOOD, 1.0)
+		_stick(high - side, high + side, WOOD, 1.0)
+		var shuttle := half + Vector3(-3.0 + 6.0 * float(pd.fill), 0, 0.3)
+		_stick(shuttle - Vector3(1, 0, 0), shuttle + Vector3(1, 0, 0), Color("e8cf9c"), 0.8)
+		return
+	if tool == "wheel":  # a turning disc on a short post
+		_stick(Vector3(0, 7.4, 0), Vector3(0, 7.4, 2.6), WOOD, 1.4)
+		var c := P(Vector3(0, 7.4, 2.8))
+		var ring := PackedVector2Array()
+		for i in range(14): ring.append(c + Vector2(cos(i / 14.0 * TAU) * 3.6, sin(i / 14.0 * TAU) * 1.2) * s)
+		_poly(ring, Color("8d8478"))
+		ring.append(ring[0])
+		ci.draw_polyline(ring, OUTLINE, 0.6 * s, true)
+		var turn := float(pd.fill) * TAU
+		ci.draw_line(c, c + Vector2(cos(turn) * 3.2, sin(turn) * 1.0) * s, Color("6f675c"), 0.5 * s, true)
+		return
+	if tool == "lever":  # post behind the tub, the lever pushes the lid down
+		var top := Vector3(0, 13.0, 8.0)
+		var mid := hand.lerp(top, 0.55)
+		_stick(Vector3(0, 13.0, 0), top, WOOD, 1.4)
+		_stick(mid, Vector3(mid.x, mid.y, 3.0), WOOD, 1.0)
+		_tub(Vector3(0, mid.y, 0), 3.0, 3.6, Color("d9a441"))
+		_stick(hand - (top - hand).normalized() * 1.5, top, WOOD, 1.2)
+		return
 	if tool == "cane":  # from the ground to a crook above the hand
 		var foot := P(Vector3(hand.x, hand.y, 0.0))
 		var top := P(hand) + Vector2(0, -1.6) * s

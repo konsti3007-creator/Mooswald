@@ -488,12 +488,21 @@ static func _guide(v, w: Dictionary) -> void:
 		for b in v.buildings.values():
 			if b.type != "Schule": continue
 			var gates: Array = v.entrances(v.anchor_of(b.id))
-			if gates.is_empty() or not Nav.reachable(v, here, gates[int(w.id) % gates.size()]): continue
+			# Everybody at the door that faces the viewer, so that the rows are seen.
+			gates = gates.filter(func(g): return Nav.reachable(v, here, g))
+			if gates.is_empty(): continue
+			gates.sort_custom(func(a, b): return a.x + a.y > b.x + b.y)
 			w.status = "Lernt in der Waldschule"
 			if int(w.lesson_day) != int(v.elapsed / DAY):
 				w.lesson_day = int(v.elapsed / DAY)
 				w.lessons = int(w.lessons) + 1
-			Walkers.send(w, Vector2(gates[int(w.id) % gates.size()]), SCHOOL_ENDS - t, "look")
+			# In rows of three in front of the door, eyes on the school.
+			var gate := Vector2(gates[0])
+			var school: Vector2 = Vector2(v.anchor_of(b.id)) + Vector2(v.DEFS.Schule.size - Vector2i.ONE) * 0.5
+			var to := (school - gate).normalized()
+			var seat := children(v).find(w)
+			Walkers.send(w, gate + Vector2(-to.y, to.x) * ((seat % 3) - 1.0) * 0.42 - to * (0.4 * (seat / 3 % 3) - 0.1), SCHOOL_ENDS - t, "sit")
+			w.watch = [school.x, school.y]
 			return
 	var mid := home
 	if years < SMALL:
