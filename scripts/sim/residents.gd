@@ -167,6 +167,7 @@ static func _drop_resident(v, r: Dictionary) -> void:
 ## Gives a woodling a fixed workplace (-1: the game decides again).
 ## Returns why not, "" = done.
 static func assign(v, r: Dictionary, id: int) -> String:
+	if r.has("special"): return "Besondere Waldlinge gehen nur ihrer eigenen Arbeit nach."
 	if id >= 0:
 		var b: Dictionary = v.building_by_id(id)
 		if b.is_empty() or not v.is_workplace(b.type): return "Das ist kein Arbeitsplatz."
@@ -194,6 +195,17 @@ static func assign_jobs(v) -> void:
 	# Places given by hand come first; a paused workplace keeps its woodling
 	# for later, who helps elsewhere meanwhile.
 	var settled := {}
+	# Special woodlings keep to their own trade and take nobody's place there.
+	for r in v.residents:
+		if not r.has("special"): continue
+		settled[r.id] = true
+		r.pin = -1
+		var own := -1
+		for id in slots:
+			if own < 0 and v.building_by_id(id).type == v.SPECIALISTS[r.special].job: own = id
+		if r.job != own:
+			_leave_job(v, r)
+			r.job = own
 	for r in v.residents:
 		var pin: int = r.get("pin", -1)
 		if pin < 0: continue
@@ -218,17 +230,6 @@ static func assign_jobs(v) -> void:
 		if open.get(id, 0) > 0:
 			vacancies.append(id)
 			open[id] -= 1
-	# Specialists first take a free place in their own trade.
-	for r in free.duplicate():
-		var trade: String = v.SPECIALISTS.get(r.get("special",""), {}).get("job","")
-		if trade == "": continue
-		for id in vacancies:
-			var bb: Dictionary = v.building_by_id(id)
-			if not bb.is_empty() and bb.type == trade:
-				r.job = id
-				vacancies.erase(id)
-				free.erase(r)
-				break
 	# Fill vacancies in building order with the free resident living closest.
 	for id in vacancies:
 		if free.is_empty(): break
@@ -316,8 +317,8 @@ static func choose_task(v, r: Dictionary) -> void:
 	if v.Families.lesson(v, r): return
 	# Sowing goes first: an empty bed calls whoever has just finished a piece
 	# of work, fixed workplace or not.
-	if _job_fields(v, r, true): return
-	if _job_site(v, r): return
+	if helps(r) and _job_fields(v, r, true): return
+	if not r.has("special") and _job_site(v, r): return
 	if r.job >= 0:
 		var a: Vector2i = v.anchor_of(r.job)
 		if a.x >= 0:
@@ -334,8 +335,17 @@ static func choose_task(v, r: Dictionary) -> void:
 					if _job_dig(v, r, a, b): return
 				_:
 					if _job_workshop(v, r, a, b): return
-	if _job_fields(v, r): return
+	if helps(r) and _job_fields(v, r): return
 	_job_idle(v, r)
+
+## Works on the beds: everybody but the special woodlings, of whom only the
+## gardener does.
+static func helps(r: Dictionary) -> bool:
+	return r.get("special", "garten") == "garten"
+
+## Woodlings the village can give work to.
+static func hands(v) -> int:
+	return v.residents.filter(func(r): return not r.has("special")).size()
 
 ## Under a roof: at work in a workshop or sheltering.
 static func _indoors(r: Dictionary) -> bool:
@@ -877,7 +887,7 @@ static func sowing(v, b: Dictionary) -> Dictionary:
 		return {"kind": "sowing", "who": r, "time": maxf(0.0, AnimDefs.length("sow") * LOOPS.sow - r.at)}
 	var missing: int = seed_price(v, b) - int(v.resources.muenzen)
 	if missing > 0: return {"kind": "coins", "missing": missing}
-	if v.residents.is_empty(): return {"kind": "nobody"}
+	if not v.residents.any(func(r): return helps(r)): return {"kind": "nobody"}
 	var a: Vector2i = v.anchor_of(b.id)
 	var cells: Array = v.work_cells(a)
 	var wait := INF
@@ -890,7 +900,7 @@ static func sowing(v, b: Dictionary) -> Dictionary:
 		if longer > 0.0 or (longer == 0.0 and other.id < b.id): ahead += 1
 	var hands := 0
 	for r in v.residents:
-		if r.trapped: continue
+		if r.trapped or not helps(r): continue
 		var here := _cell(r)
 		var near := INF
 		for c in cells:
@@ -1347,7 +1357,7 @@ static func send_picker(v, b: Dictionary) -> void:
 ## Doing nothing much, or only on the way to a piece of work.
 static func _free_for_picking(r: Dictionary) -> bool:
 	var t: Dictionary = r.task
-	return t.is_empty() or t.type in ["idle", "stroll"] or int(t.step) == 0 and t.type in ["tend", "sow", "work", "fetch", "wood", "stone"]
+	return helps(r) and (t.is_empty() or t.type in ["idle", "stroll"] or int(t.step) == 0 and t.type in ["tend", "sow", "work", "fetch", "wood", "stone"])
 
 ## How much of the harvest still hangs there while it is picked, 0..1; -1 if
 ## nobody is picking.

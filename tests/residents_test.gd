@@ -305,6 +305,22 @@ func specialists() -> void:
 	for r in v.residents:
 		if r.get("special", "") == "holz": specialist = r
 	verify(not specialist.is_empty(), "The named specialist moved in")
+	var lodge: int = v.buildings[Vector2i(9, 4)].id
+	verify(specialist.job == lodge and v.residents.filter(func(r): return r.job == lodge).size() == 2, "She works at the lodge and takes nobody's place there")
+	verify(Residents.hands(v) == 2 and Residents.assign(v, specialist, lodge) != "" and specialist.get("pin", -1) < 0, "She is no hand for the village and cannot be sent elsewhere")
+	for kind in ["HausHolz", "HausGarten"]:
+		var lone = Model.new()
+		lone.xp = Model.xp_for_level(20)
+		lone.insert(Vector2i(4, 4), kind)
+		lone.insert(Vector2i(8, 8), "Feld")
+		lone.buildings[Vector2i(8, 8)].sown = false
+		Residents.sync_population(lone)
+		var seen := {}
+		for i in range(900):
+			lone.tick(0.1)
+			seen[lone.residents[0].task.get("type", "")] = true
+		verify(lone.buildings[Vector2i(8, 8)].sown == (kind == "HausGarten"), "%s: only the gardener sows (%s)" % [kind, seen.keys()])
+		verify(kind == "HausGarten" or not seen.keys().any(func(t): return t in ["sow", "tend", "site", "gather", "work"]), "Without her own workplace she does no other work")
 	var start: int = v.resources.holz
 	var counts := run(v, 200.0)
 	verify(counts.get("handover", 0) > 0 and (v.resources.holz - start) % (Residents.LOAD_WOOD + 2) == 0, "Holzmeisterin: 2 wood more per trip")

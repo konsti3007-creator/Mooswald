@@ -1097,6 +1097,9 @@ func doing_text(r: Dictionary) -> String:
 
 ## Label of the workplace; several of the same kind are numbered.
 func workplace_name(r: Dictionary) -> String:
+	if r.job < 0 and r.has("special"):
+		var trade: String = Model.SPECIALISTS[r.special].job
+		return "Pflegt die Beete" if r.special == "garten" else "Wirkt durch Rat, ohne Werkstatt" if trade == "" else "Wartet auf: %s" % Model.DEFS[trade].label
 	return _place_name(int(r.job)) if r.job >= 0 else "Hilft auf den Beeten"
 
 func _place_name(id: int) -> String:
@@ -1135,6 +1138,10 @@ func _workers_of(id: int) -> Array:
 	for r in village.residents:
 		if r.job == id: list.append(r)
 	return list
+
+## Places taken: special woodlings work there on top and take none.
+func _places_taken(crew: Array) -> int:
+	return crew.filter(func(r): return not r.has("special")).size()
 
 ## Building state shown as an icon in the world and in the info panel.
 func building_state(b: Dictionary) -> String:
@@ -1250,8 +1257,8 @@ func _update_ui() -> void:
 	trade_label.text = "%s\n\nLieferung: %d %s\nBelohnung: %d Münzen + %d Erfahrung\n\n%s\n\nDer freie Verkauf kauft jeweils drei Waren." % [q.title,q.amount,Model.NAMES[q.kind],q.coins,q.xp,"Bereit zur Lieferung" if village.contract_time <= 0 else "Neue Lieferung in %ds" % ceili(village.contract_time)]
 	var idle := 0
 	for res in village.residents:
-		if res.job < 0: idle += 1
-	happiness_label.text = "%d Waldlinge · %d frei für Beete\n%d Nahrung pro Minute\n%s\nGebiet %d/5\nNächstes Land (ab Stufe %d): %s" % [village.population(),idle,ceili(village.population()/2.0),"Alle sind satt." if not village.hungry else "Zu wenig Nahrung: Die Waldlinge arbeiten langsamer.",village.expansion+1,Model.AREAS[mini(village.expansion,Model.AREAS.size()-1)].level,("%s – %s" % [Model.AREAS[village.expansion].name,_cost(village.expansion_cost())]) if village.expansion < Model.AREAS.size() else "Alles erschlossen"]
+		if res.job < 0 and not res.has("special"): idle += 1
+	happiness_label.text = "%d Waldlinge, davon %d Arbeitskräfte · %d frei für Beete\n%d Nahrung pro Minute\n%s\nGebiet %d/5\nNächstes Land (ab Stufe %d): %s" % [village.population(),Residents.hands(village),idle,ceili(village.population()/2.0),"Alle sind satt." if not village.hungry else "Zu wenig Nahrung: Die Waldlinge arbeiten langsamer.",village.expansion+1,Model.AREAS[mini(village.expansion,Model.AREAS.size()-1)].level,("%s – %s" % [Model.AREAS[village.expansion].name,_cost(village.expansion_cost())]) if village.expansion < Model.AREAS.size() else "Alles erschlossen"]
 
 func _update_catalog_info() -> void:
 	var d: Dictionary = Model.DEFS[selected]
@@ -1290,7 +1297,7 @@ func _update_building_panel() -> void:
 	crew_list.visible = is_work
 	if is_work:
 		var hands := _workers_of(village.buildings[inspected].id)
-		crew_list.fill(hands, 0 if village.buildings[inspected].paused else maxi(0, int(village.buildings[inspected].tier) - hands.size()))
+		crew_list.fill(hands, 0 if village.buildings[inspected].paused else maxi(0, int(village.buildings[inspected].tier) - _places_taken(hands)))
 	crop_all_button.visible = is_bed and village.count("Feld") > 1
 	if is_bed: _fill_crop_tiles(village.buildings[inspected])
 	production_button.disabled = not village.buildings.has(inspected) or not village.is_workplace(village.buildings[inspected].type)
@@ -1354,7 +1361,8 @@ func _update_building_panel() -> void:
 		_:
 			if village.is_workplace(b.type):
 				var crew := _workers_of(b.id)
-				text += "Arbeitsplätze: %d/%d\n" % [crew.size(),b.tier]
+				text += "Arbeitsplätze: %d/%d\n" % [_places_taken(crew),b.tier]
+				for r in crew: if r.has("special"): text += "Dazu arbeitet hier %s.\n" % resident_name(r)
 				if d.has("gather"):
 					text += "Liefert %s durch Arbeitsgänge.\n" % Model.NAMES[d.gather]
 				else:
@@ -1417,7 +1425,7 @@ func sowing_text(b: Dictionary) -> String:
 	match s.kind:
 		"coming": return "%s ist unterwegs, da in %s" % [resident_name(s.who), _real_time(s.time)]
 		"sowing": return "%s sät gerade" % resident_name(s.who)
-	return "Kein Waldling frei: alle %d haben zu tun%s" % [village.population(), "" if s.time == INF else ", voraussichtlich da in etwa %s" % _real_time(s.time)]
+	return "Kein Waldling frei: alle %d haben zu tun%s" % [Residents.hands(village), "" if s.time == INF else ", voraussichtlich da in etwa %s" % _real_time(s.time)]
 
 ## The same for the little sign above every empty bed.
 func sowing_short(b: Dictionary) -> String:
