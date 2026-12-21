@@ -235,7 +235,7 @@ func check_mini_touch(game) -> void:
 	game.inspected = Vector2i(-1, -1)
 
 func run() -> void:
-	for path in ["user://village_v1.json", "user://village_v1.json.bak", "user://village_v1.json.tmp"]:
+	for path in ["user://village_v1.json", "user://village_v1.json.bak", "user://village_v1.json.tmp", "user://settings.cfg"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var game = Game.instantiate()
 	root.add_child(game)
