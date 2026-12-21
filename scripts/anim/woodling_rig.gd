@@ -95,6 +95,15 @@ static func pose(anim: String, k: int, extra := {}) -> Dictionary:
 			p.hp = -0.06
 			p.hl = Vector3(-5.6, 1.6, 4.0)
 			p.hr = Vector3(5.6, 1.6, 4.0)
+		"dance":
+			_dance(p, k)
+		"clap":
+			var apart := 6.0 if k % 2 == 0 else 0.7
+			p.hl = Vector3(-apart, 6.4, 8.6)
+			p.hr = Vector3(apart, 6.4, 8.6)
+			p.bz = 0.8 if k % 4 < 2 else -0.3
+			p.sway = 0.5 * sin(k / 8.0 * TAU)
+			p.mouth = 1
 		"rest":
 			_sit(p, k)
 		"carry_idle":
@@ -153,6 +162,20 @@ static func pose(anim: String, k: int, extra := {}) -> Dictionary:
 		var has_item: bool = (k >= 3) if anim == "pickup" else (k < 3)
 		if not has_item: p.item = ""
 	return p
+
+## Hopping from one foot to the other, the arms swing up in turn.
+static func _dance(p: Dictionary, k: int) -> void:
+	var u := k / 8.0 * TAU
+	var side := sin(u)
+	p.sway = 2.4 * side
+	p.twist = 0.45 * side
+	p.bz = 2.4 * absf(side) - 0.6
+	p.fl = Vector3(-HIP_W - 0.8 + 1.6 * minf(0.0, side), 0.8 + 2.0 * maxf(0.0, side), 4.4 * maxf(0.0, side) + maxf(0.0, p.bz) * 0.4)
+	p.fr = Vector3(HIP_W + 0.8 + 1.6 * maxf(0.0, side), 0.8 + 2.0 * maxf(0.0, -side), 4.4 * maxf(0.0, -side) + maxf(0.0, p.bz) * 0.4)
+	p.hl = Vector3(-10.5, 2.4, 9.5 + 6.0 * side)
+	p.hr = Vector3(10.5, 2.4, 9.5 - 6.0 * side)
+	p.hp = 0.12 * side
+	p.mouth = 1
 
 static func _walk(p: Dictionary, u: float, carry: bool) -> void:
 	var cycle: float = AnimDefs.ANIMS["carry_walk" if carry else "walk"].cycle

@@ -22,6 +22,8 @@ const GROUND_PER_CELL := 50.91
 const ANIMS := {
 	"idle": {"durations": [0.34, 0.34, 0.34, 0.34, 0.34, 0.34, 0.12, 0.34], "loop": true},
 	"look": {"durations": [0.30, 0.30, 0.45, 0.30, 0.30, 0.30, 0.45, 0.30], "loop": true},
+	"dance": {"durations": [0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16], "loop": true},
+	"clap": {"durations": [0.18, 0.10, 0.18, 0.10, 0.18, 0.10, 0.18, 0.22], "loop": true},
 	"rest": {"durations": [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6], "loop": true},
 	"walk": {"frames": 8, "cycle": 18.0, "loop": true},
 	"carry_walk": {"frames": 8, "cycle": 15.0, "loop": true},

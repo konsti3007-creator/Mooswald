@@ -260,14 +260,14 @@ func events() -> void:
 	for i in range(40):
 		run(m, Society.DAY)
 		if not m.event.is_empty(): seen[m.event.key] = true
-	verify(seen.size() >= 4, "Different events happen over the seasons (%s)" % str(seen.keys()))
+	verify(seen.size() >= 3, "Different events happen over the seasons (%s)" % str(seen.keys()))
 	verify(m.xp >= xp, "Events never take experience")
 	var e = rich()
 	e.event = {"key": "markttag", "until": e.elapsed + 100.0}
 	var plain: int = 10 * int(Model.PRICES.brot)
 	verify(e.sell_good("brot", 10) == int(plain * 1.2), "Market day pays more")
-	e.event = {"key": "erntefest", "until": e.elapsed + 100.0}
-	verify(is_equal_approx(Society.growth(e), 1.25), "Harvest festival speeds growth")
+	e.event = {"key": "dorffest", "until": e.elapsed + 100.0}
+	verify(is_equal_approx(Society.growth(e), 1.25), "The village party speeds growth")
 	run(e, 101.0)
 	verify(is_equal_approx(Society.growth(e), 1.0), "Events end")
 	e.event = {"key": "wanderhaendler", "until": e.elapsed + 100.0, "good": "glas", "amount": 8, "price": 100}

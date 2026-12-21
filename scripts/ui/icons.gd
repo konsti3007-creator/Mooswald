@@ -352,6 +352,9 @@ static func draw_icon(ci: CanvasItem, k: String, rect: Rect2) -> void:
 				for x in [8.0, 13.0, 18.0]:
 					if k == "regen": ci.draw_line(P.call(x, 18), P.call(x - 1.5, 22), Color("4f8fc8"), 2.0 * s, true)
 					else: ci.draw_circle(P.call(x, 20 + fmod(x, 2.0)), 1.5 * s, Color("8ab8d8"))
+		"fest":
+			ci.draw_line(P.call(3, 6), P.call(21, 6), Color("6b4a2a"), 1.6 * s, true)
+			for i in range(3): _p(ci, PackedVector2Array([P.call(3.5 + i * 6, 6), P.call(8.5 + i * 6, 6), P.call(6 + i * 6, 16)]), [Color("e25b6b"), Color("f2c330"), Color("5fa7c0")][i])
 		"pilze":
 			_p(ci, PackedVector2Array([P.call(9, 12), P.call(15, 12), P.call(16, 21), P.call(8, 21)]), Color("f3e6c8"))
 			_p(ci, PackedVector2Array([P.call(2, 13), P.call(4, 7), P.call(9, 3), P.call(15, 3), P.call(20, 7), P.call(22, 13)]), Color("a4552c"))

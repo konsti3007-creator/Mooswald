@@ -180,3 +180,7 @@ Neu `mitte_test` (53 Prüfungen: Linde, Ausruhen, Treffpunkt, Wahrzeichen und We
 ## Wetter (20. Dezember 2026)
 
 Neu `wetter_test` (1784 Prüfungen: Kalender über 1200 Dorftage, Regen gießt alle gesäten Beete, 20 Sekunden nach Beginn eines Gewitters ist niemand mehr im Freien, danach arbeiten alle weiter, Pilze nie auf Wegen, Wasser oder Gebäuden, Speichern im Gewitter, alte und kaputte Spielstände). Der Testspieler schafft die Aufträge mit Regen in 3225 statt 4205 Sekunden Spielzeit. Bildprüfung `tests/qa_wetter.gd`. Nicht geprüft: wie Regen und Donner klingen.
+
+## Feste (21. Dezember 2026)
+
+Neu `feste_test` (Dorfjahr bei einfachem und vierfachem Tempo mit Laden mitten im Fest, Wunsch und Belohnung genau einmal, Abend mit und ohne Dorflinde, alle vier Wirkungen, Geschenke, Sammelbuchseite, alte und kaputte Spielstände). Gefunden und behoben: Durch die Festtage wäre die Sternschnuppennacht nie mehr gekommen; der Tanz war so klein, dass man ihn nicht sah; ein Fest mit 142 Waldlingen kostete 107 ms je Spielsekunde (Budget 82,5), jetzt etwa 30. `perf` misst das Fest seither mit. Bildprüfung mit `qa_feste`. Der Testspieler braucht 3391 Sekunden Spielzeit. Nicht geprüft: Bildrate auf dem Laptop, Spielspaß.

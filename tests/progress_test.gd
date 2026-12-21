@@ -137,6 +137,8 @@ func collection() -> void:
 	for g in Content.MINIGAMES: Progress.game_end(v, g, Content.MINIGAMES[g].buildings[0], 3, 1)
 	Progress.game_end(v, "angeln", "Angler", 1, 1)
 	verify(Progress.page_done(v, "sterne"), "Three stars everywhere fill the page, a worse round keeps them")
+	for i in range(4): v.feast_count[i] = 1
+	verify(Progress.page_done(v, "feste"), "Four big feasts fill the page")
 	var copy = Model.new()
 	verify(copy.restore(JSON.parse_string(JSON.stringify(v.serialize()))), "Village with a full book loads")
 	for key in Content.BOOK_PAGES: verify(Progress.page_done(copy, key), "Page %s is kept" % key)

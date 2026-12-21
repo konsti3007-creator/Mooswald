@@ -53,7 +53,7 @@ func refresh(time: float) -> void:
 	display_dir = _quantise(r.facing)
 	var info := frame_info()
 	# What it is doing; too small to see from far away.
-	var b: String = Residents.doing(world.village(), r)[0] if world.game.camera.zoom.x >= 0.8 else ""
+	var b: String = Residents.doing(world.village(), r)[0] if world.game.camera.zoom.x >= 0.8 and r.task.get("type", "") != "feast" else ""
 	if not world.game.show_doing and not b in ["schlaf", "frage"]: b = ""
 	var f: Dictionary = Favors.of(world.village(), r.id)
 	if not f.is_empty(): b = "anliegen_an" if f.taken else "anliegen"

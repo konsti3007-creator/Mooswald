@@ -41,7 +41,7 @@
 
 ## Als Nächstes geplant
 
-Nachbardörfer mit Geschichten, Feste, Familien, Alter und Tod, Wetter und Fotomodus: [PLAN-LEBENDIGES-DORF.md](PLAN-LEBENDIGES-DORF.md). Noch nicht gebaut.
+Nachbardörfer mit Geschichten, Feste, Familien, Alter und Tod, Wetter und Fotomodus: [PLAN-LEBENDIGES-DORF.md](PLAN-LEBENDIGES-DORF.md). Gebaut sind Dorfmitte, Fotomodus, Wetter und Feste.
 
 ## Noch notwendig für eine Veröffentlichung
 

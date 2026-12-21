@@ -11,6 +11,7 @@ const ForestMap = preload("res://scripts/ui/forest_map.gd")
 const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const PeopleList = preload("res://scripts/ui/people_list.gd")
 const PhotoMode = preload("res://scripts/ui/photo_mode.gd")
+const Feasts = preload("res://scripts/sim/feasts.gd")
 const Weather = preload("res://scripts/sim/weather.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
@@ -69,6 +70,7 @@ var people_window: AcceptDialog
 var crew_list: Control         # who works in the selected building
 var friend_row: HBoxContainer  # hearts of the selected woodling
 var talk_button: Button
+var feast_button: Button
 var favor_box: VBoxContainer   # open requests in the tab of the quests
 var favor_window: AcceptDialog
 var favor_rid := -1            # who is speaking in the window
@@ -491,6 +493,10 @@ func _setup_ui() -> void:
 			quest_label = _label("",content)
 			quest_label.custom_minimum_size.x = 209
 			quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			feast_button = _button("", content, func(): Feasts.give(village); _update_ui())
+			feast_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			feast_button.custom_minimum_size.x = 250
+			feast_button.add_theme_font_size_override("font_size", 12)
 			favor_box = VBoxContainer.new()
 			content.add_child(favor_box)
 			_button("Zeig mir, wie",content,func(): _guide(); _update_ui()).tooltip_text = "Wählt das passende Gebäude aus und erklärt den nächsten Schritt."
@@ -924,7 +930,7 @@ func _catalog() -> void:
 		does.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		does.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		does.add_theme_color_override("font_color", Color("4f6a3a"))
-		var sub := ("Geschenk: Seite „%s“ ist voll" if Progress.page_done(village, d.book) else "Geschenk des Sammelbuchs (Seite „%s“)") % Content.BOOK_PAGES[d.book].label if d.has("book") else ("Geschenk: %d zum Pflanzen" % village.gifts if village.gifts > 0 else "Geschenk von Waldlingen mit fünf Herzen") if d.has("gift") else _project_price(d) if d.has("project") and unlocked else _cost(d.cost) if unlocked else "Ab Stufe %d" % d.level
+		var sub: String = ("Geschenk: Seite „%s“ ist voll" if Progress.page_done(village, d.book) else "Geschenk des Sammelbuchs (Seite „%s“)") % Content.BOOK_PAGES[d.book].label if d.has("book") else ("Geschenk: %d zum Aufstellen" % village.feast_gifts[kind] if int(village.feast_gifts.get(kind, 0)) > 0 else "Geschenk für ein großes Fest: " + Content.FEASTS[d.feast].short) if d.has("feast") else ("Geschenk: %d zum Pflanzen" % village.gifts if village.gifts > 0 else "Geschenk von Waldlingen mit fünf Herzen") if d.has("gift") else _project_price(d) if d.has("project") and unlocked else _cost(d.cost) if unlocked else "Ab Stufe %d" % d.level
 		if d.has("special") and village.count(kind) > 0: sub = "%s wohnt schon hier." % Model.SPECIALISTS[d.special].name
 		var cost_label := _label(sub,labels,11)
 		cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1121,7 +1127,7 @@ func _update_ui() -> void:
 		last_notice = village.notice
 		toast_time = 5.0
 	xp_bar.value = village.level_progress() * 100.0
-	var happening := ""
+	var happening: String = " · " + Feasts.info(village).short if Feasts.feast_day(village) else ""
 	for e in Content.EVENTS:
 		if Society.event_active(village, e.key): happening = " · " + e.label
 	clock_label.text = "Tag %d · %02d:%02d%s" % [village.season_day(),int(fmod(village.elapsed/240*24+7,24)),int(fmod(village.elapsed,10)*6),happening]
@@ -1137,6 +1143,12 @@ func _update_ui() -> void:
 		var p: Array = village.wish_progress()
 		quest_label.text = "Dorfwunsch Nr. %d\n%s\n\nFortschritt: %d / %d\nBelohnung: %d Münzen · %d Erfahrung" % [village.wishes_done+1,village.wish.title,maxi(0,p[0]),p[1],village.wish.coins,village.wish.xp]
 	else: quest_label.text = "Ein Dorf voller Leben"
+	feast_button.visible = home == null and not village.feast.is_empty()
+	if feast_button.visible:
+		var when := "Heute" if Feasts.feast_day(village) else "Morgen"
+		feast_button.disabled = Feasts.big(village) or not Feasts.can_give(village)
+		feast_button.text = "%s: %s\n%s" % [when, Feasts.info(village).short, "Es wird ein großes Fest!" if Feasts.big(village) else "Festwunsch: " + Feasts.wish_text(village)]
+		feast_button.tooltip_text = "%s Ein erfüllter Festwunsch macht das Fest groß und schenkt dir: %s." % [Feasts.info(village).effect, Model.DEFS[Feasts.info(village).gift].label]
 	wish_button.text = "Später erledigen" if village.quest < Model.QUESTS.size() else "Anderer Dorfwunsch"
 	wish_button.tooltip_text = "Der nächste Auftrag kommt sofort. Dieser bleibt offen und zahlt, sobald er geschafft ist." if village.quest < Model.QUESTS.size() else ""
 	if not village.late.is_empty():

@@ -9,6 +9,7 @@ const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
+const Feasts = preload("res://scripts/sim/feasts.gd")
 const Weather = preload("res://scripts/sim/weather.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
@@ -48,6 +49,10 @@ var lake := 0    # 0 the lake in the north, -1 no water
 var orders: Array = []           # big orders of the neighbours, sim/neighbors.gd
 var mushrooms: Array = []        # [x, y, until], sim/weather.gd
 var mushroom_day := 0
+var feast: Dictionary = {}        # feast of this season, sim/feasts.gd
+var feast_count: Dictionary = {}
+var feast_gifts: Dictionary = {}
+var feast_cells: Dictionary = {}
 var bought: Dictionary = {}      # neighbour -> [day, pieces bought there]
 var rank := 0                    # Content.RANKS
 var resources: Dictionary = INITIAL.duplicate(true)
@@ -254,6 +259,7 @@ func placement_issue(c: Vector2i, kind: String) -> String:
 	if level() < DEFS[kind].level: return "Ab Dorfstufe %d." % DEFS[kind].level
 	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0: return "Gibt es nur einmal im Dorf."
 	if DEFS[kind].category == "Nachbarn": return "Steht nur bei den Nachbarn."
+	if DEFS[kind].has("feast") and int(feast_gifts.get(kind, 0)) <= 0: return "Geschenk eines großen Festes: %s." % Content.FEASTS[DEFS[kind].feast].short
 	if DEFS[kind].has("gift") and gifts <= 0: return "Ein Geschenk von Waldlingen mit fünf Herzen."
 	if DEFS[kind].has("book") and not Progress.page_done(self, DEFS[kind].book): return "Geschenk des Sammelbuchs: Seite „%s“ vollständig machen." % Content.BOOK_PAGES[DEFS[kind].book].label
 	if DEFS[kind].has("project") and Projects.issue(self, DEFS[kind].project) != "": return Projects.issue(self, DEFS[kind].project)
@@ -610,6 +616,9 @@ func place(c: Vector2i, kind: String) -> bool:
 	if DEFS[kind].has("book") and not Progress.page_done(self, DEFS[kind].book):
 		notice = "%s gibt es nicht zu kaufen: Mache im Sammelbuch die Seite „%s“ vollständig." % [DEFS[kind].label, Content.BOOK_PAGES[DEFS[kind].book].label]
 		return false
+	if DEFS[kind].category == "Nachbarn" or DEFS[kind].has("feast") and int(feast_gifts.get(kind, 0)) <= 0:
+		notice = "%s: %s" % [DEFS[kind].label, placement_issue(c, kind)]
+		return false
 	if DEFS[kind].has("gift") and gifts <= 0:
 		notice = "%s gibt es nicht zu kaufen: Waldlinge mit fünf Herzen verschenken ihn." % DEFS[kind].label
 		return false
@@ -624,6 +633,7 @@ func place(c: Vector2i, kind: String) -> bool:
 		return false
 	exchange(DEFS[kind].cost,-1)
 	if DEFS[kind].has("gift"): gifts -= 1
+	if DEFS[kind].has("feast"): feast_gifts[kind] -= 1
 	insert(c,kind)
 	var b: Dictionary = buildings[c]
 	if kind == "Feld": b.sown = false
@@ -658,6 +668,7 @@ func remove(c: Vector2i, refund := true) -> bool:
 	if refund:
 		for k in DEFS[kind].cost: resources[k] += int(DEFS[kind].cost[k] / 2)
 		if DEFS[kind].has("gift"): gifts += 1
+		if DEFS[kind].has("feast"): feast_gifts[kind] = int(feast_gifts.get(kind, 0)) + 1
 		Projects.refund(self, gone)
 	if kind == "Wildbaum" and refund:
 		resources.holz += 2
@@ -817,6 +828,7 @@ func harvest_yield(b: Dictionary) -> Dictionary:
 		var amount: int = table[k] * b.tier
 		if goods.is_empty() and b.type == "Feld" and Society.researched(self, "fruchtwechsel"): amount += int(b.tier)
 		if overripe(b): amount = int(ceil(amount / 2.0))
+		if Feasts.on(self, 2): amount = ceili(amount * 1.25)
 		goods[k] = amount
 	return goods
 
@@ -988,7 +1000,7 @@ func _step(delta: float) -> void:
 	if guest != "":
 		if int(elapsed / 10) > int((elapsed - delta) / 10): Neighbors.tend(self)
 	elif int(elapsed/60) > previous_minute:
-		var needed := ceili(population()/2.0 * (0.75 if has_special("kraeuter") else 1.0) * (0.9 if Society.researched(self, "feste") else 1.0))
+		var needed := ceili(population()/2.0 * (0.75 if has_special("kraeuter") else 1.0) * (0.9 if Society.researched(self, "feste") else 1.0) * (0.5 if Feasts.on(self, 3) else 1.0))
 		hungry = resources.nahrung < needed and needed > 0
 		resources.nahrung = maxi(0,resources.nahrung-needed)
 		meals += needed
@@ -1170,7 +1182,7 @@ func serialize() -> Dictionary:
 		if b.has("picked"): row.picked = b.picked
 		if b.has("site"): row.site = b.site.duplicate(true)
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self)}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1312,4 +1324,5 @@ func restore(data: Variant) -> bool:
 	Progress.restore(self, data.get("progress"))
 	Favors.restore(self, data.get("favors"))
 	Weather.restore(self, data.get("weather"))
+	Feasts.restore(self, data.get("feasts"))
 	return true

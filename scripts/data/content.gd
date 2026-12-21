@@ -9,7 +9,7 @@ const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, 
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
-const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal","Dorflinde","MitteHafen","MitteBerg","MitteObst","MitteMarkt","MitteMoor","MitteAlm"]
+const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal","Bluetenbogen","Lampionbaum","Erntewagen","Schneelaterne","Festfeuer","Dorflinde","MitteHafen","MitteBerg","MitteObst","MitteMarkt","MitteMoor","MitteAlm"]
 
 const DEFS := {
 	# Enchanted decorations with their own pictures ("file" in assets/painted/natur); "glow" lights up at night.
@@ -104,6 +104,12 @@ const DEFS := {
 	"Kristallfelsen":{"label":"Kristallfelsen", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"gabe_kristall", "tall":72.0, "book":"schaetze", "unique":true, "glow":Color(0.7, 0.6, 1.0)},
 	"Backhaeuschen":{"label":"Backhäuschen", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"gabe_backhaus", "tall":76.0, "book":"rezepte", "unique":true, "glow":Color(1.0, 0.65, 0.3)},
 	"Festbaum":{"label":"Festbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"gabe_sterne", "tall":120.0, "book":"sterne", "unique":true},
+	# Presents of big feasts (FEASTS).
+	"Bluetenbogen":{"label":"Blütenbogen", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"deko_bluetenbogen", "tall":92.0, "feast":0},
+	"Lampionbaum":{"label":"Lampionbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"deko_lampionbaum", "tall":112.0, "feast":1, "glow":Color(1.0, 0.6, 0.3)},
+	"Erntewagen":{"label":"Erntewagen", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"deko_erntewagen", "tall":72.0, "feast":2},
+	"Schneelaterne":{"label":"Schneelaterne", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"deko_schneelaterne", "tall":58.0, "feast":3, "glow":Color(1.0, 0.8, 0.4)},
+	"Festfeuer":{"label":"Festfeuer", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"fest_feuer", "tall":56.0, "book":"feste", "unique":true, "glow":Color(1.0, 0.55, 0.2)},
 	"Herzbaum":{"label":"Herzbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"herzbaum", "tall":112.0, "gift":true, "glow":Color(1.0, 0.6, 0.65)},
 	"HausBerg":{"label":"Stollenhaus des Bergmanns", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":20,"ziegel":12,"muenzen":150}, "level":10, "special":"berg", "sign":"ore", "art":"HausStein"}
 }
@@ -441,14 +447,21 @@ const RANKS := [
 ]
 const RANK_NEEDS := {"volk": "Waldlinge", "stufe": "Dorfstufe", "forschung": "Forschungen", "freunde": "Freundschaft mit allen Nachbarn zusammen", "bauwerke": "Großprojekte"}
 
+## The feasts of the four seasons (sim/feasts.gd). "wish": [goods to choose from,
+## amount, number of different goods]; "colors" of the garlands on the houses.
+const FEASTS := [
+	{"label": "das Frühlingsfest", "short": "Frühlingsfest", "file": "fest_maibaum", "tall": 150.0, "flowers": 6, "wish": [], "gift": "Bluetenbogen", "effect": "Alles wächst 25 % schneller.", "colors": [Color("f29ac0"), Color("fff3f6"), Color("f7d45c"), Color("8fc24a")]},
+	{"label": "die Sommernacht", "short": "Sommernacht", "file": "fest_feuer", "tall": 78.0, "wish": [[["saft", "beeren", "erdbeeren", "holz"], 20], [["fisch", "raeucherfisch", "brot", "nahrung"], 10]], "gift": "Lampionbaum", "effect": "Niemand wird heute müde.", "lights": true, "colors": [Color("ff8a3c"), Color("f25b6b"), Color("ffd24a"), Color("5fc7c0")]},
+	{"label": "das Erntedankfest", "short": "Erntedank", "file": "fest_erntekrone", "tall": 118.0, "wish": [[["getreide", "karotten", "kartoffeln", "kohl", "zwiebeln", "kuerbis", "tomaten", "erdbeeren", "sonnenblumen", "kraeuter", "flachs", "beeren"], 15, 3]], "gift": "Erntewagen", "effect": "Deine Ernten bringen 25 % mehr.", "colors": [Color("e07a2a"), Color("e7c169"), Color("b9532a"), Color("8a9a3a")]},
+	{"label": "das Lichterfest", "short": "Lichterfest", "file": "fest_lichterbaum", "tall": 160.0, "wish": [[["kohle", "holz"], 10], [["honig", "marmelade", "brot", "nahrung"], 10]], "gift": "Schneelaterne", "effect": "Alle brauchen nur halb so viel Nahrung.", "lights": true, "colors": [Color("ffd98a"), Color("fff3cf"), Color("ffc24a"), Color("ffe9b0")]},
+]
+
 ## Village events, one every second day. "season" limits an event.
 const EVENTS := [
 	{"key": "markttag", "label": "Markttag", "text": "Händler von überall: Der Direktverkauf und die Nachbarn zahlen einen Tag lang 20 % mehr."},
-	{"key": "erntefest", "label": "Erntefest", "text": "Musik auf den Feldern: Einen Tag lang wächst alles 25 % schneller.", "season": 2},
 	{"key": "wanderhaendler", "label": "Wanderhändler", "text": "Ein Wanderhändler bietet heute eine seltene Ware an (Dorfbuch, Reiter Handel)."},
 	{"key": "sternschnuppen", "label": "Sternschnuppennacht", "text": "Alle schauen in den Himmel und wünschen sich etwas: Erfahrung für das ganze Dorf."},
 	{"key": "dorffest", "label": "Dorffest", "text": "Das Dorf feiert: Einen Tag lang wächst alles 25 % schneller und die Werkstätten arbeiten 10 % schneller.", "manual": true},
-	{"key": "fruehlingsfest", "label": "Frühlingsfest", "text": "Blütenkränze überall: Einen Tag lang wächst alles 25 % schneller.", "season": 0},
 ]
 
 ## Chronicle: things the village is remembered for.
@@ -498,6 +511,7 @@ const BOOK_PAGES := {
 	"schaetze": {"label": "Schätze", "text": "Jeden Schatz beim Schürfen einmal finden", "gift": "Kristallfelsen"},
 	"rezepte": {"label": "Rezepte", "text": "Alle Rezepte der Backstube lernen", "gift": "Backhaeuschen"},
 	"sterne": {"label": "Sterne", "text": "In jedem Minispiel einmal drei Sterne", "gift": "Festbaum"},
+	"feste": {"label": "Festjahr", "text": "Jedes der vier Jahresfeste einmal groß feiern", "gift": "Festfeuer"},
 }
 
 ## Difficulty of the mini-games and its share of the reward; what else it

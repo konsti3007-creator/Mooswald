@@ -102,6 +102,7 @@ static func game_end(v, kind: String, building: String, stars: int, score: int) 
 		v.notice += "  Tagesaufgabe erfüllt: doppelter Lohn (%s)." % (", ".join(got) if not got.is_empty() else "nichts mehr frei im Lager")
 	v.round_pay = {}
 	_announce(v, pages)
+	if kind == "dorffest" and stars >= 3 and v.Feasts.feast_day(v): v.Feasts.check(v, true)
 	return record
 
 # ------------------------------------------------------------- collection book
@@ -120,6 +121,8 @@ static func page(v, key: String) -> Array:
 			for i in range(names.size()): rows.append([Baking.RECIPES[names[i]].label, i < known])
 		"sterne":
 			for g in Content.MINIGAMES: rows.append([Content.MINIGAMES[g].label, int(v.mini_stars.get(g, 0)) >= 3])
+		"feste":
+			for i in range(4): rows.append([Content.FEASTS[i].short, int(v.feast_count.get(i, 0)) > 0])
 	return rows
 
 static func page_done(v, key: String) -> bool:

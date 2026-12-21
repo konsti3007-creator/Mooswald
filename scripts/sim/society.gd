@@ -5,6 +5,7 @@ extends RefCounted
 ## the tables in data/content.gd. Functions are static like residents.gd.
 
 const Content = preload("res://scripts/data/content.gd")
+const Feasts = preload("res://scripts/sim/feasts.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const DAY := 240.0
@@ -68,7 +69,7 @@ static func growth(v) -> float:
 	if researched(v, "bewaesserung"): f *= 1.15
 	if researched(v, "grosser_brunnen"): f *= 1.1
 	f *= 1.0 + 0.02 * int(v.research.get("meister_ernte", 0)) + 0.01 * int(v.research.get("denkmal", 0))
-	if event_active(v, "erntefest") or event_active(v, "fruehlingsfest") or event_active(v, "dorffest"): f *= 1.25
+	if event_active(v, "dorffest") or Feasts.on(v, 0): f *= 1.25
 	return f
 
 # ------------------------------------------------------------- treasury
@@ -355,12 +356,13 @@ static func event_active(v, key: String) -> bool:
 ## Every second day something happens in the village (deterministic).
 static func _maybe_event(v) -> void:
 	var d := day(v)
-	if d < 2 or d % 2 != 0: return
+	if d < 2 or d % 2 != 0 or Feasts.feast_day(v): return
 	var list: Array = []
 	for e in Content.EVENTS:
 		if e.get("manual", false): continue
 		if not e.has("season") or int(e.season) == v.season(): list.append(e)
-	var e: Dictionary = list[(d * 7 + int(v.wishes_done) + v.level()) % list.size()]
+	# d / 6 keeps the turns even although feast days (every third) fall out.
+	var e: Dictionary = list[(d / 2 + d / 6 + int(v.wishes_done) + v.level()) % list.size()]
 	v.event = {"key": e.key, "until": v.elapsed + DAY}
 	match e.key:
 		"sternschnuppen":
@@ -463,11 +465,13 @@ static func step(v, delta: float) -> void:
 		if not v.routes.is_empty(): _run_routes(v)
 		_check_achievements(v)
 		_check_rank(v)
+		if v.feast.get("need", [0]).is_empty(): Feasts.check(v)  # the flowers of spring count by themselves
 	while int(v.last_day) < day(v):
 		v.last_day = int(v.last_day) + 1
 		_day_end(v)
 		_maybe_event(v)
 		Neighbors.day_end(v)
+		Feasts.day_begin(v)
 
 static func serialize(v) -> Dictionary:
 	return {"research": v.research.duplicate(), "loans": v.loans.duplicate(true), "bonitaet": v.bonitaet, "arrears": v.arrears, "ledger": v.ledger.duplicate(), "last_day": v.last_day, "caravans": v.caravans.duplicate(true), "relations": v.relations.duplicate(), "saturation": v.saturation.duplicate(true), "routes": v.routes.duplicate(true), "trade_runs": v.trade_runs, "event": v.event.duplicate(), "achievements": v.achievements.duplicate()}

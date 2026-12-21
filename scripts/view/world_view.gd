@@ -17,6 +17,7 @@ const Content = preload("res://scripts/data/content.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Residents = preload("res://scripts/sim/residents.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
+const Feasts = preload("res://scripts/sim/feasts.gd")
 const Weather = preload("res://scripts/sim/weather.gd")
 const Look = preload("res://scripts/ui/look.gd")
 const TILE := Vector2(72, 36)
@@ -50,6 +51,8 @@ var road_season := 1
 var visual_time := 0.0
 var particles: Array = []
 var mushroom_nodes: Array = []
+var feast_node: ObjectNode
+var spark_time := 0.0
 var flash := 0.0              # lightning, 0..1
 var shakes: Dictionary = {}  # building id -> remaining shake time
 var pulses: Dictionary = {}  # building id -> remaining "produced" glow
@@ -245,6 +248,7 @@ func sync() -> void:
 	_sync_scenery()
 	_sync_caravans(v)
 	_sync_mushrooms(v)
+	_sync_feast(v)
 	var season_now: int = v.season_weights().find(v.season_weights().max())
 	if ground_revision != v.revision or road_season != season_now:
 		ground_revision = v.revision
@@ -253,6 +257,39 @@ func sync() -> void:
 		surround_taken.clear()
 		ground.queue_redraw()
 		land.sync(v, Terrain.ponds(v), _hill_light.bind(v.expansion), objects, mat_foliage)
+
+## The maypole, fire, crown or tree of the feast beside the village centre.
+func _sync_feast(v) -> void:
+	if feast_node == null:
+		feast_node = ObjectNode.new()
+		feast_node.world = self
+		feast_node.data = {"type": "Fest", "id": -3}
+		objects.add_child(feast_node)
+	var cells: Array = Feasts.cells(v) if Feasts.feast_day(v) else []
+	feast_node.visible = not cells.is_empty()
+	if not feast_node.visible: return
+	if feast_node.cell != cells[0] or feast_node.data.get("season", -1) != v.season():
+		feast_node.cell = cells[0]
+		feast_node.data.season = v.season()
+		feast_node.queue_redraw()
+	feast_node.position = cell_pos(cells[0])
+
+## A garland over the front of a house, in the colours of the feast.
+func _garland(node: ObjectNode, p: Vector2) -> void:
+	var f: Dictionary = Feasts.info(village())
+	var left := p + Vector2(-43, 3)
+	var right := p + Vector2(43, 3)
+	var low := p + Vector2(0, 33)
+	var last := left
+	for i in range(1, 15):
+		var t := i / 14.0
+		var at := left.lerp(low, t).lerp(low.lerp(right, t), t) + Vector2(0, absf(sin(t * PI * 3.0)) * 5.0)
+		node.draw_line(last, at, Color("5a7a3a") if not f.get("lights", false) else Color("6b4a2a"), 1.4, true)
+		last = at
+		if i % 2 == 0 or i == 14: continue
+		var col: Color = f.colors[(i / 2 + int(node.data.id)) % f.colors.size()]
+		node.draw_circle(at + Vector2(0, 2), 3.2, col.darkened(0.25))
+		node.draw_circle(at + Vector2(0, 1.6), 2.5, col)
 
 func _sync_mushrooms(v) -> void:
 	if mushroom_nodes.map(func(n): return n.data.spot) == v.mushrooms: return
@@ -447,6 +484,11 @@ func _weather(delta: float) -> void:
 	var cam: Vector2 = game.camera.position
 	var half: Vector2 = get_viewport_rect().size / game.camera.zoom * 0.6
 	var at := cam + Vector2(randf_range(-half.x, half.x), -half.y - 20.0)
+	if Feasts.gathering(village()) and Feasts.big(village()):
+		spark_time -= 0.08
+		if spark_time <= 0.0:
+			spark_time = 1.1
+			_burst(feast_node.position + Vector2(randf_range(-90, 90), randf_range(-210, -130)), 16, Feasts.info(village()).colors, 70.0, 1.5, 3.0, 60.0)
 	var sky: String = Weather.now(village())
 	var much: float = Weather.strength(village())
 	if sky in ["regen", "gewitter"]:
@@ -758,6 +800,12 @@ func draw_object(node: ObjectNode) -> void:
 		var wide := 42.0 + node.cell.x % 3 * 4.0
 		node.draw_texture_rect(tex, Rect2(-wide / 2, 8.0 - wide * 0.78, wide, wide * 0.78), false)
 		return
+	if kind == "Fest":
+		var f: Dictionary = Content.FEASTS[int(node.data.get("season", 0))]
+		var pic: Texture2D = game.nature[f.file]
+		var broad: float = f.tall * pic.get_width() / pic.get_height()
+		node.draw_texture_rect(pic, Rect2(-broad / 2, 14.0 - f.tall, broad, f.tall), false)
+		return
 	if kind == "Caravan":
 		_caravan(node)
 		return
@@ -800,6 +848,7 @@ func draw_object(node: ObjectNode) -> void:
 		elif Model.DEFS[kind].has("sign"): _emblem(node, p, Model.DEFS[kind].sign)
 		_prop(node, kind, p)
 	if big and not Model.DEFS[kind].get("pen", false) and not Model.DEFS[kind].has("centre"): _surround(node, b, p)
+	if big and game.own_art.has(kind) and Feasts.feast_day(village()) and (Feasts.big(village()) or village().near_centre(c)): _garland(node, p)
 	if b.tier > 1:
 		for i in range(b.tier):
 			node.draw_circle(p + Vector2(i * 7 - 4, -74 if big else -54), 2.3, Color("ffe49b"))
@@ -1155,9 +1204,13 @@ func _paint_lights(ci: CanvasItem) -> void:
 			else:
 				_glow(ci, at, 20.0, warm, night * (0.9 + phase))
 				ci.draw_circle(at, 3.2, Color(1.0, 0.85, 0.5, 0.55 * night))
+	if feast_node != null and feast_node.visible and Feasts.info(v).get("lights", false):
+		_glow(ci, feast_node.position + Vector2(0, -40), 150.0, warm, night * (0.35 if v.season() == 3 else 0.7) * flicker)
+		for node in building_nodes.values():
+			if Feasts.big(v) and node.rect.size.x > 0 and Model.DEFS.has(node.data.type) and Model.DEFS[node.data.type].size == Vector2i(2, 2) and game.own_art.has(node.data.type): _glow(ci, node.position + Vector2(0, 8), 46.0, warm, night * 0.5)
 	for view in resident_nodes.values():
-		if view.visible and view.resident.anim in ["walk", "carry_walk"]:
-			_glow(ci, view.position + Vector2(8, -30), 22.0, warm, night * 0.55)
+		if view.visible and (view.resident.anim in ["walk", "carry_walk"] or view.resident.task.get("type", "") == "feast"):
+			_glow(ci, view.position + Vector2(8, -30), 22.0, warm, night * (0.2 if view.resident.task.get("type", "") == "feast" else 0.55))
 	for i in range(fireflies.size()):
 		var base: Vector2 = fireflies[i]
 		var p := base + Vector2(sin(visual_time * 0.33 + i) * 30, cos(visual_time * 0.47 + i * 1.3) * 16)

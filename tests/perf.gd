@@ -47,6 +47,14 @@ func _initialize() -> void:
 	for r in v.residents:
 		if not r.task.is_empty() and r.task.type != "idle": working += 1
 	print("MOOSWINKEL PERF: %d Gebäude, %d Waldlinge (%d beschäftigt), %.2f ms je Spielsekunde (schlechteste %.1f ms), Budget %.1f ms" % [v.buildings.size(), v.residents.size(), working, per_second, worst / 1000.0, BUDGET_MS])
+	# Everybody at the feast of the evening.
+	v.elapsed = 4 * 240.0 + 108.0
+	v.last_day = 4
+	var party := Time.get_ticks_usec()
+	for i in range(300): v.tick(0.1)
+	var feast: float = float(Time.get_ticks_usec() - party) / 1000.0 / 30.0
+	print("Fest: %d Waldlinge am Platz, %.2f ms je Spielsekunde" % [v.residents.filter(func(r): return r.task.get("type", "") == "feast").size(), feast])
+	per_second = maxf(per_second, feast)
 	if v.residents.size() < 60 or per_second > BUDGET_MS:
 		push_error("Large village too slow or too small")
 		quit(1)

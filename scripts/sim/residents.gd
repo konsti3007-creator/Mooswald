@@ -22,6 +22,7 @@ const Nav = preload("res://scripts/sim/navigation.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
+const Feasts = preload("res://scripts/sim/feasts.gd")
 const Weather = preload("res://scripts/sim/weather.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
@@ -63,6 +64,7 @@ const STEPS := {
 	"idle": ["idle"],
 	"stroll": ["go_work", "idle"],
 	"shelter": ["go_work", "shelter"],
+	"feast": ["go_work", "feast"],
 }
 const STEP_ANIM := {
 	"draw": "draw_tool", "stow": "stow_tool", "chop": "chop", "mine": "mine",
@@ -230,10 +232,14 @@ static func step(v, dt: float) -> void:
 		v.residents_rev = v.revision
 		sync_population(v)
 	var storm: bool = Weather.storm(v)
+	var party: bool = Feasts.gathering(v)
+	var today := int(v.elapsed / Feasts.DAY)
 	for r in v.residents:
-		if storm and not r.trapped and not r.task.is_empty() and r.task.type != "shelter" and not _indoors(r):
-			abort_task(v, r, "")
-			r.think = 0.0
+		# Both call everybody once: who finds no way goes on with the work.
+		if (storm and not _indoors(r) or party) and r.get("called", -1) != today and not r.trapped:
+			r.called = today
+			if not r.task.is_empty(): abort_task(v, r, "")
+			r.think = 0.0 if storm else fmod(r.id * 0.37, 3.0)
 		if r.trapped:
 			r.think -= dt
 			if r.think <= 0:
@@ -262,7 +268,7 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 	var step_name: String = steps[t.step]
 	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * Favors.pace(v, r.id) * (Progress.boost(v, "Angler") if t.type == "fish" else Progress.boost(v, "Bergwerk") if t.get("good", "") == "erz" else 1.0)
 	if t.type == "shelter" and step_name != "shelter": factor *= 1.7  # everybody runs
-	if step_name != "idle" and step_name != "rest": r.energy = maxf(0.0, r.energy - dt * ENERGY_DRAIN)
+	if step_name != "idle" and step_name != "rest" and not Feasts.on(v, 1): r.energy = maxf(0.0, r.energy - dt * ENERGY_DRAIN)
 	if step_name.begins_with("go_"):
 		var target := _walk_target(v, r, step_name)
 		if target.x < -100.0:
@@ -282,6 +288,7 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 
 static func choose_task(v, r: Dictionary) -> void:
 	if Weather.storm(v) and _job_shelter(v, r): return
+	if Feasts.gathering(v) and _job_feast(v, r): return
 	if r.energy < 0.25 and _start(v, r, {"type": "rest"}): return
 	# Sowing goes first: an empty bed calls whoever has just finished a piece
 	# of work, fixed workplace or not.
@@ -320,6 +327,11 @@ static func _job_shelter(v, r: Dictionary) -> bool:
 			if not Nav.reachable(v, _cell(r), e): continue
 			return _start(v, r, {"type": "shelter", "spot_x": float(e.x), "spot_y": float(e.y)})
 	return false
+
+static func _job_feast(v, r: Dictionary) -> bool:
+	var spot := Feasts.spot(v, v.residents.find(r))
+	if spot.is_empty() or not Nav.reachable(v, _cell(r), spot[0]): return false
+	return _start(v, r, {"type": "feast", "spot_x": spot[1].x, "spot_y": spot[1].y})
 
 static func _start(v, r: Dictionary, task: Dictionary) -> bool:
 	task.step = 0
@@ -805,6 +817,7 @@ static func _free_in(v, r: Dictionary) -> float:
 			time += _path_time(v, r, r.path) if now and not r.path.is_empty() else at.distance_to(goal) / 0.65
 			at = goal
 		elif name == "shelter": time += 45.0
+		elif name == "feast": time += 40.0
 		elif name == "idle": time += maxf(0.0, t.get("time", 3.0) - (r.at if now else 0.0))
 		elif name == "rest": time += maxf(0.0, _rest_time(v, r) - (r.at if now else 0.0))
 		elif name == "work":
@@ -877,6 +890,7 @@ static func doing(v, r: Dictionary) -> Array:
 		"fish": return ["angel", "Angelt" if there else "Geht zum Angeln"]
 		"rest": return ["schlaf", "Ruht sich zu Hause aus" if step == "rest" else "Geht nach Hause ausruhen"]
 		"shelter": return ["wohnen", "Wartet das Gewitter ab" if there else "Läuft ins Trockene"]
+		"feast": return ["fest", "Feiert %s" % Feasts.info(v).label if there else "Geht zum Fest"]
 		"stroll": return ["frei", "Geht spazieren"]
 		"idle": return ["frei", "Hat gerade frei"]
 		"fetch":
@@ -948,6 +962,10 @@ static func _begin_step(v, r: Dictionary) -> void:
 		r.anim = AnimDefs.WORK_ANIM.get(b.get("type", ""), "knead")
 		r.at = 0.0
 		r.ev = -1.0
+	elif name == "feast":
+		r.anim = ["dance", "dance", "clap", "rest"][r.id % 4]
+		r.at = r.id % 7 * 0.2
+		r.ev = -1.0
 	elif name == "idle":
 		r.anim = "look" if t.get("look", false) else "idle"
 		r.at = 0.0
@@ -975,7 +993,7 @@ static func _rest_time(v, r: Dictionary) -> float:
 static func _action(v, r: Dictionary, name: String, dt: float) -> void:
 	var t: Dictionary = r.task
 	# Stand still and turn to face the work before the action starts.
-	if name != "idle" and name != "rest" and name != "shelter":
+	if name != "idle" and not name in ["rest", "shelter", "feast"]:
 		var focus := _focus(v, r)
 		var remaining := _turn_towards(r, face_angle(Vector2(r.x, r.y), focus), dt)
 		if remaining > 0.3 and r.at == 0.0:
@@ -984,6 +1002,12 @@ static func _action(v, r: Dictionary, name: String, dt: float) -> void:
 		_turn_towards(r, 0.7, dt)
 	if name == "work":
 		_work(v, r, dt)
+		return
+	if name == "feast":
+		var place: Vector2i = Feasts.cells(v)[0] if not Feasts.cells(v).is_empty() else _cell(r)
+		_turn_towards(r, face_angle(Vector2(r.x, r.y), Vector2(place) + Vector2(0.01, 0)), dt)
+		r.at += dt
+		if not Feasts.gathering(v): t.step += 1
 		return
 	if name == "shelter":
 		r.energy = minf(1.0, r.energy + dt / REST_TIME)

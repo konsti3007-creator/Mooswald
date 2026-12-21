@@ -1,6 +1,6 @@
 # Plan: Lebendiges Dorf
 
-Stand: 20. Dezember 2026. Gebaut: L0 Dorfmitte, L1 Fotomodus, L2 Wetter. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
+Stand: 21. Dezember 2026. Gebaut: L0 Dorfmitte, L1 Fotomodus, L2 Wetter, L3 Feste. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
 
 **Zeitmaß:** Ein Dorftag dauert bei einfachem Tempo 4 Minuten, eine Jahreszeit 3 Dorftage (12 Minuten), ein Dorfjahr 12 Dorftage (48 Minuten). Alle Fristen unten rechnen damit.
 
@@ -66,6 +66,8 @@ Jede Stufe wird einzeln gebaut, getestet, gesichert und hochgeladen. Nach L3 ist
 ---
 
 ## L3 Feste je Jahreszeit
+
+**Gebaut am 21. Dezember 2026.** Abweichungen: Feste ab Dorfstufe 3; jedes große Fest schenkt eine Deko, zu kaufen gibt es sie nicht; keine Lampions über Wegen, keine Tafel und kein Lichterzug; keine Gruppen zum Zuklappen im Reiter „Aufträge“, der Festwunsch ist dort ein einzelner Knopf.
 
 **So spielt es sich:** Am zweiten Tag jeder Jahreszeit ist Fest. Einen Tag vorher kündigt es sich an, und es erscheint ein Festwunsch. Wird er erfüllt, wird das Fest groß, sonst klein; gefeiert wird immer.
 
