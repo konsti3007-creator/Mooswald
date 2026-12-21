@@ -205,8 +205,6 @@ func visits() -> void:
 			verify(built >= Neighbors.BASE + (10 if bond > 0 else 0), "%s: everything found its place (%d)" % [n.name, built])
 			verify(m.residents.all(func(r): return not r.trapped), "%s: every house has a way out" % n.name)
 			sizes.append(m.residents.size())
-			var talking: String = Neighbors.talk(n.key, 3, 5)
-			verify(talking != "", "They talk")
 			# Life goes on there without troubles and without a treasury.
 			run(m, 130.0)
 			verify(not m.hungry and m.orders.is_empty() and m.favors.is_empty() and m.resources.muenzen > 900, "%s: no quests, no hunger" % n.name)

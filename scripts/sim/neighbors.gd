@@ -71,6 +71,15 @@ static func build(m, key: String, home) -> void:
 	# Everybody is already on the way when the visitor arrives.
 	for i in range(250): m.tick(0.1)
 	m.events.clear()
+	# Everybody keeps face and name from visit to visit: house by house.
+	var homes: Array = []
+	for b in m.buildings.values(): if b.type == "Haus" or m.DEFS[b.type].has("special"): homes.append(b.id)
+	homes.sort()
+	var beds := {}
+	for r in m.residents:
+		beds[r.home] = int(beds.get(r.home, -1)) + 1
+		r.face = homes.find(r.home) * 6 + int(beds[r.home])
+		if not r.has("special"): r.variant = r.face % 5
 
 ## Free place closest to the middle, `gap` cells away from other houses.
 static func _room(m, kind: String, mid: Vector2i, gap: int) -> Vector2i:
@@ -105,11 +114,6 @@ static func tend(m) -> void:
 		if b.progress < 1.0 or not m.DEFS[b.type].has("harvest"): continue
 		b.progress = 0.0
 		if b.type == "Feld": b.sown = false
-
-## Something a woodling of this village says.
-static func talk(key: String, rid: int, count: int) -> String:
-	var lines: Array = Content.NEIGHBOR_VILLAGES[key].talk
-	return lines[(rid + count) % lines.size()]
 
 # ------------------------------------------------------------- shop
 
@@ -188,6 +192,7 @@ static func deliver(v, o: Dictionary) -> bool:
 	var coins := order_coins(v, o, amount)
 	v.resources[o.good] -= amount
 	o.given = int(o.given) + amount
+	if v.met.has(o.to): v.met[o.to].good = o.good  # they will talk about it
 	v.notice = "%d %s nach %s geliefert: +%d Münzen." % [amount, v.NAMES[o.good], data(o.to).name, coins]
 	if int(o.given) >= int(o.amount):
 		coins += order_bonus(v, o)

@@ -867,6 +867,7 @@ static func sowing(v, b: Dictionary) -> Dictionary:
 
 ## What a woodling is doing right now: [icon, text].
 static func doing(v, r: Dictionary) -> Array:
+	if r.has("walker"): return ["", r.status]
 	if r.trapped: return ["frage", "Kommt nicht aus dem Haus"]
 	var t: Dictionary = r.task
 	if t.is_empty(): return ["frage", "Findet keinen Weg"] if r.get("blocked", 0) > 0 else ["", "Schaut, was zu tun ist"]

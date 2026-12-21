@@ -13,6 +13,9 @@ const PeopleList = preload("res://scripts/ui/people_list.gd")
 const PhotoMode = preload("res://scripts/ui/photo_mode.gd")
 const Feasts = preload("res://scripts/sim/feasts.gd")
 const Weather = preload("res://scripts/sim/weather.gd")
+const Stories = preload("res://scripts/sim/stories.gd")
+const Visits = preload("res://scripts/sim/visits.gd")
+const TalkWindow = preload("res://scripts/ui/talk_window.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
@@ -39,7 +42,8 @@ const CATEGORIES := ["Wohnen","Bewohner","Ernte","Tiere","Handwerk","Bergbau","G
 var village = Model.new()  # the village on the screen
 var home = null            # the own village while the player visits a neighbour
 var home_view: Array = []  # camera place and zoom to come back to
-var talks := 0
+var talk_window
+var story_box: VBoxContainer   # open tasks of the elders in the tab of the quests
 var map_window: AcceptDialog
 var forest_map: ForestMap
 var visit_bar: ForestMap
@@ -207,6 +211,10 @@ func _ready() -> void:
 		art[Model.SPECIAL_HOUSES[index]] = house_tex
 	for kind in Model.DEFS:
 		if Model.DEFS[kind].has("file"): art[kind] = nature[Model.DEFS[kind].file]
+		if Model.DEFS[kind].has("own"):
+			art[kind] = load("res://assets/painted/haus/%s.png" % Model.DEFS[kind].own)
+			night_art[kind] = load("res://assets/painted/haus/nacht/%s.png" % Model.DEFS[kind].own)
+			own_art[kind] = true
 		if Model.DEFS[kind].has("tree"):
 			art[kind] = load("res://assets/painted/baum/%s_reif.png" % Model.DEFS[kind].tree)
 			own_art[kind] = true
@@ -499,6 +507,8 @@ func _setup_ui() -> void:
 			feast_button.add_theme_font_size_override("font_size", 12)
 			favor_box = VBoxContainer.new()
 			content.add_child(favor_box)
+			story_box = VBoxContainer.new()
+			content.add_child(story_box)
 			_button("Zeig mir, wie",content,func(): _guide(); _update_ui()).tooltip_text = "Wählt das passende Gebäude aus und erklärt den nächsten Schritt."
 			advice_label = _label("",content,13)
 			advice_label.custom_minimum_size.x = 209
@@ -656,6 +666,8 @@ func _setup_ui() -> void:
 	_people_list(people_box, Vector2(560, 300))
 	layer.add_child(people_window)
 	_setup_favor(layer)
+	talk_window = TalkWindow.new()
+	talk_window.setup(self, layer, Look)
 	_setup_book(layer)
 	_setup_map(layer)
 	_catalog()
@@ -1021,6 +1033,7 @@ func _cost(items: Dictionary) -> String:
 	return ", ".join(parts) if not parts.is_empty() else "kostenlos"
 
 func resident_name(r: Dictionary) -> String:
+	if r.has("walker"): return "%s aus %s" % [NAMES[_face_name(r.face, r.from)], Neighbors.data(r.from).name]
 	if village.guest != "": return visitor_name(r)
 	if Model.SPECIALISTS.has(r.get("special","")):
 		var sp: Dictionary = Model.SPECIALISTS[r.special]
@@ -1176,6 +1189,7 @@ func _update_ui() -> void:
 	_update_building_panel()
 	_update_people_panel()
 	_update_favor_box()
+	_update_story_box()
 	if favor_window.visible: _update_favor()
 	if map_window.visible: forest_map.update()
 	if home != null: visit_bar.update()
@@ -1848,6 +1862,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			var rid: int = world.resident_at(world_pos)
 			if rid >= 0:
+				for w in village.walkers: if w.id == rid:
+					_open_walker(w)
+					return
 				_select_resident(rid)
 				_open_favor(rid)
 				return
@@ -2289,6 +2306,7 @@ func visit(key: String) -> void:
 	home_view = [camera.position, camera.zoom]
 	village = Model.new()
 	Neighbors.build(village, key, home)
+	Stories.arrive(home, key, village)
 	village.speed = home.speed
 	village.notice = "Willkommen in %s! Klicke die Waldlinge an, sie erzählen gern." % Neighbors.data(key).name
 	_show_village(false)
@@ -2331,11 +2349,21 @@ func _visit_input(event: InputEvent) -> bool:
 		return event.keycode in [KEY_B, KEY_K, KEY_G, KEY_HOME, KEY_TAB]
 	if not event is InputEventMouseButton or not event.pressed or not event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]: return false
 	var at: Vector2 = get_canvas_transform().affine_inverse() * event.position
+	if not world.lost_at(at).is_empty():
+		Stories.found(home, village.guest)
+		Stories.mark(home, village.guest, village)
+		village.notice = home.notice
+		_update_ui()
+		return true
 	var rid: int = world.resident_at(at)
 	for r in village.residents:
 		if r.id != rid: continue
-		talks += 1
-		village.notice = "%s: „%s“" % [visitor_name(r), Neighbors.talk(village.guest, rid, talks)]
+		var post: bool = r.has("special") and Stories.letter(home, village.guest)
+		if r.has("special") and Stories.waiting(home, village.guest):
+			_open_story(village.guest)
+			if post: village.notice = home.notice
+			return true
+		village.notice = "%s: „%s“" % [visitor_name(r), "Ein Brief für mich? Oh. Oh! Sag, dass die Antwort unterwegs ist." if post else Stories.chat(home, village.guest, r.face)]
 		world.hearts(world.resident_nodes[rid].position)
 		_update_ui()
 		return true
@@ -2349,7 +2377,81 @@ func _visit_input(event: InputEvent) -> bool:
 ## The elder has a name of their own, the others are named like everybody.
 func visitor_name(r: Dictionary) -> String:
 	if r.has("special"): return Content.NEIGHBOR_VILLAGES[village.guest].elder_name
-	return NAMES[(r.id * 7 + village.guest.length()) % NAMES.size()]
+	return NAMES[_face_name(r.face, village.guest)]
+
+func _face_name(face: int, from: String) -> int:
+	return (face * 7 + from.length()) % NAMES.size()
+
+## The elder tells the story of the village; the window follows the task.
+func _open_story(key: String) -> void:
+	var elder := {}
+	for r in village.residents: if r.has("special"): elder = r
+	# After the last word the window keeps the thanks.
+	var ended := {"thanks": ""}
+	talk_window.talk(func() -> Dictionary:
+		var v = own_village()
+		var close := func(): talk_window.hide()
+		var made := {"title": "%s, %s" % [Content.NEIGHBOR_VILLAGES[key].elder_name, Neighbors.data(key).name], "variant": int(elder.variant), "words": ended.thanks, "buttons": [["Bis bald", close, ""]],
+			"hearts": "Geschichte: %d von %d Kapiteln · Freundschaft %d von 5" % [Stories.row(v, key).done, Stories.CHAPTERS, Neighbors.friendship(v, key)]}
+		if ended.thanks != "": return made
+		if not Stories.waiting(v, key): return {}
+		made.words = Stories.say(v, key)
+		var pay: Array = Stories.reward(v, key)
+		var t: Dictionary = Stories.open(v, key)
+		if t.is_empty():
+			made.task = "Belohnung: %d Münzen · %d Erfahrung. Es eilt nicht." % pay
+			made.buttons = [["Mach ich", func(): Stories.begin(v, key); _story_changed(key), ""], ["Ein andermal", close, ""]]
+			return made
+		var p: Array = Stories.progress(v, key)
+		made.task = "%s (%d von %d)\nBelohnung: %d Münzen · %d Erfahrung. Es eilt nicht." % ([Stories.task_text(v, key)] + p + pay)
+		made.buttons = [["Geben" if t.kind == "bringen" else "Erledigt!", func(): ended.thanks = Stories.finish(v, key); _story_changed(key), "" if Stories.ready(v, key) else "Es fehlen noch %d." % (p[1] - p[0])]]
+		if Stories.choices(v, key).size() > 1 and not Stories.ready(v, key): made.buttons.append(["Lieber etwas anderes", func(): Stories.swap(v, key); _story_changed(key), ""])
+		made.buttons.append(["Bis bald", close, ""])
+		return made)
+
+func _story_changed(key: String) -> void:
+	if home != null:
+		Stories.mark(home, key, village)
+		village.notice = home.notice
+	talk_window.refresh()
+
+## Conversation with a visitor in the own village.
+func _open_walker(w: Dictionary) -> void:
+	var words := {"text": Visits.talk(village, w)}
+	talk_window.talk(func() -> Dictionary:
+		if not village.walkers.any(func(o): return o.id == w.id): return {}
+		var made := {"title": resident_name(w), "variant": int(w.variant), "words": words.text, "task": w.status + ".", "buttons": []}
+		if w.want == "kauf" and not w.done:
+			var there: bool = int(village.resources[w.good]) >= int(w.amount)
+			made.buttons.append(["%d %s verkaufen (+%d Münzen)" % [w.amount, Model.NAMES[w.good], Visits.price(village, w)], func():
+				if Visits.sell(village, w): words.text = "Herrlich, vielen Dank! Das trage ich ganz vorsichtig nach Hause."
+				talk_window.refresh(), "" if there else "Im Lager ist nicht mehr genug %s." % Model.NAMES[w.good]])
+		made.buttons.append(["Bis bald", func(): talk_window.hide(), ""])
+		return made)
+	_update_ui()
+
+## Open tasks of the elders, one short line each.
+func _update_story_box() -> void:
+	var v = own_village()
+	var lines: Array = []
+	for key in v.stories:
+		if Stories.open(v, key).is_empty(): continue
+		lines.append(["%s: %s (%d von %d)" % ([Content.NEIGHBOR_VILLAGES[key].elder_name, Stories.task_text(v, key)] + Stories.progress(v, key)), key])
+	while story_box.get_child_count() < lines.size():
+		var b := _button("", story_box, func(): pass)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.x = 250
+		b.add_theme_font_size_override("font_size", 12)
+		b.pressed.connect(func():
+			_open_map()
+			forest_map.chosen = b.get_meta("key")
+			forest_map.update())
+	for i in range(story_box.get_child_count()):
+		var b: Button = story_box.get_child(i)
+		b.visible = i < lines.size()
+		if not b.visible: continue
+		b.text = lines[i][0]
+		b.set_meta("key", lines[i][1])
 
 # ------------------------------------------------------------------ mini-games
 

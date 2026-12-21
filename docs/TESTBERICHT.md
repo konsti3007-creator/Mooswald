@@ -184,3 +184,9 @@ Neu `wetter_test` (1784 Prüfungen: Kalender über 1200 Dorftage, Regen gießt a
 ## Feste (21. Dezember 2026)
 
 Neu `feste_test` (Dorfjahr bei einfachem und vierfachem Tempo mit Laden mitten im Fest, Wunsch und Belohnung genau einmal, Abend mit und ohne Dorflinde, alle vier Wirkungen, Geschenke, Sammelbuchseite, alte und kaputte Spielstände). Gefunden und behoben: Durch die Festtage wäre die Sternschnuppennacht nie mehr gekommen; der Tanz war so klein, dass man ihn nicht sah; ein Fest mit 142 Waldlingen kostete 107 ms je Spielsekunde (Budget 82,5), jetzt etwa 30. `perf` misst das Fest seither mit. Bildprüfung mit `qa_feste`. Der Testspieler braucht 3391 Sekunden Spielzeit. Nicht geprüft: Bildrate auf dem Laptop, Spielspaß.
+
+## Nachbardörfer (21. Dezember 2026)
+
+Neu `nachbarn_test`: alle 30 Kapitel bis zum Ende gespielt, mit Speichern und Laden mitten in jeder Aufgabe; 1000 zufällige Dörfer ohne unlösbare Aufgabe; gleiche Gesichter bei jedem Besuch; 60 Gespräche ohne direkte Wiederholung; 24 Besucher in allen vier Arten, auch eingebaut, alle verlassen die Karte; alte und kaputte Spielstände. Bildprüfung mit `qa_nachbarn`. Nicht geprüft: ob die Texte Spaß machen.
+
+Der Testlauf startet die Tests jetzt nebeneinander (rund 40 Sekunden statt über drei Minuten); `minispiele_test` nimmt dafür einzelne Abschnitte an.

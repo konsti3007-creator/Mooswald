@@ -9,7 +9,7 @@ const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, 
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
-const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal","Bluetenbogen","Lampionbaum","Erntewagen","Schneelaterne","Festfeuer","Dorflinde","MitteHafen","MitteBerg","MitteObst","MitteMarkt","MitteMoor","MitteAlm"]
+const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal","Bluetenbogen","Lampionbaum","Erntewagen","Schneelaterne","Festfeuer","AndenkenSchilfhafen","AndenkenSteinklamm","AndenkenRebenau","AndenkenEichenfurt","AndenkenNebelmoor","AndenkenHochalm","Dorflinde","MitteHafen","MitteBerg","MitteObst","MitteMarkt","MitteMoor","MitteAlm"]
 
 const DEFS := {
 	# Enchanted decorations with their own pictures ("file" in assets/painted/natur); "glow" lights up at night.
@@ -110,6 +110,13 @@ const DEFS := {
 	"Erntewagen":{"label":"Erntewagen", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"deko_erntewagen", "tall":72.0, "feast":2},
 	"Schneelaterne":{"label":"Schneelaterne", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"deko_schneelaterne", "tall":58.0, "feast":3, "glow":Color(1.0, 0.8, 0.4)},
 	"Festfeuer":{"label":"Festfeuer", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"fest_feuer", "tall":56.0, "book":"feste", "unique":true, "glow":Color(1.0, 0.55, 0.2)},
+	# Keepsakes of the elders' stories (sim/stories.gd): small versions of their landmarks.
+	"AndenkenSchilfhafen":{"label":"Wellmuts kleiner Leuchtturm", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"schilfhafen", "own":"MitteHafen", "scale":1.3},
+	"AndenkenSteinklamm":{"label":"Grantels Singstein", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"steinklamm", "own":"MitteBerg", "scale":1.15},
+	"AndenkenRebenau":{"label":"Mirabellas Zimtapfelbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"rebenau", "own":"MitteObst", "scale":1.4},
+	"AndenkenEichenfurt":{"label":"Talerines Geschenkpavillon", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"eichenfurt", "own":"MitteMarkt", "scale":1.2},
+	"AndenkenNebelmoor":{"label":"Nebulas Erinnerungspilz", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"nebelmoor", "own":"MitteMoor", "scale":1.3},
+	"AndenkenHochalm":{"label":"Almfrieds Friedensglocke", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"hochalm", "own":"MitteAlm", "scale":1.2},
 	"Herzbaum":{"label":"Herzbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"herzbaum", "tall":112.0, "gift":true, "glow":Color(1.0, 0.6, 0.65)},
 	"HausBerg":{"label":"Stollenhaus des Bergmanns", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":20,"ziegel":12,"muenzen":150}, "level":10, "special":"berg", "sign":"ore", "art":"HausStein"}
 }

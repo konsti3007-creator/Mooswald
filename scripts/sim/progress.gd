@@ -22,6 +22,7 @@ extends RefCounted
 
 const Content = preload("res://scripts/data/content.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
+const Stories = preload("res://scripts/sim/stories.gd")
 const Mining = preload("res://scripts/sim/mining.gd")
 const Baking = preload("res://scripts/sim/baking.gd")
 
@@ -91,7 +92,9 @@ static func game_end(v, kind: String, building: String, stars: int, score: int) 
 	v.notice = "%s: %s%s" % [d.label, "★".repeat(stars) + "☆".repeat(3 - stars), "  " + boost_text(kind) if stars >= 3 else ""]
 	var record: bool = score > int(v.mini_best.get(kind, 0))
 	if record: v.mini_best[kind] = score
-	if kind != "angeln" and stars >= 2: Favors.note(v, "minispiel", kind)
+	if kind != "angeln" and stars >= 2:
+		Favors.note(v, "minispiel", kind)
+		Stories.note(v, "minispiel", kind)
 	var task := daily(v, today())
 	if task.kind == kind and stars >= task.stars and v.daily_done != task.date:
 		v.daily_done = task.date
@@ -196,6 +199,7 @@ static func fishing_catch(v, fish: Dictionary, level: String, tier: int) -> Dict
 	var record: bool = int(fish.cm) > int(entry[1])
 	v.fish_book[fish.kind] = [int(entry[0]) + 1, maxi(int(entry[1]), int(fish.cm))]
 	for key in ["angeln", fish.kind]: Favors.note(v, "minispiel", key)
+	Stories.note(v, "minispiel", "angeln")
 	_announce(v, pages)
 	result.merge({"record": record, "first": int(entry[0]) == 0})
 	return result

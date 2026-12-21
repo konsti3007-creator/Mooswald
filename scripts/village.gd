@@ -11,6 +11,9 @@ const Neighbors = preload("res://scripts/sim/neighbors.gd")
 const Progress = preload("res://scripts/sim/progress.gd")
 const Feasts = preload("res://scripts/sim/feasts.gd")
 const Weather = preload("res://scripts/sim/weather.gd")
+const Stories = preload("res://scripts/sim/stories.gd")
+const Walkers = preload("res://scripts/sim/walkers.gd")
+const Visits = preload("res://scripts/sim/visits.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
 const NAMES := Content.NAMES
@@ -53,6 +56,10 @@ var feast: Dictionary = {}        # feast of this season, sim/feasts.gd
 var feast_count: Dictionary = {}
 var feast_gifts: Dictionary = {}
 var feast_cells: Dictionary = {}
+var stories: Dictionary = {}      # chapters of the elders, sim/stories.gd
+var met: Dictionary = {}          # what the neighbours remember
+var walkers: Array = []           # visitors and children, sim/walkers.gd
+var visit_day := 0
 var bought: Dictionary = {}      # neighbour -> [day, pieces bought there]
 var rank := 0                    # Content.RANKS
 var resources: Dictionary = INITIAL.duplicate(true)
@@ -260,6 +267,7 @@ func placement_issue(c: Vector2i, kind: String) -> String:
 	if (DEFS[kind].has("special") or DEFS[kind].get("unique", false)) and count(kind) > 0: return "Gibt es nur einmal im Dorf."
 	if DEFS[kind].category == "Nachbarn": return "Steht nur bei den Nachbarn."
 	if DEFS[kind].has("feast") and int(feast_gifts.get(kind, 0)) <= 0: return "Geschenk eines großen Festes: %s." % Content.FEASTS[DEFS[kind].feast].short
+	if DEFS[kind].has("story") and not Stories.over(self, DEFS[kind].story): return "Andenken an die Geschichte von %s in %s." % [Content.NEIGHBOR_VILLAGES[DEFS[kind].story].elder_name, Neighbors.data(DEFS[kind].story).name]
 	if DEFS[kind].has("gift") and gifts <= 0: return "Ein Geschenk von Waldlingen mit fünf Herzen."
 	if DEFS[kind].has("book") and not Progress.page_done(self, DEFS[kind].book): return "Geschenk des Sammelbuchs: Seite „%s“ vollständig machen." % Content.BOOK_PAGES[DEFS[kind].book].label
 	if DEFS[kind].has("project") and Projects.issue(self, DEFS[kind].project) != "": return Projects.issue(self, DEFS[kind].project)
@@ -616,7 +624,7 @@ func place(c: Vector2i, kind: String) -> bool:
 	if DEFS[kind].has("book") and not Progress.page_done(self, DEFS[kind].book):
 		notice = "%s gibt es nicht zu kaufen: Mache im Sammelbuch die Seite „%s“ vollständig." % [DEFS[kind].label, Content.BOOK_PAGES[DEFS[kind].book].label]
 		return false
-	if DEFS[kind].category == "Nachbarn" or DEFS[kind].has("feast") and int(feast_gifts.get(kind, 0)) <= 0:
+	if DEFS[kind].category == "Nachbarn" or DEFS[kind].has("story") and not Stories.over(self, DEFS[kind].story) or DEFS[kind].has("feast") and int(feast_gifts.get(kind, 0)) <= 0:
 		notice = "%s: %s" % [DEFS[kind].label, placement_issue(c, kind)]
 		return false
 	if DEFS[kind].has("gift") and gifts <= 0:
@@ -1020,6 +1028,8 @@ func _step(delta: float) -> void:
 		Society.step(self, delta)
 		Progress.step(self, delta)
 		Favors.step(self, delta)
+		Visits.step(self, delta)
+		Walkers.step(self, delta)
 	for c in buildings:
 		var b: Dictionary = buildings[c]
 		var d: Dictionary = DEFS[b.type]
@@ -1182,7 +1192,7 @@ func serialize() -> Dictionary:
 		if b.has("picked"): row.picked = b.picked
 		if b.has("site"): row.site = b.site.duplicate(true)
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self),"stories":Stories.serialize(self),"walkers":Walkers.serialize(self),"visit_day":visit_day}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1325,4 +1335,8 @@ func restore(data: Variant) -> bool:
 	Favors.restore(self, data.get("favors"))
 	Weather.restore(self, data.get("weather"))
 	Feasts.restore(self, data.get("feasts"))
+	Stories.restore(self, data.get("stories"))
+	Walkers.restore(self, data.get("walkers"))
+	Visits.check(self)
+	visit_day = clampi(int(data.visit_day), 0, int(elapsed / 240.0)) if _number(data.get("visit_day"), 0, 1000000000) else int(elapsed / 240.0)
 	return true

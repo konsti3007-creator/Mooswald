@@ -317,7 +317,7 @@ func run() -> void:
 	click.pressed = true
 	click.position = game.get_canvas_transform() * (host.position + Vector2(0, -30))
 	game._unhandled_input(click)
-	check(game.talks > 0 and game.village.notice.contains("„"), "A neighbour answers")
+	check(not own.met.is_empty() and game.village.notice.contains("„"), "A neighbour answers")
 	var day: float = own.elapsed
 	for i in range(5): await process_frame
 	check(own.elapsed >= day, "The own village goes on")

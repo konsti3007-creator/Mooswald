@@ -5,6 +5,7 @@ extends VBoxContainer
 
 const Content = preload("res://scripts/data/content.gd")
 const Neighbors = preload("res://scripts/sim/neighbors.gd")
+const Stories = preload("res://scripts/sim/stories.gd")
 const MAP: Texture2D = preload("res://assets/painted/karte/waldkarte.png")
 const HOME_AT := Vector2(0.49, 0.50)
 const BUY := 10
@@ -78,12 +79,17 @@ func update() -> void:
 	var v = _home()
 	var waiting: Array = v.orders.map(func(o): return o.to)
 	for key in pins:
-		pins[key].text = "%s%s" % [Neighbors.data(key).name, "  !" if key in waiting else ""]
+		pins[key].text = "%s%s" % [Neighbors.data(key).name, "  !" if key in waiting or Stories.waiting(v, key) else ""]
 		pins[key].modulate = Color(0.78, 0.95, 0.7) if key == chosen else Color.WHITE
 	var n: Dictionary = Neighbors.data(chosen)
 	var plan: Dictionary = Content.NEIGHBOR_VILLAGES[chosen]
 	var friends := Neighbors.friendship(v, chosen)
 	about.text = "%s, %s · Dorfoberhaupt: %s · Freundschaft %s\nSucht %s. Das Dorf wächst mit eurer Freundschaft." % [n.name, n.kind, plan.elder_name, "♥".repeat(friends) + "♡".repeat(5 - friends), ", ".join(n.wants.keys().map(func(k): return v.NAMES[k]))]
+	var told: int = Stories.row(v, chosen).done
+	about.text += "\nGeschichte: %d von %d Kapiteln. " % [told, Stories.CHAPTERS]
+	if not Stories.open(v, chosen).is_empty(): about.text += "Offen: %s (%d von %d)." % ([Stories.task_text(v, chosen)] + Stories.progress(v, chosen))
+	elif Stories.waiting(v, chosen): about.text += "%s möchte dir etwas erzählen." % plan.elder_name
+	elif not Stories.over(v, chosen): about.text += "Weiter geht es mit %s." % ("dem ersten Herz" if told == 0 else "%d Herzen" % (told + 1))
 	var o := _order()
 	if o.is_empty():
 		order_label.text = "Gerade keine Großbestellung." if v.level() >= Neighbors.ORDER_LEVEL else "Großbestellungen kommen ab Dorfstufe %d." % Neighbors.ORDER_LEVEL

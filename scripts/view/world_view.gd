@@ -232,7 +232,7 @@ func sync() -> void:
 			pen_fronts[id].queue_free()
 			pen_fronts.erase(id)
 	var rseen := {}
-	for r in v.residents:
+	for r in v.residents + v.walkers:
 		rseen[r.id] = true
 		var view: Node2D = resident_nodes.get(r.id)
 		if view == null:
@@ -1743,7 +1743,7 @@ func _paint_marks(ci: CanvasItem) -> void:
 		ci.draw_set_transform(feet, 0, Vector2(1, 0.5))
 		ci.draw_arc(Vector2.ZERO, 17.0, 0, TAU, 32, game.mark_color(), 2.5, true)
 		ci.draw_set_transform(Vector2.ZERO)
-		for r in v.residents:
+		for r in v.residents + v.walkers:
 			if r.id == game.hover_resident: _sign(ci, feet + Vector2(0, 12), "%s: %s" % [game.resident_name(r), game.doing_text(r)])
 	if v.buildings.has(game.inspected):
 		var poly := diamond(game.inspected, Model.DEFS[v.buildings[game.inspected].type].size)
