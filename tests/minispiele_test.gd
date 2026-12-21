@@ -28,15 +28,10 @@ func verify(ok: bool, label: String) -> void:
 		push_error(label)
 
 func _initialize() -> void:
-	tables()
-	mining()
-	baking()
-	smithing()
-	herding()
-	festival()
-	rewards()
-	zeal()
-	await stages()
+	# Parts named on the command line ("-- baking dig=leicht"), otherwise all of them.
+	var parts: Array = Array(OS.get_cmdline_user_args())
+	if parts.is_empty(): parts = ["tables", "dig=leicht", "dig=normal", "dig=schwer", "mining", "baking", "smithing", "herding", "festival", "rewards", "zeal", "stages"]
+	for part in parts: await callv(part.get_slice("=", 0), Array(part.split("=")).slice(1))
 	print("MOOSWINKEL MINISPIELE: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -113,23 +108,32 @@ func play_mine(level: String, seed_value: int, careful: bool) -> Variant:
 	verify(false, "Mining round ends")
 	return g
 
+## Forty careful and forty greedy rounds at one level.
+func dig(level: String) -> void:
+	verify(Mining.LEVELS.has(level), "Level exists: " + level)
+	var values: Array = []
+	var greedy: Array = []
+	var stars := [0, 0, 0, 0]
+	var home := 0
+	# Every round has its own seed and state, so they can run side by side.
+	var rounds: Array = []
+	rounds.resize(80)
+	var group := WorkerThreadPool.add_group_task(func(i: int): rounds[i] = play_mine(level, i / 2, i % 2 == 0), 80, 4)
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	for i in range(40):
+		var g = rounds[i * 2]
+		values.append(g.value())
+		stars[g.stars()] += 1
+		home += int(g.ended == "home")
+		greedy.append(rounds[i * 2 + 1].value())
+	values.sort()
+	print("  Schürfen %s: Wert %d/%d/%d (Viertel/Mitte/Viertel), gierig %.0f, Sterne %s, heim %d von 40" % [level, values[10], values[20], values[30], average(greedy), stars, home])
+	verify(home >= 38, "Careful miners come home: " + level)
+	verify(average(values) > average(greedy), "Greed does not pay: " + level)
+	verify(stars[3] >= 2 and stars[3] <= 24 and stars[2] + stars[3] >= 16, "Stars are reachable but not free: %s %s" % [level, stars])
+
 func mining() -> void:
-	for level in Mining.LEVELS:
-		var values: Array = []
-		var greedy: Array = []
-		var stars := [0, 0, 0, 0]
-		var home := 0
-		for i in range(40):
-			var g = play_mine(level, i, true)
-			values.append(g.value())
-			stars[g.stars()] += 1
-			home += int(g.ended == "home")
-			greedy.append(play_mine(level, i, false).value())
-		values.sort()
-		print("  Schürfen %s: Wert %d/%d/%d (Viertel/Mitte/Viertel), gierig %.0f, Sterne %s, heim %d von 40" % [level, values[10], values[20], values[30], average(greedy), stars, home])
-		verify(home >= 38, "Careful miners come home: " + level)
-		verify(average(values) > average(greedy), "Greed does not pay: " + level)
-		verify(stars[3] >= 2 and stars[3] <= 24 and stars[2] + stars[3] >= 16, "Stars are reachable but not free: %s %s" % [level, stars])
+	verify(Mining.LEVELS.size() == 3, "All levels are played")
 	var g = Mining.new()
 	g.setup("normal", 1, 1)
 	verify(g.cost(Vector2i(8, 1)) > 0 and g.cost(Vector2i(2, 9)) == -1, "Only cells beside the tunnel can be dug")
