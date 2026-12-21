@@ -29,6 +29,49 @@ func summary(v) -> String:
 	for c in v.buildings: bs.append([c, v.buildings[c].type, v.buildings[c].id, v.buildings[c].tier, snappedf(v.buildings[c].progress, 0.001)])
 	return JSON.stringify([v.resources, v.xp, v.quest, rows, bs, snappedf(v.elapsed, 0.01)])
 
+## A child in its window, a house with a family, a farewell with open windows.
+func check_family(game) -> void:
+	var kept = game.village
+	var v = game.Model.new()
+	v.seed()
+	v.insert(Vector2i(7, 13), "Haus")
+	game.village = v
+	game.Residents.sync_population(v)
+	game.world.rebuild()
+	var a: Dictionary = v.residents[0]
+	game.Families.pair(v, a, v.residents[1])
+	var w: Dictionary = game.Families.born(v, a)
+	await process_frame
+	game._open_child(w)
+	check(game.talk_window.visible and game.talk_window.new_name.text == w.call, "The child talks")
+	game.talk_window.new_name.text = " Emmi\n"
+	game.talk_window.rename.get_child(1).pressed.emit()
+	check(w.call == "Emmi", "The child gets a new name: " + w.call)
+	game._select_resident(a.id, true)
+	game._update_ui()
+	check(game.family_row.get_child_count() >= 2, "The window shows the family")
+	var mate := int(a.mate)
+	game.Families.farewell(v, a)
+	game._update_ui()
+	await process_frame
+	check(game.Families.person(v, a.id).is_empty() and game.world.selected_resident != a.id or not game.people_label.text.contains(game.Families.name_of(v, a) + "\n"), "The window lets go")
+	game._show_person(mate)
+	game._show_person(w.id)
+	game.talk_window.hide()
+	game.mode = "Abriss"
+	var house: Vector2i = v.anchor_of(w.home)
+	click(game, MOUSE_BUTTON_LEFT, game.cell_pos(house))
+	check(v.buildings.has(house) and v.notice.contains("Familie"), "A warning before the family has to go")
+	click(game, MOUSE_BUTTON_LEFT, game.cell_pos(house))
+	check(not v.buildings.has(house), "The second click pulls the house down")
+	v.tick(0.2)
+	game._update_ui()
+	await process_frame
+	game.mode = "Info"
+	game.village = kept
+	game.world.rebuild()
+	game._update_ui()
+
 ## Carts drive over the roads to the map edge and back, without a new
 ## search every frame, and leave travel time and save file alone.
 func check_caravan(game) -> void:
@@ -329,6 +372,7 @@ func run() -> void:
 	esc.pressed = true
 	game._unhandled_input(esc)
 	check(game.village == own and game.home == null and not game.layout_panels.visit.visible, "Esc leads home")
+	await check_family(game)
 	# Real files: save, load, backup recovery.
 	game.dark = true
 	game._save()

@@ -399,6 +399,8 @@ static func achievement_progress(v, a: Dictionary) -> Array:
 		"count": have = v.count(a.key_of)
 		"level": have = v.level()
 		"population": have = v.population()
+		"births": have = int(v.family.births)
+		"generations": have = int(v.family.generations)
 		"research": have = v.research.size()
 		"trade": have = int(v.trade_runs)
 		"friends":

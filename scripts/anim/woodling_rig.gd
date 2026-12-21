@@ -51,6 +51,7 @@ const SHEET_SCALE := 8.0
 const BODY_HEIGHT := 14.6  # rig units from the hem to the collar
 enum {FOREARM_PART = 5, SLEEVE_PART, LEG_PART}
 static var sheets := {}
+static var grey_heads := {}
 
 # Per-draw state.
 var sheet: Texture2D
@@ -162,6 +163,15 @@ static func pose(anim: String, k: int, extra := {}) -> Dictionary:
 		var has_item: bool = (k >= 3) if anim == "pickup" else (k < 3)
 		if not has_item: p.item = ""
 	return p
+
+## Grey hair, a slight stoop and, with a free hand, a stick to lean on.
+static func age(p: Dictionary, anim: String) -> void:
+	p.grey = true
+	if not anim in ["walk", "idle", "look"] or p.item != "" or p.tool != "": return
+	p.lean = float(p.lean) + 0.1
+	p.back_tool = ""
+	p.tool = "cane"
+	p.hr = Vector3(8.2, 3.6 + float(p.hr.y) * 0.3, 3.4)
 
 ## Hopping from one foot to the other, the arms swing up in turn.
 static func _dance(p: Dictionary, k: int) -> void:
@@ -791,6 +801,13 @@ func _arm(elbow: Vector3, hand: Vector3, side: int) -> void:
 
 func _tool(hand: Vector3) -> void:
 	var tool: String = pd.tool
+	if tool == "cane":  # from the ground to a crook above the hand
+		var foot := P(Vector3(hand.x, hand.y, 0.0))
+		var top := P(hand) + Vector2(0, -1.6) * s
+		for pen in [[OUTLINE, 1.9], [Color("9a6a3a"), 1.2]]:
+			ci.draw_line(foot, top, pen[0], pen[1] * s, true)
+			ci.draw_arc(top + Vector2(-1.3, 0) * s, 1.3 * s, -PI, 0.0, 8, pen[0], pen[1] * s, true)
+		return
 	var d := TD(pd.td).normalized()
 	var length: float = TOOL_LEN.get(tool, 8.0)
 	var art: Array = TOOL_ART[tool]
@@ -876,7 +893,13 @@ func _head() -> void:
 	var up := crown - neck + Vector2(-view.y * absf(f.x) * pitch * -6.0, -pitch * 4.0 * f.y) * s
 	# Seen from above a bowed head keeps its size.
 	up = up.normalized() * clampf(up.length(), 14.0 * s, 15.4 * s)
-	_stand(Rect2(view.x * 192, 0, 192, 192), neck, up, 15.4, view.y)
+	var big := 1.2 if pd.get("kid", false) else 1.0  # children: head large for the body
+	up *= big
+	var hair: Texture2D = null
+	if pd.get("grey", false) and outfit < 5:
+		if not grey_heads.has(outfit): grey_heads[outfit] = load("res://assets/painted/waldling/%d_alt.png" % outfit)
+		hair = grey_heads[outfit]
+	_stand(Rect2(view.x * 192, 0, 192, 192), neck, up, 15.4, view.y * big, hair)
 	if pd.blink and view.x < 3: _blink(view, neck, up)
 
 ## Closed eyelids over the painted eyes; positions in sheet pixels.

@@ -100,6 +100,7 @@ static func restore(v, rows: Variant) -> void:
 		var w := add(v, str(row.walker), Vector2i.ZERO, clampi(int(row.variant), 0, 4))
 		for k in row: if not w.has(k): w[k] = row[k]
 		w.merge({"id": int(row.id), "x": float(row.x), "y": float(row.y), "facing": float(row.facing), "wait": clampf(float(row.wait), 0.0, 60.0)}, true)
+		if row.get("home") is int or row.get("home") is float: w.home = int(row.home)
 		if AnimDefs.ANIMS.has(str(row.get("pose", ""))): w.pose = str(row.pose)
 		if row.get("status") is String: w.status = row.status
 		v.next_rid = maxi(v.next_rid, int(row.id) + 1)

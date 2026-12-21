@@ -37,11 +37,11 @@
 5. Die Tagesaufgabe richtet sich nach der Uhr des Rechners; wer sie verstellt, bekommt eine andere Aufgabe.
 6. Die Oberfläche ist von 1024 × 768 bis 1920 × 1200 und bis 150 % Größe automatisch geprüft (`tests/display.gd`), kleinere Bildschirme nicht.
 7. Musik und Klänge sind im Code erzeugt und nur gemessen; Geschmack und Lautstärke hat noch kein Mensch beurteilt.
-8. Nachbardörfer werden bei jedem Besuch neu aufgebaut; ihre Bewohner merken sich nichts. Bauen und Ernten kann man dort nicht. Preise, Mengen und Fristen der großen Bestellungen hat noch kein Mensch gespielt.
+8. Nachbardörfer werden bei jedem Besuch neu aufgebaut (Gesichter und Erinnerungen bleiben). Bauen und Ernten kann man dort nicht. Preise, Mengen und Fristen der großen Bestellungen hat noch kein Mensch gespielt.
 
-## Als Nächstes geplant
+## Zuletzt gebaut
 
-Nachbardörfer mit Geschichten, Feste, Familien, Alter und Tod, Wetter und Fotomodus: [PLAN-LEBENDIGES-DORF.md](PLAN-LEBENDIGES-DORF.md). Gebaut sind Dorfmitte, Fotomodus, Wetter, Feste und Nachbardörfer.
+Nachbardörfer mit Geschichten, Feste, Familien, Alter und Tod, Wetter und Fotomodus: [PLAN-LEBENDIGES-DORF.md](PLAN-LEBENDIGES-DORF.md). Alles davon ist gebaut und automatisch geprüft; gespielt hat es noch kein Mensch.
 
 ## Noch notwendig für eine Veröffentlichung
 

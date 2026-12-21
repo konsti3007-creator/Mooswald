@@ -1,6 +1,6 @@
 # Plan: Lebendiges Dorf
 
-Stand: 21. Dezember 2026. Gebaut: L0 Dorfmitte, L1 Fotomodus, L2 Wetter, L3 Feste, L4 Nachbardörfer. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
+Stand: 21. Dezember 2026. Gebaut: L0 Dorfmitte, L1 Fotomodus, L2 Wetter, L3 Feste, L4 Nachbardörfer, L5 Familien, L6 Alter und Abschied. Damit ist der Plan umgesetzt. Auftrag des Besitzers: lebendigere Nachbardörfer, Feste je Jahreszeit, Familien, Wetter mit Wirkung, Fotomodus; dazu Alter und Tod der Waldlinge.
 
 **Zeitmaß:** Ein Dorftag dauert bei einfachem Tempo 4 Minuten, eine Jahreszeit 3 Dorftage (12 Minuten), ein Dorfjahr 12 Dorftage (48 Minuten). Alle Fristen unten rechnen damit.
 
@@ -134,6 +134,8 @@ Jedes der sechs Dörfer bekommt eine kleine Geschichte in fünf Kapiteln, eines 
 
 ## L5 Familien
 
+**Gebaut am 21. Dezember 2026.** Abweichungen: Paare finden sich nach Nähe der Häuser, nicht nach gemeinsamen Wegen; die Familie steht im Fenster des Waldlings, nicht in der Liste „Wer macht was“; zum Großwerden gibt es eine Meldung statt eines eigenen Festes, umbenennen kann man Kinder jederzeit, bis sie einziehen; statt Fangen und Ball tanzen, klatschen und schauen sie.
+
 **So spielt es sich:**
 1. **Zusammenfinden:** Zwei Waldlinge, die oft in derselben Gegend unterwegs sind, werden ein Paar. Das Spiel sagt es an, über beiden schwebt kurz ein Herz, und wenn es geht, ziehen sie in dasselbe Haus. Jede Zusammenstellung ist möglich. Besondere Bewohner mit eigenem Haus bleiben für sich.
 2. **Nachwuchs:** Ein Paar in einem Haus ab Ausbaustufe 2 bekommt nach einiger Zeit ein Kind, wenn das Dorf satt ist. Eines Morgens hängt ein bunter Wimpel am Haus, und das Kind ist da.
@@ -158,6 +160,8 @@ Jedes der sechs Dörfer bekommt eine kleine Geschichte in fünf Kapiteln, eines 
 ---
 
 ## L6 Alter und Abschied
+
+**Gebaut am 21. Dezember 2026.** Abweichungen: Besondere Bewohner lernen vorher niemanden an, ihr Nachfolger zieht am selben Morgen ein; alte Waldlinge gehen nachmittags spazieren und erzählen Kindern keine Geschichten; ohne Hain sieht man nur die Meldung, die Namen bleiben aber gespeichert und erscheinen, sobald er steht.
 
 **Wunsch des Besitzers (20. Dezember 2026):** Dorfbewohner sollen auch sterben.
 

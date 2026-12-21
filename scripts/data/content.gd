@@ -9,7 +9,7 @@ const INITIAL := {"holz":100, "stein":45, "nahrung":12, "getreide":0, "mehl":0, 
 
 const SPECIAL_HOUSES := ["HausHolz","HausGarten","HausStein","HausBau","HausBaecker","HausImker","HausKraeuter","HausHandel","HausAngler","HausHirte","HausGelehrt","HausKasse","HausSchmied","HausBerg"]
 
-const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal","Bluetenbogen","Lampionbaum","Erntewagen","Schneelaterne","Festfeuer","AndenkenSchilfhafen","AndenkenSteinklamm","AndenkenRebenau","AndenkenEichenfurt","AndenkenNebelmoor","AndenkenHochalm","Dorflinde","MitteHafen","MitteBerg","MitteObst","MitteMarkt","MitteMoor","MitteAlm"]
+const DECORATIONS := ["Weg","Baum","Blumenbeet","Brunnen","Bank","Laterne","Strauch","Wildbaum","Felsen","Leuchtpilze","Laternenpilz","Kristall","Kristalllaterne","Herzbaum","Karpfenbrunnen","Kristallfelsen","Backhaeuschen","Festbaum","Dorfbrunnen","Markthalle","Handelstor","Uhrturm","Denkmal","Bluetenbogen","Lampionbaum","Erntewagen","Schneelaterne","Festfeuer","Erinnerungshain","AndenkenSchilfhafen","AndenkenSteinklamm","AndenkenRebenau","AndenkenEichenfurt","AndenkenNebelmoor","AndenkenHochalm","Dorflinde","MitteHafen","MitteBerg","MitteObst","MitteMarkt","MitteMoor","MitteAlm"]
 
 const DEFS := {
 	# Enchanted decorations with their own pictures ("file" in assets/painted/natur); "glow" lights up at night.
@@ -117,6 +117,7 @@ const DEFS := {
 	"AndenkenEichenfurt":{"label":"Talerines Geschenkpavillon", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"eichenfurt", "own":"MitteMarkt", "scale":1.2},
 	"AndenkenNebelmoor":{"label":"Nebulas Erinnerungspilz", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"nebelmoor", "own":"MitteMoor", "scale":1.3},
 	"AndenkenHochalm":{"label":"Almfrieds Friedensglocke", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "story":"hochalm", "own":"MitteAlm", "scale":1.2},
+	"Erinnerungshain":{"label":"Erinnerungshain", "category":"Gemeinde", "size":Vector2i.ONE, "cost":{}, "level":1, "unique":true, "file":"hain", "tall":104.0, "glow":Color(1.0, 0.8, 0.45)},
 	"Herzbaum":{"label":"Herzbaum", "category":"Natur", "size":Vector2i.ONE, "cost":{}, "level":1, "file":"herzbaum", "tall":112.0, "gift":true, "glow":Color(1.0, 0.6, 0.65)},
 	"HausBerg":{"label":"Stollenhaus des Bergmanns", "category":"Bewohner", "size":Vector2i(2,2), "cost":{"bretter":20,"ziegel":12,"muenzen":150}, "level":10, "special":"berg", "sign":"ore", "art":"HausStein"}
 }
@@ -183,6 +184,8 @@ const TINTS := {
 ## Small pictures that dress a building up according to what lies around
 ## it (see village.surroundings): two per kind of neighbourhood.
 const SURROUND_PROPS := {"water": ["schilf", "steg"], "forest": ["farn", "holzstapel"], "neighbour": ["blumenkuebel"], "rock": ["steine_klein"]}
+const FIRST_NAMES := ["Moosbart","Eichela","Farnwin","Lindel","Kieselin","Birkla","Tannjo","Holunda","Wurzelin","Fili","Haselmut","Ilmi","Bucheck","Mirabel","Schlehwin","Ahornia","Rindel","Distelin","Weidrun","Erlo","Brombel","Quendel","Mispel","Ulmo"]
+const CHILD_NAMES := ["Pippa","Knirps","Tautropf","Klee","Maja","Nuri","Flitz","Butterblum","Zapfi","Lenni","Wichtelin","Moosi","Krümel","Sanni","Toni","Fienchen","Purzel","Hummel","Lotta","Jori","Mika","Blatti","Nele","Spatz"]
 const NATURE_FILES := ["pilze", "fest_maibaum", "fest_feuer", "fest_erntekrone", "fest_lichterbaum", "deko_bluetenbogen", "deko_lampionbaum", "deko_erntewagen", "deko_schneelaterne", "hain", "herzbaum", "gabe_fisch", "gabe_kristall", "gabe_backhaus", "gabe_sterne", "leuchtpilze", "laternenpilz", "kristall", "schilf", "steg", "farn", "wurzeln", "trittsteine", "blumenkuebel", "zaun",
 	"felsen", "felsnase", "steine_klein", "holzstapel", "hackklotz", "baumstumpf"]  # "wurzeln" is drawn but not used: it reads as a dead tree
 const TREE_SORTS := ["baum", "birke", "tanne", "apfel"]  # grow wild
@@ -481,6 +484,9 @@ const ACHIEVEMENTS := [
 	{"key": "werkzeug20", "key_of": "werkzeug", "label": "Heißes Eisen", "text": "20 Werkzeuge geschmiedet", "type": "produced", "goal": 20, "coins": 150},
 	{"key": "glas20", "key_of": "glas", "label": "Klare Sache", "text": "20 Glas geblasen", "type": "produced", "goal": 20, "coins": 150},
 	{"key": "schmuck5", "key_of": "schmuck", "label": "Funkelndes Mooswinkel", "text": "5 Schmuckstücke gefertigt", "type": "produced", "goal": 5, "coins": 250},
+	{"key": "kind1", "label": "Erstes Kind", "text": "Ein Kind wurde in Mooswinkel geboren", "type": "births", "goal": 1, "coins": 80},
+	{"key": "kinder10", "label": "Kinderlachen", "text": "10 Kinder wurden in Mooswinkel geboren", "type": "births", "goal": 10, "coins": 250},
+	{"key": "drei", "label": "Drei Generationen", "text": "Wer hier aufwuchs, hat selbst ein Kind", "type": "generations", "goal": 1, "coins": 300},
 	{"key": "volk20", "label": "Ein richtiges Dorf", "text": "20 Waldlinge wohnen hier", "type": "population", "goal": 20, "coins": 100},
 	{"key": "volk40", "label": "Fast ein Städtchen", "text": "40 Waldlinge wohnen hier", "type": "population", "goal": 40, "coins": 250},
 	{"key": "stufe10", "label": "Weit herumgesprochen", "text": "Dorfstufe 10 erreicht", "type": "level", "goal": 10, "coins": 150},

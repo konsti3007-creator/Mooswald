@@ -25,6 +25,8 @@ var selected := false
 var bubble := ""
 var display_dir := 0.0
 var place := NO_PLACE  # standing place at a shared spot (world_view._spread)
+var old := false     # grey hair and a stick
+var size := 1.0      # children are smaller
 var offset := Vector2.ZERO  # drawn this far from the model position, in cells
 
 func setup(r: Dictionary, w) -> void:
@@ -61,12 +63,18 @@ func refresh(time: float) -> void:
 	var item: String = r.get("item", "")
 	var tool: String = r.task.get("tool", "") if not r.task.is_empty() else ""
 	var winter: bool = world.season_w[3] > 0.5
-	var k := "%s|%d|%.2f|%s|%s|%s|%s|%s" % [info[0], info[1], display_dir, item, tool, b, selected, winter]
-	visible = not r.get("trapped", false) and not (r.task.get("type", "") == "shelter" and int(r.task.step) == 1)
+	old = not r.has("walker") and Residents.old(world.village(), r)
+	size = child_size(world.village(), r) if r.has("born") else 1.0
+	var k := "%s|%d|%.2f|%s|%s|%s|%s|%s|%s|%.2f" % [info[0], info[1], display_dir, item, tool, b, selected, winter, old, size]
+	visible = not r.get("trapped", false) and not r.get("hidden", false) and not (r.task.get("type", "") == "shelter" and int(r.task.step) == 1)
 	if k != key:
 		key = k
 		bubble = b
 		queue_redraw()
+
+## Children grow a little every day.
+static func child_size(v, r: Dictionary) -> float:
+	return lerpf(0.56, 0.84, clampf((v.elapsed - float(r.born)) / 2880.0, 0.0, 1.0))
 
 func _draw() -> void:
 	var r := resident
@@ -86,11 +94,13 @@ func _draw() -> void:
 	var pose := Rig.pose(anim, info[1], extra)
 	if anim in ["saw", "knead", "stir", "pour", "bees", "serve"]: pose.prop = anim
 	if world.season_w[3] > 0.5: pose.scarf = true
+	if old: Rig.age(pose, anim)
+	if size < 1.0: pose.kid = true
 	if selected:
 		draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.5))
 		draw_arc(Vector2.ZERO, 15.0, 0, TAU, 28, Color(1, 0.95, 0.6, 0.9), 2.0, true)
 		draw_set_transform(Vector2.ZERO)
-	rig.draw(self, pose, display_dir, AnimDefs.WORLD_SCALE, int(r.variant))
+	rig.draw(self, pose, display_dir, AnimDefs.WORLD_SCALE * size, int(r.variant))
 	if bubble == "anliegen": Icons.draw_icon(self, bubble, Rect2(-15, -104, 30, 30))
 	elif bubble != "":
 		var at := Vector2(0, -80)

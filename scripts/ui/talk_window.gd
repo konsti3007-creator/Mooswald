@@ -9,7 +9,10 @@ var words: Label
 var task: Label
 var hearts: Label
 var buttons: HFlowContainer
+var rename: HBoxContainer      # only for children
+var new_name: LineEdit
 var variant := 0
+var small := false
 var source := Callable()
 
 func setup(owner_game, layer: CanvasLayer, look) -> void:
@@ -24,7 +27,9 @@ func setup(owner_game, layer: CanvasLayer, look) -> void:
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	picture.draw.connect(func():
 		picture.draw_style_box(look.slip(Color("dfe8c0"), Color("8a5f38"), 2), Rect2(Vector2.ZERO, picture.size))
-		game.world.WoodlingView.rig.draw(picture, game.world.WoodlingView.Rig.pose("idle", 0), 0.5, 2.7, variant, Vector2(65, 168)))
+		var pose: Dictionary = game.world.WoodlingView.Rig.pose("idle", 0)
+		if small: pose.kid = true
+		game.world.WoodlingView.rig.draw(picture, pose, 0.5, 2.0 if small else 2.7, variant, Vector2(65, 168)))
 	row.add_child(picture)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -36,6 +41,13 @@ func setup(owner_game, layer: CanvasLayer, look) -> void:
 	for label in [hearts, words, task]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = 440
+	rename = HBoxContainer.new()
+	side.add_child(rename)
+	new_name = LineEdit.new()
+	new_name.max_length = 16
+	new_name.custom_minimum_size.x = 180
+	rename.add_child(new_name)
+	game._button("Name ändern", rename, func(): source.call().rename.call(new_name.text); refresh(); game._update_ui())
 	buttons = HFlowContainer.new()
 	side.add_child(buttons)
 	layer.add_child(self)
@@ -45,6 +57,8 @@ func setup(owner_game, layer: CanvasLayer, look) -> void:
 func talk(make: Callable) -> void:
 	source = make
 	refresh()
+	var d: Dictionary = source.call()
+	if d.has("rename"): new_name.text = d.title
 	game._popup(self, Vector2i(640, 260))
 
 func refresh() -> void:
@@ -54,6 +68,8 @@ func refresh() -> void:
 		return
 	title = d.title
 	variant = d.variant
+	small = d.get("small", false)
+	rename.visible = d.has("rename")
 	hearts.text = d.get("hearts", "")
 	hearts.visible = hearts.text != ""
 	words.text = "„%s“" % d.words

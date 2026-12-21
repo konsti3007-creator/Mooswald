@@ -190,3 +190,12 @@ Neu `feste_test` (Dorfjahr bei einfachem und vierfachem Tempo mit Laden mitten i
 Neu `nachbarn_test`: alle 30 Kapitel bis zum Ende gespielt, mit Speichern und Laden mitten in jeder Aufgabe; 1000 zufällige Dörfer ohne unlösbare Aufgabe; gleiche Gesichter bei jedem Besuch; 60 Gespräche ohne direkte Wiederholung; 24 Besucher in allen vier Arten, auch eingebaut, alle verlassen die Karte; alte und kaputte Spielstände. Bildprüfung mit `qa_nachbarn`. Nicht geprüft: ob die Texte Spaß machen.
 
 Der Testlauf startet die Tests jetzt nebeneinander (rund 40 Sekunden statt über drei Minuten); `minispiele_test` nimmt dafür einzelne Abschnitte an.
+
+## Familien und Alter (21. Dezember 2026)
+
+- `familien_test` (223 Prüfungen): Paare, jeder Tag der Kindheit mit Speichern und Laden, Schule, Vorrang beim freien Bett, Abriss in drei Lebensphasen, alte und kaputte Spielstände, fünf Dorfjahre vollständig gerechnet.
+- `alter_test` (427 Prüfungen): Altern, Festtage, Schutz durch ein angenommenes Anliegen, Abschied in rund 30 verschiedenen Tätigkeiten (10 davon mit Ware in der Hand), alle besonderen Bewohner, zwanzig Dorfjahre im Zeitraffer (zehn Sekunden je Tag gerechnet, der Rest übersprungen).
+- `runtime` prüft Umbenennen, Familienzeile, Abschied bei offenem Fenster und die Abriss-Rückfrage.
+- Kopie des Besitzer-Spielstands über zwanzig Dorfjahre im Zeitraffer: immer 36 Waldlinge, erster Abschied nach 16 Dorftagen, danach 3 bis 9 je Jahr.
+
+Nicht geprüft: ob Tempo und Stimmung der Abschiede gefallen, und ob die Nahrung über Jahre ohne Zutun reicht (der Test ernährt das Dorf wie ein Spieler, der erntet).

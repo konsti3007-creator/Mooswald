@@ -48,6 +48,7 @@ const ROCK_LOADS := 6
 const REST_TIME := 9.0
 const ENERGY_DRAIN := 1.0 / 240.0
 const MAX_EVENTS := 96
+const DAY := 240.0
 const SOW_ROUND := 15.0  # seconds from one sown bed to the next, measured
 
 const STEPS := {
@@ -107,7 +108,9 @@ static func sync_population(v) -> void:
 	v.residents = keep
 	for home_id in wanted:
 		for i in range(int(wanted[home_id]) - int(have.get(home_id, 0))):
-			v.residents.append(_new_resident(v, home_id))
+			var child: Dictionary = v.Families.heir(v, home_id)
+			v.residents.append(child if not child.is_empty() else _new_resident(v, home_id))
+	v.Families.tidy(v)
 	assign_jobs(v)
 
 static func _new_resident(v, home_id: int) -> Dictionary:
@@ -118,6 +121,8 @@ static func _new_resident(v, home_id: int) -> Dictionary:
 		"facing": 0.6, "anim": "idle", "at": 0.0, "walk": 0.0, "task": {},
 		"carry": {}, "item": "", "energy": 1.0, "think": 0.2 + fmod(rid * 0.37, 1.0),
 		"variant": rid % 5, "path": [], "rev": -1, "blocked": 0, "trapped": false,
+		# Newcomers bring up to two years of their own.
+		"since": v.elapsed - absi(hash([rid, 1])) % 25 * DAY, "life": 54 + absi(hash([rid, 2])) % 13,
 	}
 	var home_b: Dictionary = v.building_by_id(home_id)
 	if not home_b.is_empty() and v.DEFS[home_b.type].has("special"):
@@ -126,6 +131,14 @@ static func _new_resident(v, home_id: int) -> Dictionary:
 		r.variant = sp.palette
 	_place_at_home(v, r)
 	return r
+
+## In the last year of a life: slower, at work only in the morning.
+static func old(v, r: Dictionary) -> bool:
+	return r.has("since") and v.guest == "" and v.elapsed - float(r.since) > (float(r.life) - 12.0) * DAY
+
+## Speed of a woodling: friendship, school, age.
+static func zeal(v, r: Dictionary) -> float:
+	return Favors.pace(v, r.id) * (1.1 if r.get("school", false) else 1.0) * (0.75 if old(v, r) else 1.0)
 
 static func _place_at_home(v, r: Dictionary) -> void:
 	var home: Vector2i = v.anchor_of(r.home)
@@ -266,7 +279,7 @@ static func _update(v, r: Dictionary, dt: float) -> void:
 		_finish(v, r)
 		return
 	var step_name: String = steps[t.step]
-	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * Favors.pace(v, r.id) * (Progress.boost(v, "Angler") if t.type == "fish" else Progress.boost(v, "Bergwerk") if t.get("good", "") == "erz" else 1.0)
+	var factor: float = (HUNGRY_FACTOR if v.hungry else 1.0) * zeal(v, r) * (Progress.boost(v, "Angler") if t.type == "fish" else Progress.boost(v, "Bergwerk") if t.get("good", "") == "erz" else 1.0)
 	if t.type == "shelter" and step_name != "shelter": factor *= 1.7  # everybody runs
 	if step_name != "idle" and step_name != "rest" and not Feasts.on(v, 1): r.energy = maxf(0.0, r.energy - dt * ENERGY_DRAIN)
 	if step_name.begins_with("go_"):
@@ -290,6 +303,9 @@ static func choose_task(v, r: Dictionary) -> void:
 	if Weather.storm(v) and _job_shelter(v, r): return
 	if Feasts.gathering(v) and _job_feast(v, r): return
 	if r.energy < 0.25 and _start(v, r, {"type": "rest"}): return
+	if old(v, r) and fmod(v.elapsed, DAY) > 60.0:
+		_job_idle(v, r)
+		return
 	# Sowing goes first: an empty bed calls whoever has just finished a piece
 	# of work, fixed workplace or not.
 	if _job_fields(v, r, true): return
@@ -785,7 +801,7 @@ static func _path_time(v, r: Dictionary, path: Array) -> float:
 			var p: Vector2 = pos.lerp(next, (i + 0.5) / n)
 			time += piece / _speed(v, r, Vector2i(roundi(p.x), roundi(p.y)))
 		pos = next
-	return time / (HUNGRY_FACTOR if v.hungry else 1.0) / Favors.pace(v, r.id)
+	return time / (HUNGRY_FACTOR if v.hungry else 1.0) / zeal(v, r)
 
 ## Seconds until a woodling on its way to work arrives there.
 static func arrival(v, r: Dictionary) -> float:
@@ -1290,7 +1306,7 @@ static func _revalidate(v, r: Dictionary) -> void:
 
 # ------------------------------------------------------------- persistence
 
-const SAVE_KEYS := ["id", "home", "job", "x", "y", "facing", "anim", "at", "walk", "task", "carry", "item", "energy", "think", "variant", "ev", "status", "special", "pin"]
+const SAVE_KEYS := ["id", "home", "job", "x", "y", "facing", "anim", "at", "walk", "task", "carry", "item", "energy", "think", "variant", "ev", "status", "special", "pin", "mate", "parents", "kids", "call", "school", "since", "life", "wed", "last"]
 
 static func serialize(v) -> Array:
 	var rows: Array = []
@@ -1345,6 +1361,15 @@ static func restore(v, rows: Variant) -> void:
 			"path": [], "rev": -1, "blocked": 0, "trapped": false, "status": str(row.get("status", "")),
 		}
 		if row.get("pin") is int or row.get("pin") is float: r.pin = int(row.pin)
+		# Family and age; older saves get scattered ages of one to three and a half years.
+		r.since = v.elapsed - (12 + absi(hash([r.id, 1])) % 31) * DAY
+		r.life = 54 + absi(hash([r.id, 2])) % 13
+		for k in ["mate", "kids", "since", "life", "wed", "last"]:
+			if (row.get(k) is int or row.get(k) is float) and is_finite(float(row[k])): r[k] = int(row[k]) if k in ["mate", "kids", "life"] else minf(float(row[k]), v.elapsed)
+		r.life = clampi(r.life, 54, 66)
+		if row.get("parents") is Array and row.parents.all(func(p): return p is int or p is float): r.parents = row.parents.slice(0, 2).map(func(p): return int(p))
+		if row.get("call") is String: r.call = v.Families.clean_name(row.call)
+		if row.get("school") == true: r.school = true
 		if v.SPECIALISTS.has(str(row.get("special", ""))):
 			r.special = str(row.special)
 			r.variant = v.SPECIALISTS[r.special].palette  # older saves may hold another costume

@@ -136,3 +136,10 @@ const NEWS := {
 	"nebelmoor": ["Nachts sieht man wieder die Lichter. Ich mache lieber die Läden zu.", "Nebula sagt, die Lichter seien traurig. Seitdem winke ich ihnen.", "Wir gehen jetzt nachts spazieren, stell dir vor. Mit den Lichtern voraus."],
 	"hochalm": ["Almfried hat den Käse versteckt, falls Grantel kommt. Grantel kommt aber nie.", "Almfried hat ein Glöckchen am Hut und tut, als wäre nichts.", "Almfried und Grantel streiten wieder, aber jetzt lachen sie dabei."],
 }
+
+## What the children of the own village say: small, playing, grown.
+const KIDS := [
+	["Guck mal, ein Käfer! Der heißt jetzt Horst.", "Trag mich! Nein, selber laufen!", "Wo wohnt die Sonne, wenn sie schläft?", "Ich kann schon bis drei zählen: eins, zwei, viele!"],
+	["Fang mich doch! Du kriegst mich nie!", "Wenn ich groß bin, werde ich Bäcker. Oder Drache.", "Wir haben eine geheime Höhle. Sie ist unter der Linde. Oh.", "Heute habe ich einen Buchstaben gelernt. Er sieht aus wie eine Schlange."],
+	["Ich bin schon so groß wie der Zaun! Darf ich auch arbeiten?", "Zu Hause wird es eng. Baust du bald ein neues Haus?", "Ich übe schon mal: Säge, Hammer, Pause. Pause kann ich am besten.", "Ein eigenes Bett, davon träume ich. Im Moment noch auf dem Teppich."],
+]

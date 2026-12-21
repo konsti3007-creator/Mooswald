@@ -15,6 +15,8 @@ const Feasts = preload("res://scripts/sim/feasts.gd")
 const Weather = preload("res://scripts/sim/weather.gd")
 const Stories = preload("res://scripts/sim/stories.gd")
 const Visits = preload("res://scripts/sim/visits.gd")
+const Families = preload("res://scripts/sim/families.gd")
+const StoryData = preload("res://scripts/data/stories.gd")
 const TalkWindow = preload("res://scripts/ui/talk_window.gd")
 const Society = preload("res://scripts/sim/society.gd")
 const Projects = preload("res://scripts/sim/projects.gd")
@@ -33,16 +35,18 @@ const STAGES := {
 const TOP_GOODS := ["muenzen","nahrung","holz","stein","bretter","getreide","mehl","brot"]
 const CATEGORY_ICONS := {"Wohnen":"wohnen","Bewohner":"bewohner","Ernte":"ernte","Tiere":"tiere","Handwerk":"handwerk","Bergbau":"bergbau","Gemeinde":"gemeinde","Wege":"wege","Natur":"natur"}
 const TOOL_ICONS := {"Bauen":"bauen","Info":"info","Bewegen":"bewegen","Abriss":"abriss"}
-const HELP_TEXT := "BERGBAU (ab Stufe 6): Köhlerei macht aus Holz Holzkohle. Lehmgrube und Sandgrube stehen am Wasser, das Bergwerk überall. Schmelze: Erz + Kohle → Barren. Schmiede: Barren → Werkzeug. Solange Werkzeug im Lager liegt, arbeiten alle Werkstätten 20 % schneller; es nutzt sich langsam ab. Töpferei, Glashütte, Weberei und Schmuckwerkstatt liefern Baustoffe und Handelsware.\n\nFORSCHUNG (ab Stufe 8): Die Waldschule schafft Wissen aus Beeren (Tinte) und Holz (Papier). Im Dorfbuch gibst du Wissen für Forschungen aus. Bibliothek, Universität und Akademie schalten weitere frei; die Meisterforschung der Akademie endet nie.\n\nGEMEINDEKASSE (ab Stufe 8): Mit dem Rathaus zahlen die Waldlinge Abgaben, jeder laufende Betrieb kostet 1 Münze Unterhalt je Dorftag. Die Waldsparkasse vergibt bis zu drei Kredite. Wer nicht zahlen kann, verliert entbehrliche Waren zum halben Preis und Bonität – aber nie das Dorf.\n\nNACHBARDÖRFER (ab Stufe 9): Das Handelskontor schickt Karawanen. Jedes Dorf zahlt für bestimmte Waren mehr; große Mengen drücken den Preis, die Nachfrage erholt sich über Tage. Lieferungen bringen Freundschaft: bessere Preise und ab Stufe 2 feste Handelsrouten.\n\nEREIGNISSE: Alle zwei Dorftage geschieht etwas – Markttag, Fest, Sturm, Wanderhändler, Sternschnuppen.\n\nCHRONIK: Besondere Leistungen werden belohnt und ergeben den Dorfruf in Sternen."
+const HELP_TEXT := "BERGBAU (ab Stufe 6): Köhlerei macht aus Holz Holzkohle. Lehmgrube und Sandgrube stehen am Wasser, das Bergwerk überall. Schmelze: Erz + Kohle → Barren. Schmiede: Barren → Werkzeug. Solange Werkzeug im Lager liegt, arbeiten alle Werkstätten 20 % schneller; es nutzt sich langsam ab. Töpferei, Glashütte, Weberei und Schmuckwerkstatt liefern Baustoffe und Handelsware.\n\nFORSCHUNG (ab Stufe 8): Die Waldschule schafft Wissen aus Beeren (Tinte) und Holz (Papier). Im Dorfbuch gibst du Wissen für Forschungen aus. Bibliothek, Universität und Akademie schalten weitere frei; die Meisterforschung der Akademie endet nie.\n\nGEMEINDEKASSE (ab Stufe 8): Mit dem Rathaus zahlen die Waldlinge Abgaben, jeder laufende Betrieb kostet 1 Münze Unterhalt je Dorftag. Die Waldsparkasse vergibt bis zu drei Kredite. Wer nicht zahlen kann, verliert entbehrliche Waren zum halben Preis und Bonität – aber nie das Dorf.\n\nNACHBARDÖRFER (ab Stufe 9): Das Handelskontor schickt Karawanen. Jedes Dorf zahlt für bestimmte Waren mehr; große Mengen drücken den Preis, die Nachfrage erholt sich über Tage. Lieferungen bringen Freundschaft: bessere Preise und ab Stufe 2 feste Handelsrouten.\n\nFAMILIEN UND ALTER: Waldlinge finden sich zu Paaren und bekommen in einem Haus ab Stufe 2 Kinder, solange alle satt sind. Kinder werden in einem Dorfjahr groß und ziehen in das nächste freie Bett; mit Waldschule arbeiten sie später schneller. Nach etwa fünf Dorfjahren schläft ein Waldling friedlich ein, nur vor Alter, nie vor Hunger. Der Erinnerungshain (Baumenü Gemeinde, kostenlos) bewahrt die Namen.\n\nEREIGNISSE: Alle zwei Dorftage geschieht etwas – Markttag, Fest, Sturm, Wanderhändler, Sternschnuppen.\n\nCHRONIK: Besondere Leistungen werden belohnt und ergeben den Dorfruf in Sternen."
 const TILE := Vector2(72,36)
 const SAVE := "user://village_v1.json"
 const SETTINGS := "user://settings.cfg"
-const NAMES := ["Moosbart","Eichela","Farnwin","Lindel","Kieselin","Birkla","Tannjo","Holunda","Wurzelin","Fili","Haselmut","Ilmi","Bucheck","Mirabel","Schlehwin","Ahornia","Rindel","Distelin","Weidrun","Erlo","Brombel","Quendel","Mispel","Ulmo"]
+const NAMES := Content.FIRST_NAMES
 const CATEGORIES := ["Wohnen","Bewohner","Ernte","Tiere","Handwerk","Bergbau","Gemeinde","Wege","Natur"]
 var village = Model.new()  # the village on the screen
 var home = null            # the own village while the player visits a neighbour
 var home_view: Array = []  # camera place and zoom to come back to
 var talk_window
+var family_row: HFlowContainer  # mate, parents and children of the selected woodling
+var doomed := -1                # family house that was clicked once for demolition
 var story_box: VBoxContainer   # open tasks of the elders in the tab of the quests
 var map_window: AcceptDialog
 var forest_map: ForestMap
@@ -443,6 +447,7 @@ func _setup_ui() -> void:
 				open_drawer(category)
 			else:
 				mode = tool
+				doomed = -1
 				moving = Vector2i(-1,-1)
 				drawer_open = false
 				drawer.visible = false
@@ -557,6 +562,8 @@ func _setup_ui() -> void:
 			people_tools = VBoxContainer.new()
 			content.add_child(people_tools)
 			friend_row = _hearts_row(people_tools)
+			family_row = HFlowContainer.new()
+			people_tools.add_child(family_row)
 			talk_button = _button("Anliegen ansehen",people_tools,func(): _open_favor(inspected_resident))
 			follow_button = CheckBox.new()
 			follow_button.text = "Folgen"
@@ -1033,12 +1040,13 @@ func _cost(items: Dictionary) -> String:
 	return ", ".join(parts) if not parts.is_empty() else "kostenlos"
 
 func resident_name(r: Dictionary) -> String:
+	if r.has("born"): return r.call
 	if r.has("walker"): return "%s aus %s" % [NAMES[_face_name(r.face, r.from)], Neighbors.data(r.from).name]
 	if village.guest != "": return visitor_name(r)
 	if Model.SPECIALISTS.has(r.get("special","")):
 		var sp: Dictionary = Model.SPECIALISTS[r.special]
-		return "%s, %s" % [sp.name,sp.role]
-	return NAMES[(int(r.id) * 7) % NAMES.size()] + ("" if r.id < NAMES.size() else " %d" % (r.id / NAMES.size() + 1))
+		return "%s, %s" % [Families.name_of(village, r),sp.role]
+	return Families.name_of(village, r)
 
 func doing_text(r: Dictionary) -> String:
 	return Residents.doing(village, r)[1]
@@ -1249,7 +1257,11 @@ func _update_building_panel() -> void:
 	var d: Dictionary = Model.DEFS[b.type]
 	var text := "%s · Ausbau %d/%d\n" % [d.label,b.tier,Model.MAX_TIER]
 	var state := building_state(b)
-	match ("Projekt" if d.has("project") else "Besonders" if d.has("special") else b.type):
+	match ("Hain" if b.type == "Erinnerungshain" else "Projekt" if d.has("project") else "Besonders" if d.has("special") else b.type):
+		"Hain":
+			text = "%s\n" % d.label
+			text += "Hier leuchtet ein Licht für jeden, der das Dorf verlassen hat." if village.passed.is_empty() else "Wir denken an %d Waldlinge:" % village.passed.size()
+			for i in range(village.passed.size() - 1, maxi(-1, village.passed.size() - 31), -1): text += "\n\n%s\n%s" % [village.passed[i].name, village.passed[i].text]
 		"Projekt":
 			var plan: Dictionary = Content.RESEARCH[d.project]
 			text = "%s%s\n" % [d.label, " · Stufe %d" % village.research.get(d.project, 0) if plan.get("repeat", false) else ""]
@@ -1438,13 +1450,54 @@ func _update_people_panel() -> void:
 		return
 	follow_button.set_pressed_no_signal(following)
 	_fill_hearts(friend_row, r.id)
+	_fill_family(r)
 	talk_button.visible = not Favors.of(village, r.id).is_empty()
 	_fill_job_choice(r)
 	var job := workplace_name(r) + (" (von dir gewählt)" if r.get("pin", -1) >= 0 and r.pin == r.job else "")
 	var doing := doing_text(r)
 	var carry := ""
 	for k in r.carry: carry += "%d %s " % [r.carry[k],Model.NAMES.get(k,k)]
-	people_label.text = "%s\n\nArbeit: %s\nTut gerade: %s\nTrägt: %s\nKraft: %d%%%s%s" % [resident_name(r),job,doing,carry if carry != "" else "nichts",int(r.energy*100),"\nHungrig" if village.hungry else "",("\n" + str(r.status)) if r.get("status","") != "" and r.task.is_empty() else ""]
+	var years := roundi(1.0 + (village.elapsed - float(r.get("since", village.elapsed))) / 2880.0)
+	people_label.text = "%s\n%d Dorfjahre%s\n\nArbeit: %s\nTut gerade: %s\nTrägt: %s\nKraft: %d%%%s%s" % [resident_name(r),years,", im hohen Alter: langsamer und nur vormittags bei der Arbeit" if Residents.old(village, r) else "",job,doing,carry if carry != "" else "nichts",int(r.energy*100),"\nHungrig" if village.hungry else "",("\n" + str(r.status)) if r.get("status","") != "" and r.task.is_empty() else ""]
+
+## Buttons to the family; rebuilt only when it has changed.
+func _fill_family(r: Dictionary) -> void:
+	var kin: Array = []
+	var mate: Dictionary = Families.person(village, int(r.get("mate", -1)))
+	if not mate.is_empty(): kin.append(["Paar mit", mate])
+	for p in r.get("parents", []):
+		var parent: Dictionary = Families.person(village, p)
+		if not parent.is_empty(): kin.append(["Kind von", parent])
+	for k in Families.kids_of(village, r.id): kin.append(["Kind:", k])
+	var now := str(kin.map(func(k): return [k[0], k[1].id, resident_name(k[1])]))
+	if family_row.get_meta("kin", "") == now: return
+	family_row.set_meta("kin", now)
+	for b in family_row.get_children(): b.queue_free()
+	for k in kin:
+		var id: int = k[1].id
+		_button("%s %s" % [k[0], resident_name(k[1])], family_row, func(): _show_person(id)).add_theme_font_size_override("font_size", 11)
+
+func _show_person(id: int) -> void:
+	var p: Dictionary = Families.person(village, id)
+	if p.is_empty(): return
+	if not p.has("walker"):
+		_select_resident(id, true)
+		return
+	camera.position = cell_pos(Vector2i(roundi(p.x), roundi(p.y)))
+	_open_child(p)
+
+## A child talks; its name can be changed here.
+func _open_child(w: Dictionary) -> void:
+	var years: float = Families.age(village, w)
+	var lines: Array = StoryData.KIDS[0 if years < Families.SMALL else 1 if years < Families.CHILDHOOD else 2]
+	var words: String = lines[randi() % lines.size()]
+	talk_window.talk(func() -> Dictionary:
+		if not village.walkers.any(func(o): return o.id == w.id): return {}
+		var parents: Array = w.parents.map(func(p): return Families.person(village, p)).filter(func(p): return not p.is_empty()).map(func(p): return resident_name(p))
+		return {"title": w.call, "variant": int(w.variant), "small": true, "words": words,
+			"task": "%s.\nEltern: %s\n%s%s" % [w.status, " und ".join(parents), "Wird groß in %d Dorftagen." % ceili(Families.CHILDHOOD - Families.age(village, w)) if not Families.grown(village, w) else "Groß genug zum Arbeiten, sobald ein Bett frei ist.", " War an %d Tagen in der Schule." % w.lessons if int(w.lessons) > 0 else ""],
+			"rename": func(text: String): if Families.clean_name(text) != "": w.call = Families.clean_name(text),
+			"buttons": [["Bis bald", func(): talk_window.hide(), ""]]})
 
 ## Every workplace with its places; not rebuilt while the list is open.
 func _fill_job_choice(r: Dictionary) -> void:
@@ -1887,7 +1940,13 @@ func _unhandled_input(event: InputEvent) -> void:
 						_catalog()
 				"Info": _click_info(c)
 				"Abriss":
-					village.remove(c)
+					var target: int = village.buildings.get(village.anchor(c), {}).get("id", -1)
+					if target >= 0 and doomed != target and Families.lives_in(village, target):
+						doomed = target
+						village.notice = "Hier wohnt eine Familie mit Kind, sie müsste fortziehen. Zum Abreißen noch einmal klicken."
+					else:
+						doomed = -1
+						village.remove(c)
 				"Bewegen":
 					if moving.x < 0:
 						moving = village.anchor(c)
@@ -2417,6 +2476,9 @@ func _story_changed(key: String) -> void:
 
 ## Conversation with a visitor in the own village.
 func _open_walker(w: Dictionary) -> void:
+	if w.has("born"):
+		_open_child(w)
+		return
 	var words := {"text": Visits.talk(village, w)}
 	talk_window.talk(func() -> Dictionary:
 		if not village.walkers.any(func(o): return o.id == w.id): return {}

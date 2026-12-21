@@ -14,6 +14,7 @@ const Weather = preload("res://scripts/sim/weather.gd")
 const Stories = preload("res://scripts/sim/stories.gd")
 const Walkers = preload("res://scripts/sim/walkers.gd")
 const Visits = preload("res://scripts/sim/visits.gd")
+const Families = preload("res://scripts/sim/families.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
 const NAMES := Content.NAMES
@@ -60,6 +61,8 @@ var stories: Dictionary = {}      # chapters of the elders, sim/stories.gd
 var met: Dictionary = {}          # what the neighbours remember
 var walkers: Array = []           # visitors and children, sim/walkers.gd
 var visit_day := 0
+var family: Dictionary = Families.fresh()  # sim/families.gd
+var passed: Array = []            # who is remembered in the grove
 var bought: Dictionary = {}      # neighbour -> [day, pieces bought there]
 var rank := 0                    # Content.RANKS
 var resources: Dictionary = INITIAL.duplicate(true)
@@ -1008,7 +1011,7 @@ func _step(delta: float) -> void:
 	if guest != "":
 		if int(elapsed / 10) > int((elapsed - delta) / 10): Neighbors.tend(self)
 	elif int(elapsed/60) > previous_minute:
-		var needed := ceili(population()/2.0 * (0.75 if has_special("kraeuter") else 1.0) * (0.9 if Society.researched(self, "feste") else 1.0) * (0.5 if Feasts.on(self, 3) else 1.0))
+		var needed := ceili((population()/2.0 + walkers.size()/4.0) * (0.75 if has_special("kraeuter") else 1.0) * (0.9 if Society.researched(self, "feste") else 1.0) * (0.5 if Feasts.on(self, 3) else 1.0))
 		hungry = resources.nahrung < needed and needed > 0
 		resources.nahrung = maxi(0,resources.nahrung-needed)
 		meals += needed
@@ -1029,6 +1032,7 @@ func _step(delta: float) -> void:
 		Progress.step(self, delta)
 		Favors.step(self, delta)
 		Visits.step(self, delta)
+		Families.step(self, delta)
 		Walkers.step(self, delta)
 	for c in buildings:
 		var b: Dictionary = buildings[c]
@@ -1192,7 +1196,7 @@ func serialize() -> Dictionary:
 		if b.has("picked"): row.picked = b.picked
 		if b.has("site"): row.site = b.site.duplicate(true)
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self),"stories":Stories.serialize(self),"walkers":Walkers.serialize(self),"visit_day":visit_day}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self),"stories":Stories.serialize(self),"walkers":Walkers.serialize(self),"visit_day":visit_day,"families":Families.serialize(self)}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1277,6 +1281,7 @@ func restore(data: Variant) -> bool:
 		if not _number(data.get("next_id", 1), 1, 100000000) or not _number(data.get("next_rid", 1), 1, 100000000): return false
 		candidate.next_id = maxi(candidate.next_id, int(data.get("next_id", 1)))
 		candidate.next_rid = int(data.get("next_rid", 1))
+		candidate.elapsed = float(data.elapsed)
 		Residents.restore(candidate, data.get("residents", []))
 	else:
 		# Migration from 0.2/0.3: add the forests and boulders the new
@@ -1338,5 +1343,6 @@ func restore(data: Variant) -> bool:
 	Stories.restore(self, data.get("stories"))
 	Walkers.restore(self, data.get("walkers"))
 	Visits.check(self)
+	Families.restore(self, data.get("families"))
 	visit_day = clampi(int(data.visit_day), 0, int(elapsed / 240.0)) if _number(data.get("visit_day"), 0, 1000000000) else int(elapsed / 240.0)
 	return true

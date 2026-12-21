@@ -19,6 +19,7 @@ const Residents = preload("res://scripts/sim/residents.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Feasts = preload("res://scripts/sim/feasts.gd")
 const Weather = preload("res://scripts/sim/weather.gd")
+const Families = preload("res://scripts/sim/families.gd")
 const Look = preload("res://scripts/ui/look.gd")
 const TILE := Vector2(72, 36)
 
@@ -848,7 +849,7 @@ func draw_object(node: ObjectNode) -> void:
 		elif Model.DEFS[kind].has("sign"): _emblem(node, p, Model.DEFS[kind].sign)
 		_prop(node, kind, p)
 	if big and not Model.DEFS[kind].get("pen", false) and not Model.DEFS[kind].has("centre"): _surround(node, b, p)
-	if big and game.own_art.has(kind) and Feasts.feast_day(village()) and (Feasts.big(village()) or village().near_centre(c)): _garland(node, p)
+	if big and game.own_art.has(kind) and Feasts.feast_day(village()) and (Feasts.big(village()) or village().near_centre(c)) or big and kind == "Haus" and Families.garland(village(), b.id): _garland(node, p)
 	if b.tier > 1:
 		for i in range(b.tier):
 			node.draw_circle(p + Vector2(i * 7 - 4, -74 if big else -54), 2.3, Color("ffe49b"))
@@ -1188,6 +1189,13 @@ func _paint_lights(ci: CanvasItem) -> void:
 		if node.rect.size.x <= 0 or node.modulate.a < 0.5: continue
 		var type: String = node.data.type
 		if Model.DEFS.has(type) and Model.DEFS[type].has("centre"): _glow(ci, node.rect.get_center(), 120.0, Model.DEFS[type].get("light", warm), night * 0.6 * flicker)
+		if type == "Erinnerungshain":
+			# One small light for everybody who is remembered here.
+			for i in range(mini(24, v.passed.size())):
+				var turn := i * 2.4
+				var spot: Vector2 = node.position + Vector2(cos(turn) * (18.0 + i % 3 * 9.0), 6.0 + sin(turn) * (8.0 + i % 3 * 4.0))
+				_glow(ci, spot, 12.0, warm, night * (1.3 if Feasts.on(v, 3) else 0.8) * flicker)
+				ci.draw_circle(spot, 1.6, Color(1.0, 0.9, 0.6, night))
 		var key := type if Model.WINDOW_LIGHTS.has(type) else art_key(type)
 		var lantern := key in ["Laterne", "Kristalllaterne"]
 		# Own pictures have a night picture with lit windows; lanterns still cast light around.
