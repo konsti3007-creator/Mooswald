@@ -89,7 +89,7 @@ func _draw() -> void:
 	if anim in ["walk", "carry_walk", "idle", "look"] and tool in ["axe", "pick", "shovel", "rod"] and item == "":
 		extra.back_tool = tool
 	if anim in ["draw_tool", "stow_tool"]: extra.tool = tool if tool != "" else "axe"
-	if anim == "pick": extra.fill = float(t.get("passes", 0)) / 3.0
+	if anim in ["pick", "pluck"]: extra.fill = float(t.get("passes", 0)) / 3.0
 	if anim == "knead" and t.has("target"): extra.merge({"item": AnimDefs.WORK_ITEM.get(world.village().building_by_id(t.target).get("type", ""), "dough")})
 	var pose := Rig.pose(anim, info[1], extra)
 	if anim in ["saw", "knead", "stir", "pour", "bees", "serve"]: pose.prop = anim

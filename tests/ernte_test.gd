@@ -3,6 +3,7 @@ extends SceneTree
 ## saving while growing, and the waiting time on a real clock.
 
 const Model = preload("res://scripts/village.gd")
+const Residents = preload("res://scripts/sim/residents.gd")
 var checks := 0
 var failures := 0
 
@@ -29,6 +30,7 @@ func _initialize() -> void:
 	offline()
 	orchard()
 	press_house()
+	pickers()
 	await click_harvest()
 	await free_roads()
 	await real_clock()
@@ -215,6 +217,55 @@ func orchard() -> void:
 	verify(w.wild_apples(spot) and w.harvest_all() and w.resources.aepfel == 8, "Next year the tree bears again")
 	w.elapsed += Model.SEASON_LENGTH * 2
 	verify(not w.wild_apples(spot), "No apples in winter")
+
+## After a harvest by hand a woodling comes and picks; the goods are counted once.
+func pickers() -> void:
+	for kind in ["Apfelbaum", "Beeren", "Wildbaum"]:
+		var v = village()
+		v.resources.holz = 100
+		var at := Vector2i(8, 6)
+		v.insert(Vector2i(4, 6), "Haus")
+		Residents.sync_population(v)
+		if kind == "Wildbaum":
+			for y in range(3, 12):
+				for x in range(3, 12):
+					if Model.Content.TREE_SORTS[Model.tree_sort(Vector2i(x, y))] == "apfel" and not v.occupied.has(Vector2i(x, y)): at = Vector2i(x, y)
+			v.insert(at, kind)
+		else: verify(v.place(at, kind), kind + " stands")
+		for i in range(30): v.tick(0.1)
+		var b: Dictionary = v.buildings[at]
+		b.progress = 1.0
+		var goods: Dictionary = v.resources.duplicate()
+		verify(v.harvest(at), kind + " is harvested")
+		var picker: int = b.get("picker", -1)
+		var r: Dictionary = v.residents.filter(func(o): return o.id == picker)[0] if picker >= 0 else {}
+		verify(not r.is_empty() and r.task.type == "gather", kind + ": somebody comes to pick")
+		if r.is_empty(): continue
+		var after: Dictionary = v.resources.duplicate()
+		var seen := []
+		var passes := 0
+		for i in range(400):
+			v.tick(0.1)
+			var left := Residents.picking(v, b)
+			if left >= 0.0 and (seen.is_empty() or seen[-1] != left): seen.append(left)
+			if r.task.get("type", "") == "gather": passes = int(r.task.get("passes", 0))
+			if r.task.get("type", "") != "gather": break
+		verify(seen.size() > 5 and seen[0] == 1.0 and seen.max() == 1.0 and seen[-1] < 0.2, kind + ": the fruit goes into the basket: %s" % [seen.slice(-3)])
+		verify(passes >= Residents.PICKS - 1 and r.anim != "pluck" and Residents.picking(v, b) < 0.0, kind + ": picked and done (%d)" % passes)
+		var food_gone: int = after.nahrung - v.resources.nahrung
+		for k in after: if k != "nahrung" and k != "werkzeug": verify(v.resources[k] == after[k], "%s: %s counted once" % [kind, k])
+		verify(after.nahrung > goods.nahrung or kind == "Beeren", kind + " brought food")
+		verify(food_gone >= 0, "Food is only eaten")
+	# Nobody free: the harvest stays as it was.
+	var w = village()
+	w.insert(Vector2i(4, 6), "Haus")
+	Residents.sync_population(w)
+	for r in w.residents: Residents._start(w, r, {"type": "rest"})
+	var tree := Vector2i(8, 6)
+	w.resources.holz = 100
+	w.place(tree, "Apfelbaum")
+	w.buildings[tree].progress = 1.0
+	verify(w.harvest(tree) and Residents.picking(w, w.buildings[tree]) < 0.0, "Nobody free, nobody comes")
 
 ## The cider house presses whichever fruit the village has most of.
 func press_house() -> void:

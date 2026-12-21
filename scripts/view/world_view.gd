@@ -480,6 +480,11 @@ func _consume_events(v) -> void:
 				_gain(at + Vector2(0, -34), e.goods)
 				game.play_sfx("swish", at)
 				game.play_sfx("rustle", at)
+			"pluck":
+				# A few leaves and the rustle of the branches.
+				var top := grid_to_screen(Vector2(e.tx, e.ty)) + Vector2(0, -60 if e.get("high", false) else -16)
+				_burst(top, 3, [Color("8fb04a"), Color("6f9a3a")], 26.0, 0.5, 1.4)
+				game.play_sfx("rustle", top)
 			"produced":
 				pulses[e.bid] = 1.0
 				game.play_sfx("done", at)
@@ -1546,10 +1551,11 @@ func front_cells(c: Vector2i, id: int) -> Array[Vector2i]:
 	return result
 
 ## Tree picture of the current season; the next season fades in over it.
-func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i, sort := -1, ripe := 0.0) -> void:
+func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i, sort := -1, ripe := 0.0, left := -1.0) -> void:
 	if sort < 0:
 		sort = Model.tree_sort(c)
 		if village().wild_apples(c): ripe = 1.0
+		elif village().buildings.has(c): left = Residents.picking(village(), village().buildings[c])
 	var pictures: Array = game.tree_sorts[sort]
 	# Lifted a little, so the dark crowns match the bright painted houses.
 	tint *= Color(1.12, 1.12, 1.0) if sort == 0 else Color(0.96, 0.92, 0.92)
@@ -1565,6 +1571,10 @@ func _tree(node: CanvasItem, rect: Rect2, tint: Color, c: Vector2i, sort := -1, 
 	node.draw_texture_rect(pictures[main], rect, false, tint)
 	for i in range(4):
 		if i != main and season_w[i] > 0.01: node.draw_texture_rect(pictures[i], rect, false, Color(tint.r, tint.g, tint.b, season_w[i]))
+	# Being picked: the ripe fruit fades as it goes into the basket.
+	if left >= 0.0:
+		node.draw_texture_rect(game.tree_fruits[sort], rect, false, Color(tint.r, tint.g, tint.b, left))
+		return
 	# The pictures are bare: first small green fruit fades in, then its ripe colour.
 	if ripe > 0.0: node.draw_texture_rect(game.tree_unripe[sort], rect, false, Color(tint.r, tint.g, tint.b, smoothstep(0.35, 0.6, ripe)))
 	if ripe > 0.65: node.draw_texture_rect(game.tree_fruits[sort], rect, false, Color(tint.r, tint.g, tint.b, 1.0 if ripe >= 1.0 else smoothstep(0.65, 1.0, ripe) * 0.5))
@@ -1579,7 +1589,7 @@ func _orchard_tree(node: ObjectNode, b: Dictionary, kind: String, shift: Vector2
 	rect.position += cell_pos(node.cell) + shift
 	var foot := Vector2(rect.get_center().x, rect.end.y)
 	if shakes.has(b.id): node.draw_set_transform(foot, sin(visual_time * 45.0) * 0.01, Vector2.ONE)
-	_tree(node, Rect2(rect.position - foot, rect.size) if shakes.has(b.id) else rect, Color.WHITE, node.cell, (Content.TREE_SORTS + Content.ORCHARD_SORTS).find(Model.DEFS[kind].tree), 0.0 if village().resting(b) else float(b.progress))
+	_tree(node, Rect2(rect.position - foot, rect.size) if shakes.has(b.id) else rect, Color.WHITE, node.cell, (Content.TREE_SORTS + Content.ORCHARD_SORTS).find(Model.DEFS[kind].tree), 0.0 if village().resting(b) else float(b.progress), Residents.picking(village(), b))
 	node.draw_set_transform(Vector2.ZERO)
 	node.rect = Rect2(rect.position + node.position, rect.size)
 	node.pick_tex = game.art[kind]
@@ -1713,7 +1723,7 @@ func _field_crop(node: ObjectNode, b: Dictionary, p: Vector2) -> void:
 	var bush: bool = b.type == "Beeren"
 	var crop: String = b.get("crop", "korn")
 	# Berry bushes keep their size; their berries are green until they are ripe.
-	if bush: crop = "beeren" if b.progress >= 1.0 else "beeren_unreif"
+	if bush: crop = "beeren" if b.progress >= 1.0 or Residents.picking(v, b) > 0.35 else "beeren_unreif"
 	var stage := mini(3, int(b.progress * 4))
 	var gone: bool = v.withered(b)
 	var old: bool = v.overripe(b) or gone

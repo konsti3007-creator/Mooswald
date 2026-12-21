@@ -137,6 +137,8 @@ static func pose(anim: String, k: int, extra := {}) -> Dictionary:
 			_reap(p, k)
 		"pick":
 			_pick(p, k)
+		"pluck":
+			_pluck(p, k)
 		"pickup":
 			_lift(p, k, false)
 		"putdown":
@@ -459,6 +461,22 @@ static func _pick(p: Dictionary, k: int) -> void:
 	p.hp = 0.15
 	p.fl = Vector3(-HIP_W, 1.6, 0)
 	p.fr = Vector3(HIP_W, -0.6, 0)
+
+## Fruit tree: a long picking pole with a little basket on top is pushed up
+## into the crown, jiggled until the fruit drops in, and lowered again.
+static func _pluck(p: Dictionary, k: int) -> void:
+	var up: float = [0.0, 0.45, 0.85, 1.0, 1.0, 0.7, 0.3, 0.0][k]
+	var jiggle: float = [0.0, 0.0, 0.0, 0.6, -0.6, 0.0, 0.0, 0.0][k]
+	p.tool = "picker"
+	p.td = Vector3(0.06 + 0.05 * jiggle, 0.30, 1.0).normalized()
+	p.hr = Vector3(2.4, 3.4, 8.2 + 4.6 * up)
+	p.hl = p.hr - p.td * 4.4 + Vector3(-1.6, 0.4, 0)
+	p.bz = 0.6 * up             # on tiptoe at the top
+	p.hp = -0.34 * up
+	p.lean = -0.08 * up
+	p.twist = 0.12 + 0.05 * jiggle
+	p.fl = Vector3(-HIP_W, 1.4, 0.3 * up)
+	p.fr = Vector3(HIP_W, -0.6, 0.3 * up)
 
 static func _lift(p: Dictionary, k: int, placing: bool) -> void:
 	# 0 stand, 1-2 bend down, 3 grip/release on the ground, 4-5 rise.
@@ -819,6 +837,15 @@ func _tool(hand: Vector3) -> void:
 		for pen in [[OUTLINE, 1.9], [Color("9a6a3a"), 1.2]]:
 			ci.draw_line(foot, top, pen[0], pen[1] * s, true)
 			ci.draw_arc(top + Vector2(-1.3, 0) * s, 1.3 * s, -PI, 0.0, 8, pen[0], pen[1] * s, true)
+		return
+	if tool == "picker":  # pole with a wire basket that fills with what it caught
+		var along := TD(pd.td).normalized()
+		var tip := hand + along * 30.0
+		for pen in [[OUTLINE, 1.8], [Color("a8784a"), 1.1]]: ci.draw_line(P(hand - along * 6.0), P(tip), pen[0], pen[1] * s, true)
+		var c := P(tip)
+		ci.draw_circle(c, 2.5 * s, OUTLINE)
+		ci.draw_circle(c, 2.0 * s, Color("c99a5a"))
+		for i in range(mini(3, int(pd.fill * 3.0 + 0.5))): ci.draw_circle(c + Vector2(-1.0 + i * 1.0, -0.7 - (i % 2) * 0.6) * s, 1.0 * s, Color("c8342c"))
 		return
 	if tool == "lantern":  # hangs from the end of a short stick
 		if lantern_art == null: lantern_art = load("res://assets/painted/teile/handlaterne.png")

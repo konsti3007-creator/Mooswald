@@ -35,7 +35,7 @@ func trades() -> void:
 	for anim in AnimDefs.ANIMS:
 		for k in range(AnimDefs.frame_count(anim)):
 			var p: Dictionary = Rig.pose(anim, k)
-			if p.tool != "": verify(Rig.TOOL_ART.has(p.tool), "%s uses a painted tool" % anim)
+			if p.tool != "" and p.tool != "picker": verify(Rig.TOOL_ART.has(p.tool), "%s uses a painted tool" % anim)
 			if p.item != "": verify(Rig.ITEMS.has(p.item) and ResourceLoader.exists("res://assets/painted/teile/%s.png" % Rig.ITEMS[p.item][0]), "%s carries a painted thing" % anim)
 	for item in Rig.ITEMS: verify(ResourceLoader.exists("res://assets/painted/teile/%s.png" % Rig.ITEMS[item][0]), "Picture of %s" % item)
 	verify(Residents._step_anim({"good": "erz", "tool": "pick"}, "mine") == "hew" and Residents._step_anim({"good": "lehm", "tool": "shovel"}, "mine") == "dig" and Residents._step_anim({}, "mine") == "mine", "Miners hew, clay is dug, stone is broken")

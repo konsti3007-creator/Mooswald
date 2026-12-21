@@ -37,6 +37,7 @@ const ANIMS := {
 	"water": {"durations": [0.18, 0.18, 0.22, 0.22, 0.22, 0.22, 0.18, 0.18], "events": {3: "water"}, "loop": true},
 	"reap": {"durations": [0.16, 0.14, 0.14, 0.16, 0.07, 0.15, 0.16, 0.16], "events": {5: "cut"}, "loop": true},
 	"pick": {"durations": [0.14, 0.14, 0.16, 0.12, 0.14, 0.14, 0.14, 0.14], "events": {3: "pluck", 6: "drop_in"}, "loop": true},
+	"pluck": {"durations": [0.16, 0.16, 0.18, 0.22, 0.16, 0.14, 0.16, 0.14], "events": {3: "pluck", 6: "drop_in"}, "loop": true},
 	"pickup": {"durations": [0.10, 0.10, 0.12, 0.14, 0.12, 0.10], "events": {3: "pickup"}},
 	"putdown": {"durations": [0.10, 0.10, 0.12, 0.14, 0.12, 0.10], "events": {3: "handover"}},
 	"saw": {"durations": [0.13, 0.13, 0.13, 0.13, 0.13, 0.13, 0.13, 0.13], "events": {2: "stroke", 6: "stroke"}, "loop": true},

@@ -201,3 +201,5 @@ Der Testlauf startet die Tests jetzt nebeneinander (rund 40 Sekunden statt über
 Nicht geprüft: ob Tempo und Stimmung der Abschiede gefallen, und ob die Nahrung über Jahre ohne Zutun reicht (der Test ernährt das Dorf wie ein Spieler, der erntet).
 
 Nachtrag: `familien_test` (Abschnitt `games`) prüft Fangen, Ball, Geschichte und Laden mitten im Spiel; `alter_test` (`apprentice`) Lehre, Übernahme und Ersatz; `feste_test` Sitzplätze an der Tafel und den Lichterzug samt Laden unterwegs; `runtime` das Zuklappen der Gruppen. Bildprüfung mit `qa_lebendig`.
+
+Nachtrag Pflücken: `ernte_test` (Abschnitt `pickers`) prüft für Obstbaum, Beerengarten und wilden Apfelbaum, dass jemand kommt, die Früchte schwinden, jede Ware nur einmal gezählt wird und ohne freien Waldling alles bleibt wie zuvor. Bildprüfung mit `qa_pfluecken`.

@@ -67,6 +67,7 @@ const STEPS := {
 	"shelter": ["go_work", "shelter"],
 	"feast": ["go_work", "feast"],
 	"parade": ["go_work", "march"],
+	"gather": ["go_work", "gather"],
 	"tell": ["go_work", "tell"],
 	"learn": ["go_work", "learn"],
 }
@@ -74,8 +75,9 @@ const STEP_ANIM := {
 	"draw": "draw_tool", "stow": "stow_tool", "chop": "chop", "mine": "mine",
 	"plant": "plant", "sow": "sow",
 	"water": "water", "pickup": "pickup", "putdown": "putdown", "rest": "rest",
-	"build": "saw", "cast": "cast", "angle": "fish_wait", "reel": "reel",
+	"build": "saw", "gather": "pick", "cast": "cast", "angle": "fish_wait", "reel": "reel",
 }
+const PICKS := 4  # passes of a woodling who picks what the player harvested
 const LOOPS := {"chop": HITS_TREE, "mine": HITS_ROCK, "sow": 3, "water": 2, "plant": 2, "build": 3}
 const CRAFT := {
 	"saw": "Sägt und hämmert", "pour": "Füllt ab", "knead": "Arbeitet mit den Händen", "bees": "Schaut nach den Bienen",
@@ -914,6 +916,7 @@ static func doing(v, r: Dictionary) -> Array:
 		"rest": return ["schlaf", "Ruht sich zu Hause aus" if step == "rest" else "Geht nach Hause ausruhen"]
 		"shelter": return ["wohnen", "Wartet das Gewitter ab" if there else "Läuft ins Trockene"]
 		"feast": return ["fest", "Feiert %s" % Feasts.info(v).label if there else "Geht zum Fest"]
+		"gather": return ["beeren" if t.get("anim", "") == "pick" else "aepfel", "Pflückt %s" % ("Beeren" if t.get("anim", "") == "pick" else "Obst") if there else "Geht zum Pflücken"]
 		"parade": return ["fest", "Zieht mit der Laterne durchs Dorf"]
 		"tell": return ["buch", "Erzählt den Kindern eine Geschichte" if there else "Geht zu den Kindern"]
 		"learn": return ["buch", "Lernt bei %s" % v.Families.name_of(v, v.Families.person(v, int(r.get("learns", -1)))) if r.has("learns") else "Lernt"]
@@ -971,6 +974,7 @@ static func _set_anim(r: Dictionary, anim: String) -> void:
 
 ## Miners hew at chest height, clay and sand are dug with a shovel.
 static func _step_anim(t: Dictionary, name: String) -> String:
+	if name == "gather": return t.get("anim", "pick")
 	if name == "mine" and t.get("good", "stein") != "stein": return "dig" if t.get("tool", "") == "shovel" else "hew"
 	return STEP_ANIM[name]
 
@@ -1084,6 +1088,7 @@ static func _action(v, r: Dictionary, name: String, dt: float) -> void:
 	var length := AnimDefs.length(anim)
 	var loops: int = LOOPS.get(name, 1)
 	if name == "angle": loops = int(t.get("loops", 3))
+	if name == "gather": loops = PICKS
 	if name == "chop" or name == "mine":
 		loops = HITS_FACE if t.get("face", false) else (HITS_TREE if name == "chop" else HITS_ROCK)
 	var end_time := length * loops
@@ -1110,6 +1115,11 @@ static func _event(v, r: Dictionary, step_name: String, event: String, pass_inde
 	var t: Dictionary = r.task
 	var last := pass_index >= loops - 1
 	match event:
+		"pluck":
+			var fx := _focus(v, r)
+			_emit(v, "pluck", r, {"tx": fx.x, "ty": fx.y, "high": t.get("anim", "") == "pluck"})
+		"drop_in":
+			t.passes = int(t.get("passes", 0)) + 1
 		"cast":
 			var fx := _focus(v, r)
 			_emit(v, "cast", r, {"tx": fx.x, "ty": fx.y})
@@ -1283,6 +1293,44 @@ static func _release(v, r: Dictionary) -> void:
 	for k in v.reserved:
 		if v.reserved[k] == r.id: keys.append(k)
 	for k in keys: v.reserved.erase(k)
+
+## The player has harvested a fruit tree, a wild apple tree or a berry bush:
+## the nearest free woodling comes and picks what is shown, so the harvest is
+## seen. The goods are in the store already; nobody free, nobody comes.
+static func send_picker(v, b: Dictionary) -> void:
+	if v.guest != "" or Feasts.gathering(v) or Weather.storm(v): return
+	var at: Vector2i = v.anchor_of(b.id)
+	var free: Array = v.residents.filter(func(r): return not r.trapped and r.carry.is_empty() and _free_for_picking(r) and _dist2(r, at) < 196.0)
+	free.sort_custom(func(p, q): return _dist2(p, at) < _dist2(q, at))
+	for r in free.slice(0, 3):
+		var spot: Array = []
+		# Beside the trunk, left or right on the screen: the reach up is seen from the side.
+		for d in [Vector2i(-1, 1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(0, 1)]:
+			var c: Vector2i = at + d
+			if v.walkable(c) and not v.reserved.has("c%d,%d" % [c.x, c.y]) and Nav.reachable(v, _cell(r), c):
+				spot = [c, Vector2(c) - Vector2(d) * 0.42]
+				break
+		if spot.is_empty(): continue
+		abort_task(v, r, "")
+		var task := {"type": "gather", "target": b.id, "anim": "pick" if b.type == "Beeren" else "pluck", "passes": 0}
+		_reserve_spot(v, r, task, spot)
+		_start(v, r, task)
+		b.picker = r.id
+		return
+
+## Doing nothing much, or only on the way to a piece of work.
+static func _free_for_picking(r: Dictionary) -> bool:
+	var t: Dictionary = r.task
+	return t.is_empty() or t.type in ["idle", "stroll"] or int(t.step) == 0 and t.type in ["tend", "sow", "work", "fetch", "wood", "stone"]
+
+## How much of the harvest still hangs there while it is picked, 0..1; -1 if
+## nobody is picking.
+static func picking(v, b: Dictionary) -> float:
+	var r: Dictionary = {}
+	for o in v.residents: if o.id == int(b.get("picker", -1)): r = o
+	if r.is_empty() or r.task.get("type", "") != "gather" or int(r.task.target) != int(b.id): return -1.0
+	if int(r.task.step) == 0: return 1.0
+	return clampf(1.0 - float(r.at) / (AnimDefs.length(r.anim) * PICKS), 0.0, 1.0)
 
 ## Cancels the current task cleanly: reservations are released, carried
 ## goods are credited once (inputs return to stock, products are delivered).
