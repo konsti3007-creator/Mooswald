@@ -2,6 +2,11 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Geschichte in neun Kapiteln**: Uhla, die alte Eule in der Dorflinde, erzählt vom Sturm, der den Wald zerzaust hat, und führt durch das ganze Spiel. Die 14 Aufträge des Anfangs sind die ersten vier Kapitel; danach geht es mit 24 weiteren Zielen weiter (Meister heimholen, Bergbau, Schule und Rathaus, Nachbardörfer, bis zur Akademie), jedes mit Lohn. Der Dorfwunsch läuft daneben weiter. In bestehenden Dörfern werden schon erreichte Ziele beim Laden auf einmal ausgezahlt.
+- **„Was jetzt?“ immer im Bild**: Ein Kasten oben in der Mitte zeigt Kapitel, aktuelles Ziel und Fortschritt. Knöpfe: „Zeig mir, wie“, „Noch ein Tipp“, „Geschichte“; mit dem Strich oben rechts klappt er auf eine Zeile zusammen.
+- **Einführung in drei Schritten** für neue Dörfer (umsehen, etwas anklicken, Baumenü öffnen) statt des langen Willkommenstextes; der steht weiter unter Menü → Hilfe.
+- **Tipps kommen von selbst**: Geht es 60 Sekunden nicht voran, sagt Uhla, was als Nächstes zu tun ist: was fehlt, woher es kommt und wo man klickt. Der Tipp rechnet aus dem Dorf heraus (fehlende Dorfstufe, fehlende Waren und ihr Hersteller, Betrieb ohne Waldling, volles Lager, Pause, Hunger). Ohne Fortschritt folgt der nächste Tipp nach 2, dann 4, dann alle 5 Minuten.
+
 - **Dorflinde als Dorfmitte**: Neue Dörfer beginnen rund um eine uralte Linde mit Laternen, Bänken und runder Steinplatte. In bestehenden Dörfern steht sie kostenlos im Baumenü unter Gemeinde und lässt sich versetzen. Waldlinge treffen sich dort in freien Minuten, und wer höchstens sieben Felder entfernt wohnt, ist ein Viertel schneller ausgeruht. Sie grünt, wird golden, trägt Schnee, leuchtet nachts und wächst mit dem Dorfrang.
 - **Jedes Nachbardorf hat eine eigene Mitte** mit Rundweg: Leuchtturm in Schilfhafen, Singender Fels in Steinklamm, alter Apfelbaum in Rebenau, Marktpavillon in Eichenfurt, großer Leuchtpilz im Nebelmoor, Almglocke auf der Hochalm.
 - **Fotomodus** (F12 oder im Menü): Oberfläche, Schilder, Symbole und Umrisse verschwinden, Karte schieben und zoomen geht weiter. „Bild speichern“ legt ein Bild in den Ordner Bilder/Mooswinkel, ohne je eines zu überschreiben. Geht auch beim Besuch.

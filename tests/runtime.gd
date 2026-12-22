@@ -315,6 +315,35 @@ func run() -> void:
 	game._guide()
 	var wanted: String = game.Model.QUESTS[game.village.quest].kind
 	check(game.selected == wanted and game.category == game.Model.DEFS[wanted].category and game.mode == "Bauen", "Guide selects the quest building")
+	# The box under the top bar: first steps, then the story, and a tip by itself after a while.
+	game.village.tutorial = 0
+	game.guide_view = []
+	game._guide_tick(0.1)
+	game._update_ui()
+	check(game.layout_panels.guide.visible and game.guide_chapter.text.begins_with("Einführung") and game.guide_text.text.contains("Uhla"), "A new village begins with the first steps")
+	game.camera.position.x += 200.0
+	game._guide_tick(0.1)
+	game._inspect(Vector2i(10, 9))
+	game._guide_tick(0.1)
+	game.drawer_open = true
+	game._guide_tick(0.1)
+	game.drawer_open = false
+	game._guide_tick(0.1)
+	game._update_ui()
+	check(game.village.tutorial == 3 and game.guide_chapter.text.begins_with("Kapitel 1") and game.guide_text.text.begins_with("Uhla erzählt") and game.village.story_seen == game.village.quest, "After them the story begins: %s" % game.guide_chapter.text)
+	game._guide_tick(game.TIP_AFTER - 1.0)
+	check(not game.guide_text.text.begins_with("Uhlas Tipp"), "No tip before the time is up")
+	game._guide_tick(1.5)
+	var first_tip: String = game.guide_text.text
+	check(first_tip.begins_with("Uhlas Tipp") and game.guide_text.visible, "Without progress a tip comes by itself: %s" % first_tip)
+	game._guide_tick(game.TIP_AFTER * 2.0 + 1.0)
+	check(game.guide_text.text.begins_with("Uhlas Tipp") and game.guide_text.text != first_tip, "Later another one")
+	game.folded["leitfaden"] = true
+	game._update_ui()
+	check(not game.guide_text.visible and game.guide_task.visible, "Folded, the task stays in view")
+	game._guide_tick(game.TIP_SLOWEST + 1.0)
+	check(game.guide_text.visible, "A tip opens the box again")
+	game.camera.position.x -= 200.0
 	game.village.hungry = true
 	check(game.advice().contains("Nahrung"), "Advice names the most urgent problem")
 	game.village.hungry = false

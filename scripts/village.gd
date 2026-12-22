@@ -18,6 +18,7 @@ const Families = preload("res://scripts/sim/families.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 
 const NAMES := Content.NAMES
+const Storyline = preload("res://scripts/data/storyline.gd")
 const SIZE := Vector2i(52, 40)
 ## Land areas bought one after another: first clearing, east, south, hills, moor.
 const AREAS := Content.AREAS
@@ -91,6 +92,9 @@ var workers: Dictionary = {}
 var meals := 0
 var xp := 0
 var quest := 0
+var story := 0        # steps of the storyline after the introduction, see sim/guide.gd
+var story_seen := -1  # last part of the story the player was told
+var tutorial := 0     # first steps shown; 3 = done
 var late: Array = []  # quests put off; they still pay as soon as they are fulfilled
 var wish: Dictionary = {}
 var wishes_done := 0
@@ -742,6 +746,7 @@ func check_quests() -> void:
 	for i in late.duplicate():
 		if _pay_quest(QUESTS[i]): late.erase(i)
 	while quest < QUESTS.size() and _pay_quest(QUESTS[quest]): quest += 1
+	while quest >= QUESTS.size() and story < Storyline.STEPS.size() and _pay_quest(Storyline.STEPS[story]): story += 1
 
 func _pay_quest(q: Dictionary) -> bool:
 	if quest_progress(q) < q.goal or (q.has("extra") and count(q.extra) == 0): return false
@@ -1199,7 +1204,7 @@ func serialize() -> Dictionary:
 		if b.has("picked"): row.picked = b.picked
 		if b.has("site"): row.site = b.site.duplicate(true)
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self),"stories":Stories.serialize(self),"walkers":Walkers.serialize(self),"visit_day":visit_day,"families":Families.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"story":story,"story_seen":story_seen,"tutorial":tutorial,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self),"stories":Stories.serialize(self),"walkers":Walkers.serialize(self),"visit_day":visit_day,"families":Families.serialize(self)}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1318,6 +1323,9 @@ func restore(data: Variant) -> bool:
 		var frac := float(xp % 100) / 100.0
 		xp = xp_for_level(old_level) + int(frac * (xp_for_level(old_level + 1) - xp_for_level(old_level)))
 	quest = int(data.quest)
+	story = int(data.get("story", 0)) if _number(data.get("story", 0), 0, Storyline.STEPS.size()) else 0
+	story_seen = int(data.get("story_seen", -1)) if _number(data.get("story_seen", -1), -1, 1000) else -1
+	tutorial = int(data.get("tutorial", 3)) if _number(data.get("tutorial", 3), 0, 3) else 3  # older saves know the game
 	late = []
 	if data.get("late") is Array:
 		for i in data.late:

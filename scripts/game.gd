@@ -24,6 +24,10 @@ const Progress = preload("res://scripts/sim/progress.gd")
 const Favors = preload("res://scripts/sim/favors.gd")
 const Terrain = preload("res://scripts/sim/terrain.gd")
 const Content = preload("res://scripts/data/content.gd")
+const Guide = preload("res://scripts/sim/guide.gd")
+const Storyline = preload("res://scripts/data/storyline.gd")
+const TIP_AFTER := 60.0     # seconds without progress until a tip comes by itself
+const TIP_SLOWEST := 300.0  # each further tip takes twice as long, up to this
 const STAGES := {
 	"angeln": preload("res://scripts/ui/fishing_stage.gd"),
 	"schuerfen": preload("res://scripts/ui/mining_stage.gd"),
@@ -139,6 +143,17 @@ var main_panels: Array[Control] = []
 var atlas: Texture2D
 var happiness_label: Label
 var first_start := false
+var guide_chapter: Label
+var guide_task: Label
+var guide_text: Label
+var guide_row: HBoxContainer
+var guide_fold: Button
+var guide_body := ""        # story or tip on show
+var guide_state: Array = []  # progress when the tips last started over
+var guide_view: Array = []   # camera at the start of the first steps
+var stuck := 0.0             # seconds since the last progress or tip
+var tip_wait := TIP_AFTER
+var tip_level := 0
 var res_labels: Dictionary = {}
 var res_chips: Dictionary = {}
 var level_label: Label
@@ -270,8 +285,6 @@ func _ready() -> void:
 		first_start = true
 	world.rebuild()
 	_update_ui()
-	if first_start and not "--capture" in " ".join(OS.get_cmdline_user_args()):
-		_popup.call_deferred(tips, Vector2i(720,620))
 	var capture := ""
 	var wait := 2.0
 	for argument in OS.get_cmdline_user_args():
@@ -626,6 +639,31 @@ func _setup_ui() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.custom_minimum_size.x = 540
+	# Story, first steps and tips: always in view under the top bar.
+	var guide_box := _panel(Vector2.ZERO, Vector2(400, 0), layer, "guide")
+	var guide_head := HBoxContainer.new()
+	guide_box.add_child(guide_head)
+	guide_chapter = _label("", guide_head, 12)
+	guide_chapter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	guide_chapter.add_theme_color_override("font_color", Color("7a3f14"))
+	guide_fold = _button("–", guide_head, func():
+		if folded.has("leitfaden"): folded.erase("leitfaden")
+		else: folded["leitfaden"] = true
+		_save_settings()
+		_update_ui())
+	guide_fold.tooltip_text = "Auf- und zuklappen"
+	guide_fold.add_theme_font_size_override("font_size", 12)
+	guide_task = _label("", guide_box, 15)
+	guide_text = _label("", guide_box, 13)
+	for label in [guide_task, guide_text]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = 376
+	guide_row = HBoxContainer.new()
+	guide_box.add_child(guide_row)
+	for entry in [["Zeig mir, wie", func(): _guide(); _show_tip(0), "Wählt das passende Gebäude aus und erklärt den nächsten Schritt."], ["Noch ein Tipp", func(): _show_tip(), "Uhla weiß meistens noch etwas."], ["Geschichte", func(): guide_body = "Uhla erzählt: " + Guide.story(village); folded.erase("leitfaden"); _update_ui(), "Liest den Teil der Geschichte noch einmal vor."]]:
+		var guide_button := _button(entry[0], guide_row, entry[1])
+		guide_button.tooltip_text = entry[2]
+		guide_button.add_theme_font_size_override("font_size", 12)
 	pause_sign = _button("Pausiert – hier klicken oder Leertaste, dann geht es weiter", layer, func(): village.speed = 1; _update_ui())
 	pause_sign.theme = ui_theme
 	pause_sign.focus_mode = Control.FOCUS_NONE
@@ -1204,6 +1242,7 @@ func _update_ui() -> void:
 		if Society.event_active(village, e.key): happening = " · " + e.label
 	clock_label.text = "Tag %d · %02d:%02d%s" % [village.season_day(),int(fmod(village.elapsed/240*24+7,24)),int(fmod(village.elapsed,10)*6),happening]
 	pause_sign.visible = village.speed == 0
+	_update_guide()
 	for value in speed_buttons:
 		speed_buttons[value].modulate = Color(0.75,0.95,0.7) if float(value) == village.speed else Color.WHITE
 	status.text = village.notice
@@ -1217,6 +1256,8 @@ func _update_ui() -> void:
 		var p: Array = village.wish_progress()
 		heading = "Dorfwunsch (%d/%d)" % [maxi(0, p[0]), p[1]]
 		quest_label.text = "Dorfwunsch Nr. %d\n%s\n\nFortschritt: %d / %d\nBelohnung: %d Münzen · %d Erfahrung" % [village.wishes_done+1,village.wish.title,maxi(0,p[0]),p[1],village.wish.coins,village.wish.xp]
+		var chapter: Dictionary = Guide.goal(village)
+		if not chapter.is_empty(): quest_label.text = "Geschichte · %s\nBelohnung: %d Münzen · %d Erfahrung\n\n%s" % [Guide.task(village), chapter.coins, chapter.xp, quest_label.text]
 	else: quest_label.text = "Ein Dorf voller Leben"
 	feast_button.visible = home == null and not village.feast.is_empty()
 	if feast_button.visible:
@@ -1579,8 +1620,8 @@ func _fill_job_choice(r: Dictionary) -> void:
 ## says in one sentence what to do next.
 func _guide() -> void:
 	var kind := ""
-	if village.quest < Model.QUESTS.size():
-		var q: Dictionary = Model.QUESTS[village.quest]
+	var q: Dictionary = Guide.goal(village)
+	if not q.is_empty():
 		if q.has("expansion"):
 			village.notice = "Neues Land: Knopf „Neues Land erschließen“ hier im Reiter Aufträge. Nötig: Dorfstufe %d und %s." % [Model.AREAS[village.expansion].level, _cost(village.expansion_cost())]
 			return
@@ -1610,6 +1651,55 @@ func _guide() -> void:
 	if village.level() < int(d.level): village.notice = "„%s“ gibt es ab Dorfstufe %d. Erfahrung bringen Bauen, Ernten und erfüllte Aufträge." % [d.label, d.level]
 	elif not village.afford(d.cost): village.notice = "Links ist „%s“ ausgewählt. %s Der Waldspaziergang und der Verkauf im Reiter Lager helfen." % [d.label, village.missing_text(d.cost)]
 	else: village.notice = "Links ist jetzt „%s“ ausgewählt. Klicke in der Welt auf einen freien Platz – die Vorschau wird grün, wenn es passt." % d.label
+
+## Story, first steps, and a tip whenever nothing has moved for a while.
+func _guide_tick(delta: float) -> void:
+	if village.guest != "" or minigame != null: return
+	if village.tutorial < 3:
+		if guide_view.is_empty(): guide_view = [camera.position, camera.zoom.x]
+		if [camera.position.distance_to(guide_view[0]) > 80.0 or not is_equal_approx(camera.zoom.x, guide_view[1]), inspected.x >= 0 or inspected_resident >= 0, drawer_open][village.tutorial]: village.tutorial += 1
+	var state: Array = [village.tutorial] + Guide.progress(village)
+	if state != guide_state:
+		guide_state = state
+		stuck = 0.0
+		tip_wait = TIP_AFTER
+		tip_level = 0
+		guide_body = ""
+		if village.tutorial >= 3 and village.story_seen < Guide.index(village):
+			village.story_seen = Guide.index(village)
+			guide_body = "Uhla erzählt: " + Guide.story(village)
+			folded.erase("leitfaden")
+	stuck += delta
+	if stuck >= tip_wait:
+		tip_wait = minf(tip_wait * 2.0, TIP_SLOWEST)
+		_show_tip()
+
+## The next tip (or the one with this number) goes into the box.
+func _show_tip(level := -1) -> void:
+	stuck = 0.0
+	if level >= 0: tip_level = level
+	var tips: Array = [Storyline.TUTORIAL[village.tutorial].tip] if village.tutorial < 3 else Guide.tips(village)
+	guide_body = "Uhlas Tipp: " + tips[tip_level % tips.size()]
+	tip_level += 1
+	folded.erase("leitfaden")
+	_update_guide()
+
+func _update_guide() -> void:
+	layout_panels.guide.visible = village.guest == "" and panels_visible and photo == null
+	var open := not folded.has("leitfaden")
+	if village.tutorial < 3:
+		var step: Dictionary = Storyline.TUTORIAL[village.tutorial]
+		guide_chapter.text = "Einführung · Schritt %d von 3" % (village.tutorial + 1)
+		guide_task.text = step.task
+		guide_text.text = guide_body if guide_body != "" else step.text
+	else:
+		guide_chapter.text = "Kapitel %d · %s" % Guide.chapter(village) if Guide.index(village) < Guide.total(village) else "Die Geschichte ist erzählt"
+		guide_task.text = Guide.task(village)
+		guide_text.text = guide_body
+	guide_text.visible = open and guide_text.text != ""
+	guide_row.visible = open
+	guide_fold.text = "–" if open else "+"
+	layout_panels.guide.size = Vector2.ZERO  # shrinks again after a long text
 
 func _maker_of(good: String) -> String:
 	for kind in Model.DEFS:
@@ -2121,6 +2211,7 @@ func _process(delta: float) -> void:
 	_weather_sound()
 	ui_timer += delta
 	save_timer += delta
+	_guide_tick(delta)
 	toast_time -= delta
 	toast.visible = toast_time > 0.0 and status.text != ""
 	toast.modulate.a = clampf(toast_time / 0.6, 0.0, 1.0)
@@ -2396,8 +2487,11 @@ func _layout_ui() -> void:
 	var bottom: Control = layout_panels.bottom
 	bottom.position = Vector2((extent.x-bottom.size.x)*0.5, extent.y-bottom.size.y-14)
 	layout_panels.visit.position = Vector2(10, y)
+	var guide: Control = layout_panels.guide
+	guide.size = Vector2.ZERO
+	guide.position = Vector2((extent.x - guide.size.x) * 0.5, y)
 	pause_sign.size = Vector2.ZERO
-	pause_sign.position = Vector2((extent.x-pause_sign.size.x)*0.5, y + 6)
+	pause_sign.position = Vector2((extent.x-pause_sign.size.x)*0.5, y + 6 + (guide.size.y + 6 if guide.visible else 0.0))
 
 # ------------------------------------------------------------------ neighbours
 

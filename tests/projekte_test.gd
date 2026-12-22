@@ -62,6 +62,7 @@ func town():
 	v.seed()
 	v.xp = Model.xp_for_level(20)
 	v.quest = Model.QUESTS.size()
+	v.story = 99  # no step of the storyline pays in between
 	for a in Content.ACHIEVEMENTS: v.achievements[a.key] = 0
 	v.remove(v.centre(), false)
 	v.insert(Vector2i(5, 13), "Lager")

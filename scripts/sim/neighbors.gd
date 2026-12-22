@@ -36,6 +36,7 @@ static func build(m, key: String, home) -> void:
 	m.lake = plan.water
 	m.expansion = plan.land
 	m.quest = m.QUESTS.size()
+	m.story = 1000  # no story of their own
 	m.xp = home.xp
 	m.elapsed = home.elapsed
 	m.last_day = int(home.elapsed / 240.0)
