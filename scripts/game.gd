@@ -143,6 +143,7 @@ var main_panels: Array[Control] = []
 var atlas: Texture2D
 var happiness_label: Label
 var first_start := false
+var balance_table: RichTextLabel  # village book, page of the goods
 var guide_chapter: Label
 var guide_task: Label
 var guide_text: Label
@@ -1818,6 +1819,20 @@ func _setup_book(layer: CanvasLayer) -> void:
 	book_labels.collection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	book_labels.collection.custom_minimum_size.x = 660
 	# Chronicle
+	page = _book_page(tabs, "Waren")
+	var balance_head := _label("Was gestern und heute ins Lager kam (+) und was es verließ (−): Ernte, Herstellung, Verbrauch, Bau, Verkauf und Handel. Ein Dorftag dauert vier Minuten. Rot: Davon ging mehr weg, als kam, und der Vorrat reicht so keinen Tag mehr.", page, 13)
+	balance_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	balance_head.custom_minimum_size.x = 660
+	balance_table = RichTextLabel.new()
+	balance_table.bbcode_enabled = true
+	balance_table.fit_content = true
+	balance_table.scroll_active = false
+	balance_table.custom_minimum_size.x = 660
+	balance_table.add_theme_font_size_override("normal_font_size", 14)
+	balance_table.add_theme_font_size_override("bold_font_size", 14)
+	balance_table.add_theme_color_override("default_color", Color("3a2a1a"))
+	balance_table.add_theme_constant_override("outline_size", 0)
+	page.add_child(balance_table)
 	page = _book_page(tabs, "Chronik")
 	book_labels.chronicle = _label("", page, 13)
 	# Help per system
@@ -1858,6 +1873,17 @@ func _setup_map(layer: CanvasLayer) -> void:
 	bar.add_child(visit_bar)
 	visit_bar.setup(self, false)
 	layout_panels.visit.visible = false
+
+## The balance of goods as a table; what runs short is red and comes first.
+func balance_text() -> String:
+	var rows: Array = village.balance()
+	if rows.is_empty(): return "Noch ist nichts ins Lager gekommen."
+	var cells: Array = ["[b]Ware[/b]", "[b]Lager[/b]", "[b]Gestern +[/b]", "[b]Gestern −[/b]", "[b]Heute +[/b]", "[b]Heute −[/b]", "[b]Hinweis[/b]"]
+	for row in rows:
+		var note: String = "wird knapp" if row.short else "Lager voll" if row.full else ""
+		var line: Array = [Model.NAMES[row.good], str(row.stock) if row.room < 0 else "%d / %d" % [row.stock, row.room], str(row.last[0]), str(row.last[1]), str(row.today[0]), str(row.today[1]), note]
+		for cell in line: cells.append("[color=#b3261e]%s[/color]" % cell if row.short else cell)
+	return "[table=7]%s[/table]" % "".join(cells.map(func(c): return "[cell padding=0,0,18,3]%s[/cell]" % c))
 
 func _book_page(tabs: TabContainer, title: String) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
@@ -1959,6 +1985,7 @@ func _update_book() -> void:
 		if v.achievements.has(a.key): lines.append("✓ %s – %s (Tag %d)" % [a.label, a.text, v.achievements[a.key]])
 		else: lines.append("○ %s – %s: %d / %d   (+%d Münzen)" % [a.label, a.text, p[0], p[1], a.coins])
 	book_labels.chronicle.text = "\n".join(lines)
+	balance_table.text = balance_text()
 
 func _rank_text(v) -> String:
 	var text := "Rang: %s" % Content.RANKS[v.rank].name

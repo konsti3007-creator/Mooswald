@@ -29,7 +29,8 @@ Die Reihenfolge ist eine Empfehlung: erst das Kleine, das sofort hilft, dann die
 
 ### Stufe A: Übersicht und Gebäude aus der Forschung (klein)
 
-- [ ] **Warenbilanz** im Dorfbuch: je Ware, wie viel pro Dorftag hergestellt und verbraucht wird, rot bei Mangel. Ein Klick führt zum Betrieb.
+- [x] **Warenbilanz** im Dorfbuch: je Ware, was pro Dorftag ins Lager kam und was es verließ, rot bei Mangel. (Gebaut am 22. Dezember 2026.)
+- [ ] Klick auf eine Ware der Bilanz führt zum Betrieb, der sie herstellt oder verbraucht.
 - [ ] **Neuer Forschungszweig „Baukunst“**, der Gebäude freischaltet. Nur neue Gebäude, damit in bestehenden Dörfern nichts gesperrt wird:
   - [ ] Windmühle (Waldschule): mahlt doppelt so schnell wie die Kornmühle.
   - [ ] Gewächshaus (Bibliothek): ein Beet, das auch im Winter wächst.

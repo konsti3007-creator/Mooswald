@@ -2,6 +2,8 @@
 
 ## Nach 1.1.0 (Dezember 2026)
 
+- **Warenbilanz im Dorfbuch** (Taste B, Reiter „Waren“): je Ware der Vorrat und was gestern und heute ins Lager kam und was es verließ, egal wodurch (Ernte, Herstellung, Verbrauch, Bau, Verkauf, Handel). Was so keinen Dorftag mehr reicht, steht rot und ganz oben; ein volles Lager ist vermerkt. Die Zahlen werden mitgespeichert.
+
 - **Geschichte in neun Kapiteln**: Uhla, die alte Eule in der Dorflinde, erzählt vom Sturm, der den Wald zerzaust hat, und führt durch das ganze Spiel. Die 14 Aufträge des Anfangs sind die ersten vier Kapitel; danach geht es mit 24 weiteren Zielen weiter (Meister heimholen, Bergbau, Schule und Rathaus, Nachbardörfer, bis zur Akademie), jedes mit Lohn. Der Dorfwunsch läuft daneben weiter. In bestehenden Dörfern werden schon erreichte Ziele beim Laden auf einmal ausgezahlt.
 - **„Was jetzt?“ immer im Bild**: Ein Kasten oben in der Mitte zeigt Kapitel, aktuelles Ziel und Fortschritt. Knöpfe: „Zeig mir, wie“, „Noch ein Tipp“, „Geschichte“; mit dem Strich oben rechts klappt er auf eine Zeile zusammen.
 - **Einführung in drei Schritten** für neue Dörfer (umsehen, etwas anklicken, Baumenü öffnen) statt des langen Willkommenstextes; der steht weiter unter Menü → Hilfe.

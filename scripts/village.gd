@@ -1002,7 +1002,46 @@ func sell() -> void:
 	market_time = 5.0
 	notice = "%d %s für %d Münzen verkauft." % [amount, NAMES[best], price]
 
+## Goods coming in and going out, per village day: good -> [in, out]. Read
+## off the store before every step, so every source and use counts, also
+## what the player sells or builds.
+var flow := {}       # today so far
+var flow_last := {}  # the whole day before
+var flow_day := -1
+var _flow_seen := {}
+
+func _note_flow() -> void:
+	var today := Society.day(self)
+	if today != flow_day:
+		flow_last = flow if today == flow_day + 1 else {}
+		flow = {}
+		flow_day = today
+	for k in resources:
+		var change: int = int(resources[k]) - int(_flow_seen.get(k, resources[k]))
+		_flow_seen[k] = int(resources[k])
+		if change == 0: continue
+		if not flow.has(k): flow[k] = [0, 0]
+		flow[k][0 if change > 0 else 1] += absi(change)
+
+## Balance of goods for the village book: one row per good that moved or is
+## in store; what runs short comes first. "short": more went out than came in
+## and the store does not last another day like that.
+func balance() -> Array:
+	var rows: Array = []
+	for group in Content.RESOURCE_GROUPS:
+		for k in group[1]:
+			var last: Array = flow_last.get(k, [0, 0])
+			var now: Array = flow.get(k, [0, 0])
+			var stock: int = int(resources.get(k, 0))
+			if stock == 0 and last == [0, 0] and now == [0, 0]: continue
+			var basis: Array = last if not flow_last.is_empty() else now
+			var loss: int = int(basis[1]) - int(basis[0])
+			rows.append({"good": k, "stock": stock, "room": -1 if k in UNCAPPED else capacity(k), "last": last, "today": now,
+				"short": loss > 0 and stock < loss, "full": not k in UNCAPPED and stock >= capacity(k)})
+	return rows.filter(func(r): return r.short) + rows.filter(func(r): return not r.short)
+
 func tick(delta: float) -> void:
+	_note_flow()
 	if delta <= 0: return
 	# Bounded simulation steps keep production and action events identical
 	# for long and short frames (and therefore for 1x, 2x and 4x speed).
@@ -1204,7 +1243,7 @@ func serialize() -> Dictionary:
 		if b.has("picked"): row.picked = b.picked
 		if b.has("site"): row.site = b.site.duplicate(true)
 		rows.append(row)
-	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"story":story,"story_seen":story_seen,"tutorial":tutorial,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self),"stories":Stories.serialize(self),"walkers":Walkers.serialize(self),"visit_day":visit_day,"families":Families.serialize(self)}
+	return {"version":SCHEMA,"expansion":expansion,"contract_index":contract_index,"contract_time":contract_time,"meals":meals,"resources":resources.duplicate(),"buildings":rows,"xp":xp,"quest":quest,"story":story,"story_seen":story_seen,"tutorial":tutorial,"late":late.duplicate(),"elapsed":elapsed,"produced":produced.duplicate(),"gather_time":gather_time,"market_time":market_time,"speed":speed,"next_id":next_id,"next_rid":next_rid,"wish":wish.duplicate(),"wishes_done":wishes_done,"wish_skip_time":wish_skip_time,"hungry":hungry,"residents":Residents.serialize(self),"society":Society.serialize(self),"progress":Progress.serialize(self),"favors":Favors.serialize(self),"rank":rank,"neighbors":Neighbors.serialize(self),"weather":Weather.serialize(self),"feasts":Feasts.serialize(self),"stories":Stories.serialize(self),"walkers":Walkers.serialize(self),"visit_day":visit_day,"families":Families.serialize(self),"flow":[flow_day, flow, flow_last]}
 
 static func _number(value: Variant, low: float, high: float) -> bool:
 	return (value is float or value is int) and is_finite(float(value)) and value >= low and value <= high
@@ -1355,5 +1394,17 @@ func restore(data: Variant) -> bool:
 	Walkers.restore(self, data.get("walkers"))
 	Visits.check(self)
 	Families.restore(self, data.get("families"))
+	flow = {}
+	flow_last = {}
+	flow_day = -1
+	_flow_seen = {}
+	var saved_flow: Variant = data.get("flow")
+	if saved_flow is Array and saved_flow.size() == 3 and _number(saved_flow[0], -1, 1000000000):
+		flow_day = int(saved_flow[0])
+		for pair in [[saved_flow[1], flow], [saved_flow[2], flow_last]]:
+			if not pair[0] is Dictionary: continue
+			for k in pair[0]:
+				var row: Variant = pair[0][k]
+				if NAMES.has(k) and row is Array and row.size() == 2 and _number(row[0], 0, 1000000000) and _number(row[1], 0, 1000000000): pair[1][k] = [int(row[0]), int(row[1])]
 	visit_day = clampi(int(data.visit_day), 0, int(elapsed / 240.0)) if _number(data.get("visit_day"), 0, 1000000000) else int(elapsed / 240.0)
 	return true
